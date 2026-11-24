@@ -4,7 +4,7 @@ import type { Deck } from "../../src/core/model/types";
 
 // R04: normalizing a deck must accept the single-object form of chart series.
 // Only normalize() is covered here (Node environment). Drawing the normalized deck with
-// renderPage() needs a DOM and is covered by the DOM-based batch (R02, R03, S01).
+// renderPage() needs a DOM and is covered in chart-render.test.ts.
 
 const SERIES = { name: "Sales", type: "bar", data: [3, 5, 8] };
 const AXES = { xAxis: { type: "category", data: ["a", "b", "c"] }, yAxis: { type: "value" } };
