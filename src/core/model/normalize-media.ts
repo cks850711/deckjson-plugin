@@ -121,7 +121,7 @@ export function ytEmbed(u: unknown): string | null {
 export const looksLikeAssetRef = (v: string): boolean => /^[0-9a-f]{16}(-\d+)?\.[a-z0-9]{2,5}$/i.test(v);
 
 /* Video. Hard rule: media bytes never go into the JSON, so src.data / src.path are dropped (AI and
-   hand edits like to add them), and a cover must be a data:image/ URL. */
+   hand edits like to add them). */
 export function normVideo(el: Rec, defaultName: string): void {
 	el.mode = el.mode === "online" ? "online" : "local";
 	const id = str(el.id);
@@ -141,5 +141,6 @@ export function normVideo(el: Rec, defaultName: string): void {
 		delete el.embed;
 	}
 	if (typeof el.cover === "string" && looksLikeAssetRef(el.cover)) throw new DeckError("videoAssetRef", id, el.cover);
-	if (typeof el.cover !== "string" || !el.cover.startsWith("data:image/")) delete el.cover;
+	// Kept as written, like a page bgImage; the renderer only loads data:image/ URLs
+	if (typeof el.cover !== "string") delete el.cover;
 }

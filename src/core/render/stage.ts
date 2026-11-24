@@ -5,6 +5,7 @@ import { elTypeOk } from "../model/normalize-elements";
 import type { DeckElement, Page, PageElement, PageNumberSettings } from "../model/types";
 import { el, type RenderContext } from "./context";
 import { renderEl } from "./element";
+import { isDataImage } from "./media";
 
 /* The three font slots become CSS variables on the slide root; text, page numbers and tables read
    them, so changing a font in the deck settings changes the preview at once. */
@@ -56,7 +57,7 @@ export function buildSlide(ctx: RenderContext, root: HTMLElement, index: number)
 	// Longhands only: the shorthand would reset background-size and -repeat from the stylesheet
 	root.style.backgroundColor = `#${page.bg || "FFFFFF"}`;
 	// The page background stretches over the whole slide, like the export's <p:bg> blipFill stretch
-	root.style.backgroundImage = page.bgImage ? cssUrl(page.bgImage) : "";
+	root.style.backgroundImage = isDataImage(page.bgImage) ? cssUrl(page.bgImage) : "";
 	applyFontVars(ctx, root);
 	// Master elements lie underneath and are not selectable: they do not belong to this page
 	for (const e of masterElementsOf(ctx, page)) if (drawable(e)) root.appendChild(renderEl(ctx, e, "mel"));

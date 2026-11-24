@@ -56,6 +56,13 @@ export function safeSrc(v: unknown): string {
 	return /^(javascript|vbscript):/i.test(urlForCheck(v)) ? "" : String(v);
 }
 
+/** Whether a page background or video cover is drawn. The deck keeps any string there so that
+ *  saving gives it back unchanged, but the slide only loads embedded images, as it always has:
+ *  paths and web addresses are not loaded. */
+export function isDataImage(v: unknown): v is string {
+	return typeof v === "string" && v.startsWith("data:image/");
+}
+
 /** Registers the image so that renderPage() waits until it is decoded (or failed). */
 export function track(ctx: RenderContext, img: HTMLImageElement): void {
 	const id = ctx.elementId;
@@ -95,9 +102,9 @@ export function imageInner(ctx: RenderContext, im: ImageElement): HTMLDivElement
    slide (snapshots and export leave them out as well). */
 export function renderVideoInto(ctx: RenderContext, box: HTMLElement, v: VideoElement): void {
 	box.replaceChildren();
-	if (v.cover) {
+	if (isDataImage(v.cover)) {
 		const img = el(ctx, "img", "vcover");
-		img.src = safeSrc(v.cover);
+		img.src = v.cover;
 		img.alt = v.alt || "";
 		box.appendChild(img);
 		track(ctx, img);

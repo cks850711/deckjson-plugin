@@ -10,7 +10,12 @@ export type DeckErrorCode =
 	| "videoEmbed"
 	| "videoAssetRef"
 	| "tableShape"
-	| "imageData";
+	| "imageData"
+	| "foreignDeck"
+	| "manifestJson"
+	| "notContainer"
+	| "openDeck"
+	| "missingAsset";
 
 const MESSAGES: Readonly<Record<DeckErrorCode, string>> = {
 	notDeck: "Not a valid deck (pages are missing)",
@@ -23,6 +28,11 @@ const MESSAGES: Readonly<Record<DeckErrorCode, string>> = {
 	videoAssetRef: "The cover of video {0} is an asset reference ({1}), but this JSON is not inside a container",
 	tableShape: "Table {0} is missing colW, rowH or cells",
 	imageData: "Image {0} is missing dataUrl",
+	foreignDeck: "This .deck is in the \"{0}\" format, not DeckJSON. The extension is the same but the content is not; open it with the tool that made it.",
+	manifestJson: "This .deck has a manifest.json, not the deck.json DeckJSON reads; it is a different format.",
+	notContainer: "This is a zip file but not a DeckJSON container (deck.json is missing)",
+	openDeck: "This is an OpenDeck .deck (its manifest only has an entry pointing to {0}). DeckJSON reads a pages array; the two are not compatible.",
+	missingAsset: "The container is missing the asset file {0}",
 };
 
 export class DeckError extends Error {

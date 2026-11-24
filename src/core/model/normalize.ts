@@ -137,7 +137,9 @@ function normPage(pg: unknown, index: number, ctx: PageContext): void {
 	if (typeof pg.section === "string" && pg.section.trim()) pg.section = uniqTitle(pg.section.trim().slice(0, 60), ctx.sections);
 	else delete pg.section;
 	if (typeof pg.bgImage === "string" && looksLikeAssetRef(pg.bgImage)) throw new DeckError("pageAssetRef", str(pg.id), pg.bgImage);
-	if (typeof pg.bgImage !== "string" || !pg.bgImage.startsWith("data:image/")) delete pg.bgImage;
+	// Any string is kept as written so that saving gives it back unchanged; the renderer decides
+	// what it loads (only data:image/ URLs)
+	if (typeof pg.bgImage !== "string") delete pg.bgImage;
 	const tr = pg.transition;
 	pg.transition = isObj(tr) && own(TRANSITIONS, tr.type) ? tr : null;
 	if (isObj(tr) && pg.transition && tr.type === "morph") tr.dur = Math.max(100, Math.min(10000, Math.round(num(tr.dur)) || 600));
