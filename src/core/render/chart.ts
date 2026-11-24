@@ -1,0 +1,169 @@
+/*! Apache ECharts 5.5.1 | Apache License 2.0 | Copyright 2017-2024 The Apache Software Foundation.
+ * This product includes software developed at The Apache Software Foundation (https://www.apache.org/). */
+/* Charts are drawn by ECharts on a canvas. The option comes from the deck file, so it is untrusted:
+ * chartSafeOption() removes what would turn its strings into markup, script URLs or downloads before
+ * ECharts sees it. */
+import { init, registerMap } from "echarts/dist/echarts.esm.min.mjs";
+import type { ChartElement } from "../model/types";
+import { cloneJson, hasOwn, isObj, isRec, type Rec } from "../model/util";
+import { el, errorText, settle, type RenderContext } from "./context";
+import { urlForCheck } from "./media";
+
+/** The initial animation takes about a second; give up waiting well after that. */
+const CHART_WAIT_MS = 5000;
+const CHART_URL_OK = /^https?:/i;
+
+// The data view writes these strings into an element's content: escaping & < > is enough.
+const txt = (s: unknown): string => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function badLink(v: unknown): boolean {
+	if (typeof v === "string") return !CHART_URL_OK.test(urlForCheck(v));
+	return Array.isArray(v) && v.some((x) => !isRec(x));
+}
+
+const objs = (v: unknown): Rec[] => (Array.isArray(v) ? v : [v]).filter(isRec);
+
+function safeToolbox(t: Rec): void {
+	const feature = t.feature;
+	if (!feature || typeof feature !== "object") return;
+	const f = feature as Rec;
+	delete f.saveAsImage;
+	const dv = f.dataView;
+	if (!isObj(dv)) return;
+	if ("lang" in dv) {
+		if (Array.isArray(dv.lang)) dv.lang = dv.lang.map(txt);
+		else delete dv.lang;
+	}
+	if ("title" in dv) {
+		if (typeof dv.title === "string") dv.title = txt(dv.title);
+		else delete dv.title;
+	}
+}
+
+function walkSafe(node: unknown): void {
+	if (Array.isArray(node)) {
+		node.forEach(walkSafe);
+		return;
+	}
+	if (!node || typeof node !== "object") return;
+	const o = node as Rec;
+	for (const k of Object.keys(o)) {
+		const v = o[k];
+		if (k === "tooltip") for (const t of objs(v)) t.renderMode = "richText";
+		if (k === "toolbox") for (const t of objs(v)) safeToolbox(t);
+		if ((k === "link" || k === "sublink") && badLink(v)) {
+			delete o[k];
+			continue;
+		}
+		walkSafe(v);
+	}
+}
+
+/* Checked against ECharts 5 on the canvas: without these steps, each of the following ran code
+   from the option's strings.
+   - Tooltips: with no renderMode the tooltip is HTML and a formatter string goes into the DOM as
+     markup. Every object named tooltip becomes 'richText' (drawn on canvas), overriding 'html'.
+     ECharts reads the merged renderMode once when it creates the tooltip, so every place must be
+     changed: top level, arrays, baseOption, media[].option, timeline options[], series and data
+     item formatters, legend.tooltip.
+   - toolbox.feature.dataView: its three lang strings are written with innerHTML, with title as
+     the fallback for an empty lang[0]. Both become escaped text; a lang that is not an array (an
+     object {0: ...} is read as lang[0] too) is removed, a non-string title as well.
+   - title.link / sublink and treemap / sunburst item links (nodeClick: 'link') open with
+     window.open; a javascript: URL with target 'self' runs in the page, also with a tab inside or
+     control characters in front. Only http(s) URLs stay, checked after urlForCheck(); arrays are
+     stringified before opening, so arrays of non-objects go too (axisPointer.link is an array of
+     objects and stays).
+   toolbox.feature.saveAsImage is removed as well: one click downloads a file whose name the deck
+   chooses. Options that take functions (optionToContent) cannot be written in JSON.
+   `op` must already be a copy; it is changed in place. */
+export function chartSafeOption(op: unknown): unknown {
+	walkSafe(op);
+	return chartDropProtoTypes(op);
+}
+
+const protoName = (v: unknown): boolean => typeof v === "string" && Object.prototype.hasOwnProperty.call(Object.prototype, v);
+
+function walkProto(node: unknown): void {
+	if (Array.isArray(node)) {
+		node.forEach(walkProto);
+		return;
+	}
+	if (!node || typeof node !== "object") return;
+	const o = node as Rec;
+	for (const k of Object.keys(o)) {
+		const v = o[k];
+		if (k === "series") {
+			if (Array.isArray(v)) o[k] = v.filter((s) => !(isRec(s) && protoName(s.type)));
+			else if (isRec(v) && protoName(v.type)) {
+				delete o[k];
+				continue;
+			}
+		}
+		if (k === "magicType" && isRec(v) && Array.isArray(v.type)) v.type = v.type.filter((t) => !protoName(t));
+		walkProto(o[k]);
+	}
+}
+
+/* ECharts looks series.type and magicType types up in its class table through the prototype chain:
+   'constructor', 'toString', '__proto__' resolve to functions or objects and ECharts throws while
+   using them as classes. Such series and magicType entries are removed, as if ECharts did not know
+   them; other unknown names are left for ECharts. `op` must already be a copy. */
+export function chartDropProtoTypes(op: unknown): unknown {
+	walkProto(op);
+	return op;
+}
+
+/* Maps are registered with ECharts under a name that carries the render's id prefix, and the
+   option is rewritten to that name. ECharts keeps one registry per page, so with the deck's own
+   names two open decks with a map of the same name would draw each other's geometry. */
+function mapName(ctx: RenderContext, name: unknown): string | null {
+	const maps = ctx.deck.maps;
+	if (typeof name !== "string" || !maps || !hasOwn(maps, name)) return null;
+	const key = `${ctx.idPrefix}:${name}`;
+	try {
+		registerMap(key, maps[name] as Parameters<typeof registerMap>[1]);
+	} catch {
+		return null; // invalid GeoJSON: leave the name alone, ECharts reports the missing map
+	}
+	return key;
+}
+
+function renameMaps(ctx: RenderContext, op: unknown): void {
+	if (!isRec(op)) return;
+	const fix = (o: Rec): void => {
+		const key = mapName(ctx, o.map);
+		if (key) o.map = key;
+	};
+	for (const s of objs(op.series)) if (s.type === "map") fix(s);
+	for (const g of objs(op.geo)) fix(g);
+}
+
+function waitFinished(ctx: RenderContext, inst: { on(ev: string, fn: () => void): void }): void {
+	ctx.pending.push(settle(ctx, new Promise<void>((resolve) => inst.on("finished", resolve)), CHART_WAIT_MS));
+}
+
+export function renderChartInto(ctx: RenderContext, box: HTMLElement, ch: ChartElement): void {
+	box.replaceChildren();
+	const cd = el(ctx, "div");
+	cd.style.cssText = `width:${ch.w}px;height:${ch.h}px;`;
+	box.appendChild(cd);
+	let inst: ReturnType<typeof init>;
+	try {
+		inst = init(cd, null, { renderer: "canvas" });
+	} catch (e) {
+		cd.textContent = ctx.labels.optionError(errorText(e));
+		ctx.problems.push({ kind: "chart", elementId: ctx.elementId, message: errorText(e) });
+		return;
+	}
+	ctx.charts.push(inst);
+	try {
+		const op = chartSafeOption(cloneJson(ch.option));
+		renameMaps(ctx, op);
+		inst.setOption(op as Parameters<typeof inst.setOption>[0], true);
+		waitFinished(ctx, inst);
+	} catch (e) {
+		cd.textContent = ctx.labels.optionError(errorText(e));
+		ctx.problems.push({ kind: "chart", elementId: ctx.elementId, message: errorText(e) });
+	}
+}

@@ -1,0 +1,185 @@
+/* Shapes and lines as inline SVG, plus the gradient and shadow CSS shared with text boxes. Every
+ * SVG definition (gradient, arrowhead) gets an id from ctx.defId(), which starts with the caller's
+ * id prefix and is unique in the document, so a url(#...) reference can only resolve to the
+ * definition drawn next to it, even when two open decks use the same element ids. */
+import { SHADOW_DEF, dashArray, pt2px } from "../model/constants";
+import { gv, geomEnv, shadeFill, shapePaths } from "../model/geom";
+import { OOX_PCT, type ShapePath } from "../model/geom-types";
+import { LINE_KINDS, adjVals, geomDef, lineEnds, type LineKind } from "../model/shapes";
+import type { Gradient, ShapeElement, Shadow } from "../model/types";
+import { own } from "../model/util";
+import { attrs, svgEl, type RenderContext } from "./context";
+import { txtBlock } from "./text";
+
+const gradCssStops = (g: Gradient): string => g.stops.map((s) => `#${s.color} ${s.pos}%`).join(",");
+
+/* Angles follow OOXML: 0 = left to right, growing clockwise. CSS 0deg points up and 90deg right,
+   so the CSS angle is 90 degrees ahead. */
+export function gradCss(g: Gradient): string {
+	return g.type === "radial" ? `radial-gradient(circle at 50% 50%,${gradCssStops(g)})` : `linear-gradient(${(g.angle + 90) % 360}deg,${gradCssStops(g)})`;
+}
+
+/** CSS drop-shadow for a PowerPoint outer shadow: 0 degrees points right, clockwise (y grows down). */
+export function shadowCss(shadow: Partial<Shadow> | undefined): string {
+	if (!shadow) return "";
+	const a = ((shadow.angle ?? SHADOW_DEF.angle) * Math.PI) / 180;
+	const d = pt2px(shadow.offset ?? SHADOW_DEF.offset);
+	const al = Math.round((shadow.opacity ?? SHADOW_DEF.opacity) * 255)
+		.toString(16)
+		.padStart(2, "0");
+	const blur = (pt2px(shadow.blur ?? SHADOW_DEF.blur) / 2).toFixed(1);
+	return `drop-shadow(${(Math.cos(a) * d).toFixed(1)}px ${(Math.sin(a) * d).toFixed(1)}px ${blur}px #${shadow.color || SHADOW_DEF.color}${al})`;
+}
+
+/** Adds an SVG gradient in objectBoundingBox units (no need to know the shape's size) and returns
+ *  the paint reference. */
+export function gradPaint(ctx: RenderContext, svg: SVGSVGElement, g: Gradient): string {
+	const id = ctx.defId("gr");
+	const defs = svgEl(ctx, "defs");
+	let n: SVGRadialGradientElement | SVGLinearGradientElement;
+	if (g.type === "radial") {
+		n = svgEl(ctx, "radialGradient");
+		attrs(n, { cx: "50%", cy: "50%", r: "70.7%" }); // r reaches the corners
+	} else {
+		n = svgEl(ctx, "linearGradient");
+		const a = (g.angle * Math.PI) / 180;
+		const dx = Math.cos(a) / 2;
+		const dy = Math.sin(a) / 2;
+		attrs(n, { x1: 0.5 - dx, y1: 0.5 - dy, x2: 0.5 + dx, y2: 0.5 + dy });
+	}
+	n.setAttribute("id", id);
+	for (const s of g.stops) {
+		const st = svgEl(ctx, "stop");
+		attrs(st, { offset: `${s.pos}%`, "stop-color": `#${s.color}` });
+		n.appendChild(st);
+	}
+	defs.appendChild(n);
+	svg.appendChild(defs);
+	return `url(#${id})`;
+}
+
+/** Adds an arrowhead marker and returns its reference. */
+export function mkMarker(ctx: RenderContext, svg: SVGSVGElement, color: string, start: boolean): string {
+	const id = ctx.defId(start ? "ab" : "ae");
+	const mk = svgEl(ctx, "marker");
+	attrs(mk, { id, markerWidth: 9, markerHeight: 7, refX: start ? 1 : 8, refY: 3.5, orient: "auto" });
+	const pl = svgEl(ctx, "polygon");
+	attrs(pl, { points: start ? "9 0, 0 3.5, 9 7" : "0 0, 9 3.5, 0 7", fill: color });
+	mk.appendChild(pl);
+	let defs = svg.querySelector("defs");
+	if (!defs) {
+		defs = svgEl(ctx, "defs");
+		svg.appendChild(defs);
+	}
+	defs.appendChild(mk);
+	return `url(#${id})`;
+}
+
+/* The text rectangle of a preset (<a:rect>); 137 of the 187 presets do not use the whole frame.
+   Only the canvas needed this: export never writes <a:rect>, PowerPoint places text by the preset. */
+export function textRect(sh: ShapeElement): { x: number; y: number; w: number; h: number } | null {
+	const r = geomDef(sh.shape)?.[4];
+	if (!r) return null;
+	const V = geomEnv(sh.shape, sh.w, sh.h, adjVals(sh));
+	if (!V) return null;
+	const L = gv(r[0], V);
+	const T = gv(r[1], V);
+	const R = gv(r[2], V);
+	const B = gv(r[3], V);
+	// A degenerate rectangle (pie's default angles give an inverted one): use the whole frame instead
+	if (!(R > L) || !(B > T)) return null;
+	return { x: L, y: T, w: R - L, h: B - T };
+}
+
+/* ⚠ The fill rule depends on where the path came from; do not unify.
+   custGeom -> even-odd: measured in PowerPoint (two same-direction squares leave a hole). Reverse
+   winding in the preset data is not evidence for nonzero: even-odd also cuts holes with reversed
+   winding.
+   preset -> nonzero: PowerPoint draws presets from its own prstGeom and ignores this path data. Nine
+   paths (7 actionButtons, horizontalScroll, verticalScroll) differ between the rules; even-odd would
+   punch the button arrows out. They are not measured, so they stay nonzero. Once a preset is turned
+   into custGeom it follows the custGeom rule, as PowerPoint then does too. */
+export function shapeNodes(ctx: RenderContext, paths: readonly ShapePath[], fill: string | null | undefined, lineColor: string | null | undefined, sw: number, da: string, paint: string | null): SVGPathElement[] {
+	const out: SVGPathElement[] = [];
+	const mk = (sp: ShapePath): SVGPathElement => {
+		const p = svgEl(ctx, "path");
+		attrs(p, { d: sp.d, "fill-rule": sp.rule || "nonzero" });
+		return p;
+	};
+	for (const sp of paths) {
+		if (sp.fill === "none" || !fill) continue;
+		// A gradient fills every sub-path: 3D shading (shadeFill) and gradients cannot combine, gradient wins
+		const p = mk(sp);
+		p.setAttribute("fill", paint || shadeFill(fill, sp.fill));
+		out.push(p);
+	}
+	if (lineColor !== null && lineColor !== undefined) {
+		for (const sp of paths) {
+			if (sp.noStroke) continue;
+			const p = mk(sp);
+			attrs(p, { fill: "none", stroke: `#${lineColor}`, "stroke-width": sw, "stroke-linejoin": "round" });
+			if (da) p.setAttribute("stroke-dasharray", da);
+			out.push(p);
+		}
+	}
+	return out;
+}
+
+function lineInto(ctx: RenderContext, svg: SVGSVGElement, sh: ShapeElement, kind: LineKind): void {
+	const { x1, y1, x2, y2 } = lineEnds(sh);
+	const col = `#${sh.lineColor || "333333"}`;
+	const sw = Math.max(1, pt2px(sh.linePt || 1.5));
+	let node: SVGPolylineElement | SVGLineElement;
+	if (kind.pptx === "bentConnector3") {
+		// Elbow: horizontal, vertical, horizontal; the bend sits at adj1 (per mille of the width)
+		node = svgEl(ctx, "polyline");
+		const mx = ((adjVals(sh)[0] ?? 0) / OOX_PCT) * sh.w;
+		attrs(node, { points: `${x1},${y1} ${mx},${y1} ${mx},${y2} ${x2},${y2}`, fill: "none" });
+	} else {
+		node = svgEl(ctx, "line");
+		attrs(node, { x1, y1, x2, y2 });
+	}
+	attrs(node, { stroke: col, "stroke-width": sw });
+	const da = dashArray(sh, sw);
+	if (da) node.setAttribute("stroke-dasharray", da);
+	if (kind.end) node.setAttribute("marker-end", mkMarker(ctx, svg, col, false));
+	if (kind.begin) node.setAttribute("marker-start", mkMarker(ctx, svg, col, true));
+	svg.appendChild(node);
+}
+
+export function renderShapeInto(ctx: RenderContext, box: HTMLElement, sh: ShapeElement): void {
+	box.replaceChildren();
+	const kind = own(LINE_KINDS, sh.shape);
+	const svg = svgEl(ctx, "svg");
+	attrs(svg, { width: Math.max(sh.w, 1), height: Math.max(sh.h, 1) });
+	if (kind) {
+		lineInto(ctx, svg, sh, kind);
+		box.appendChild(svg);
+		return;
+	}
+	// Flips mirror the geometry (svg) only, not the text, as PowerPoint does
+	const fl: string[] = [];
+	if (sh.flipH) fl.push("scaleX(-1)");
+	if (sh.flipV) fl.push("scaleY(-1)");
+	if (fl.length) {
+		svg.style.transform = fl.join(" ");
+		svg.classList.add("flip");
+	}
+	const sw = Math.max(1, pt2px(sh.linePt || 1));
+	const da = dashArray(sh, sw);
+	const paint = sh.grad ? gradPaint(ctx, svg, sh.grad) : null;
+	for (const p of shapeNodes(ctx, shapePaths(sh), sh.fill, sh.lineColor, sw, da, paint)) svg.appendChild(p);
+	box.appendChild(svg);
+	if (sh.paras) {
+		const t = txtBlock(ctx, sh);
+		t.classList.add("txtAbs");
+		const tr = textRect(sh);
+		if (tr) {
+			t.style.left = `${tr.x}px`;
+			t.style.top = `${tr.y}px`;
+			t.style.width = `${tr.w}px`;
+			t.style.height = `${tr.h}px`;
+		} else t.classList.add("fill");
+		box.appendChild(t);
+	}
+}
