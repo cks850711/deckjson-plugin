@@ -1,0 +1,10 @@
+{
+  "id": "deckjson",
+  "name": "DeckJSON",
+  "version": "0.1.0",
+  "minAppVersion": "1.8.7",
+  "description": "Edit .deck slide files in place: a full slide editor with tables, shapes, charts and PowerPoint export.",
+  "author": "Yuzhen Yang",
+  "authorUrl": "https://github.com/cks850711",
+  "isDesktopOnly": false
+}

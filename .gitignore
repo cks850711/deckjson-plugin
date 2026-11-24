@@ -1,0 +1,9 @@
+.DS_Store
+.trash
+node_modules/
+dist/
+coverage/
+*.log
+.env.local
+docs/internal
+tests/internal
