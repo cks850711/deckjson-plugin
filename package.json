@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "build": "node esbuild.config.mjs",
+    "build:browser": "node scripts/build-browser.mjs",
     "dev": "node esbuild.config.mjs --watch",
     "check": "npm run lint && npm run typecheck && npm test && npm run build"
   },

@@ -1,0 +1,31 @@
+/* Builds the core as a standalone browser script for the comparison harness:
+ *
+ *   node scripts/build-browser.mjs [--outfile <path>]     (default: dist/browser/deckjson-core.js)
+ *
+ * The bundle is an IIFE that defines one global, `DeckJsonCore`, holding the exports of
+ * src/core/index.ts. The global is created by the bundle wrapper, so core code itself still never
+ * touches page-wide globals. Not minified: stack traces from a failing comparison should point at
+ * readable code. This build is never loaded by Obsidian and never written into a vault. */
+import esbuild from "esbuild";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(dirname(fileURLToPath(import.meta.url)));
+const at = process.argv.indexOf("--outfile");
+const outfile = at > 0 && process.argv[at + 1] ? resolve(process.argv[at + 1]) : join(here, "dist/browser/deckjson-core.js");
+
+await esbuild.build({
+	entryPoints: [join(here, "src/core/index.ts")],
+	bundle: true,
+	format: "iife",
+	globalName: "DeckJsonCore",
+	platform: "browser",
+	target: "es2020",
+	charset: "utf8",
+	legalComments: "inline",
+	minify: false,
+	sourcemap: false,
+	logLevel: "warning",
+	outfile,
+});
+console.log(`[deckjson] browser bundle: ${outfile}`);
