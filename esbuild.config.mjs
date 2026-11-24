@@ -6,6 +6,7 @@ import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkVersion } from "./scripts/check-version.mjs";
+import { katexAssetsPlugin } from "./scripts/katex-assets.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ID = "deckjson";
@@ -73,7 +74,7 @@ const options = {
 	sourcemap: watch ? "inline" : false,
 	treeShaking: true,
 	outfile: join(OUT_DIR, "main.js"),
-	plugins: [copyStatic],
+	plugins: [copyStatic, katexAssetsPlugin],
 };
 
 if (watch) await (await esbuild.context(options)).watch();

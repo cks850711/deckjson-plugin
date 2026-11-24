@@ -28,5 +28,9 @@
     "typescript": "5.9.3",
     "typescript-eslint": "8.74.0",
     "vitest": "5.1.1"
+  },
+  "dependencies": {
+    "echarts": "5.5.1",
+    "katex": "0.18.9"
   }
 }

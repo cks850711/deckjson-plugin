@@ -4,11 +4,13 @@
  *
  * The bundle is an IIFE that defines one global, `DeckJsonCore`, holding the exports of
  * src/core/index.ts. The global is created by the bundle wrapper, so core code itself still never
- * touches page-wide globals. Not minified: stack traces from a failing comparison should point at
+ * touches page-wide globals. KaTeX's stylesheet and fonts are generated during the build
+ * (scripts/katex-assets.mjs). Not minified: stack traces from a failing comparison should point at
  * readable code. This build is never loaded by Obsidian and never written into a vault. */
 import esbuild from "esbuild";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { katexAssetsPlugin } from "./katex-assets.mjs";
 
 const here = dirname(dirname(fileURLToPath(import.meta.url)));
 const at = process.argv.indexOf("--outfile");
@@ -27,5 +29,6 @@ await esbuild.build({
 	sourcemap: false,
 	logLevel: "warning",
 	outfile,
+	plugins: [katexAssetsPlugin],
 });
 console.log(`[deckjson] browser bundle: ${outfile}`);
