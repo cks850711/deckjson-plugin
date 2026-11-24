@@ -7,3 +7,5 @@ coverage/
 .env.local
 docs/internal
 tests/internal
+reports/
+.stryker-tmp/
