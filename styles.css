@@ -1,0 +1,7 @@
+/* Slides embedded in notes (src/shell/deck-embed.ts). Everything inside the embed lives in a shadow
+   root with its own stylesheet; this file only makes Obsidian's embed element a full-width block,
+   which it is not for file types Obsidian does not know. */
+.internal-embed.deckjson-embed-host {
+  display: block;
+  max-width: 100%;
+}
