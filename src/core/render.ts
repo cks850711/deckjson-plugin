@@ -102,6 +102,14 @@ async function fontsReady(doc: Document, root: HTMLElement): Promise<void> {
 	if ("fonts" in doc && doc.fonts) await doc.fonts.ready;
 }
 
+/** Disposes the charts drawn into `host` and empties it. Call it before dropping a host for good:
+ *  a chart that is never disposed keeps its instance and listeners alive. */
+export function clearPage(host: HTMLElement): void {
+	for (const c of HOST_CHARTS.get(host) ?? []) c.dispose();
+	HOST_CHARTS.delete(host);
+	host.replaceChildren();
+}
+
 /**
  * Draws one page of a deck into `host`, replacing whatever `host` contained.
  *
