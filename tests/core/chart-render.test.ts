@@ -26,3 +26,17 @@ describe("R04 drawing single-object series", () => {
 		expect(series.map((s) => [s.name, s.type, s.data])).toEqual([["Sales", "bar", [3, 5, 8]]]);
 	});
 });
+
+// With animation off, ECharts fires "finished" synchronously inside setOption(). A listener attached
+// after setOption() never hears it, and renderPage() then sits out the whole chart timeout (5 s).
+describe("R01 chart without animation", () => {
+	it("R01 a chart with animation off resolves without waiting for the chart timeout", async () => {
+		const deck = deckOf([
+			{ id: "c1", type: "chart", x: 0, y: 0, w: 400, h: 300, option: { animation: false, xAxis: { type: "category", data: ["a", "b"] }, yAxis: { type: "value" }, series: [{ type: "bar", data: [1, 2] }] } },
+		]);
+		const started = performance.now();
+		const { result } = await draw(deck, { idPrefix: "n" });
+		expect(result.problems).toEqual([]);
+		expect(performance.now() - started).toBeLessThan(2000);
+	}, 10000);
+});

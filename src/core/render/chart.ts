@@ -160,8 +160,9 @@ export function renderChartInto(ctx: RenderContext, box: HTMLElement, ch: ChartE
 	try {
 		const op = chartSafeOption(cloneJson(ch.option));
 		renameMaps(ctx, op);
-		inst.setOption(op as Parameters<typeof inst.setOption>[0], true);
+		// ⚠ Listen before setOption(): with animation off, "finished" fires synchronously inside it.
 		waitFinished(ctx, inst);
+		inst.setOption(op as Parameters<typeof inst.setOption>[0], true);
 	} catch (e) {
 		cd.textContent = ctx.labels.optionError(errorText(e));
 		ctx.problems.push({ kind: "chart", elementId: ctx.elementId, message: errorText(e) });
