@@ -16,13 +16,22 @@ const SIDES: readonly Side[] = ["t", "r", "b", "l"];
    row of vMerge), PowerPoint draws the row as an empty default cell in one-column tables, and
    LibreOffice moves the whole table to the top-left corner and loses a row. Every column of such a
    row is spanned by a cell that also spans the row above, so adding the height there keeps every
-   cell's outline; the spanning cells lose one from their rowspan. Only the export changes. */
+   cell's outline; the spanning cells lose one from their rowspan. Only the export changes.
+   The first rows are the exception: nothing is above them, so no cell spans them and there is no
+   row to take the height. It goes to the next written row instead; otherwise every row below
+   would take the height of the row before it and the table would end one row short. */
 export function mergeDeadRows(cells: readonly (readonly TableCell[])[], heights: readonly number[]): { dead: boolean[]; rowH: number[] } {
 	const dead = cells.map((row) => row.length > 0 && row.every((c) => c.covered));
 	const rowH: number[] = [];
+	let carry = 0; // height of dead rows at the top, waiting for the first written row
 	heights.forEach((h, i) => {
-		if (dead[i] && rowH.length) rowH[rowH.length - 1] = (rowH[rowH.length - 1] ?? 0) + h;
-		else rowH.push(h);
+		if (!dead[i]) rowH.push(h + carry);
+		else if (rowH.length) rowH[rowH.length - 1] = (rowH[rowH.length - 1] ?? 0) + h;
+		else {
+			carry += h;
+			return;
+		}
+		carry = 0;
 	});
 	return { dead, rowH };
 }
@@ -78,5 +87,6 @@ export function addTableToSlide(ctx: ExportContext, slide: SlideSink, el: TableE
 	const rows = el.cells
 		.map((row, ri) => row.filter((c) => !c.covered).map((cell) => cellEntry(el, cell, ri, dead, tr)))
 		.filter((_r, ri) => !dead[ri]);
+	if (!rows.length) return; // every cell is covered: nothing to draw, and the library rejects an empty table
 	slide.addTable(rows, { x: px2in(el.x), y: px2in(el.y), colW: el.colW.map(px2in), rowH: rowH.map(px2in), autoPage: false, objectName: el.id });
 }
