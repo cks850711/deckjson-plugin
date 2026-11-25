@@ -7,11 +7,21 @@ import { gv, geomEnv, shadeFill, shapePaths } from "../model/geom";
 import { OOX_PCT, type ShapePath } from "../model/geom-types";
 import { LINE_KINDS, adjVals, geomDef, lineEnds, type LineKind } from "../model/shapes";
 import type { Gradient, ShapeElement, Shadow } from "../model/types";
-import { own } from "../model/util";
+import { hex6, own } from "../model/util";
 import { attrs, svgEl, type RenderContext } from "./context";
 import { txtBlock } from "./text";
 
 const gradCssStops = (g: Gradient): string => g.stops.map((s) => `#${s.color} ${s.pos}%`).join(",");
+
+/* A solid fill for the CSS background shorthand, or "" for none. The shorthand also takes images,
+   so an unchecked "FFF url(https://...)" would load that address when the slide is drawn. Checked
+   here rather than in normalization: the deck keeps whatever the file says, so saving gives it
+   back unchanged, and only what reaches CSS has to be a color. Anything that is not 6-digit hex
+   (hex6) counts as no fill. */
+export function fillCss(v: unknown): string {
+	const h = hex6(v);
+	return h ? `#${h}` : "";
+}
 
 /* Angles follow OOXML: 0 = left to right, growing clockwise. CSS 0deg points up and 90deg right,
    so the CSS angle is 90 degrees ahead. */

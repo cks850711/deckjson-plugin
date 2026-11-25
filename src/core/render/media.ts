@@ -50,17 +50,20 @@ export function urlForCheck(v: unknown): string {
 	return s.slice(i);
 }
 
-/** An image source from the deck, or "" when it is a script URL. Images do not run script URLs,
- *  but none should even appear in the drawn DOM. */
-export function safeSrc(v: unknown): string {
-	return /^(javascript|vbscript):/i.test(urlForCheck(v)) ? "" : String(v);
-}
-
-/** Whether a page background or video cover is drawn. The deck keeps any string there so that
- *  saving gives it back unchanged, but the slide only loads embedded images, as it always has:
- *  paths and web addresses are not loaded. */
+/** Whether an image source from the deck is drawn: page backgrounds, video covers, image elements
+ *  and images inside chart options. The deck keeps any string there so that saving gives it back
+ *  unchanged, but the slide only loads embedded images. Opening a deck must not make a request:
+ *  a web address would tell its owner when and from where the deck was opened, and a path would be
+ *  resolved against the host page. The test is a plain prefix with no trimming, so " https:" and
+ *  "DATA:image/" fail it too. */
 export function isDataImage(v: unknown): v is string {
 	return typeof v === "string" && v.startsWith("data:image/");
+}
+
+/** The image source to set on an <img>, or "" when it is not an embedded image (script URLs, web
+ *  addresses, paths, blob: URLs). */
+export function safeSrc(v: unknown): string {
+	return isDataImage(v) ? v : "";
 }
 
 /** Registers the image so that renderPage() waits until it is decoded (or failed). */
@@ -87,6 +90,8 @@ export function imageInner(ctx: RenderContext, im: ImageElement): HTMLDivElement
 	const g = imgGeom(im, cropOf(im));
 	const wrap = el(ctx, "div", "imgc");
 	const img = el(ctx, "img");
+	/* Anything else draws the <img> without a source, the same element as an image that failed:
+	   nothing is requested and nothing waits for it. */
 	const src = safeSrc(im.dataUrl);
 	if (src) img.src = src;
 	img.style.cssText = `width:${g.dw}px;height:${g.dh}px;left:${g.left}px;top:${g.top}px`;

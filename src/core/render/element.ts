@@ -6,7 +6,7 @@ import type { DeckElement } from "../model/types";
 import { renderChartInto } from "./chart";
 import { el, type RenderContext } from "./context";
 import { imageInner, renderVideoInto } from "./media";
-import { gradCss, renderShapeInto, shadowCss } from "./shape";
+import { fillCss, gradCss, renderShapeInto, shadowCss } from "./shape";
 import { renderTableInto } from "./table";
 import { linkLabel, txtBlock } from "./text";
 
@@ -31,7 +31,7 @@ function content(ctx: RenderContext, box: HTMLElement, e: DeckElement): void {
 	switch (e.type) {
 		case "text":
 			if (e.grad) box.style.background = gradCss(e.grad);
-			else if (e.fill) box.style.background = `#${e.fill}`;
+			else box.style.background = fillCss(e.fill);
 			if (e.lineColor !== null && e.lineColor !== undefined) box.style.border = `${Math.max(1, pt2px(e.linePt || 1))}px ${dashKind(e).css} #${e.lineColor}`;
 			box.appendChild(txtBlock(ctx, e));
 			break;

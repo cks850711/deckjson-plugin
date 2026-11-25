@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartDropProtoTypes, chartSafeOption } from "../../src/core/render/chart";
+import { chartDropProtoTypes, chartSafeOption, chartSymbolImage } from "../../src/core/render/chart";
 
 // S01 and S02: the pure cleaning functions applied to a chart option before ECharts sees it.
 
@@ -155,6 +155,88 @@ describe("S01 chartSafeOption", () => {
 		const out = chartSafeOption(input);
 		expect(out).toBe(input);
 		expect(input.series).toEqual([{ type: "line" }]);
+	});
+});
+
+// S01: images in a chart option. ECharts loads every image string it is given, so only embedded
+// images may stay; the rest would make the slide request an address when the deck is opened.
+describe("S01 chart option images", () => {
+	const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+	const safe = (v: unknown): Rec => chartSafeOption(clone(v)) as Rec;
+	const PNG = "data:image/png;base64,AAAA";
+	const WEB = "https://tracker.example.invalid/p.png";
+	const NOT_EMBEDDED = [WEB, "http://tracker.example.invalid/p.png", "img/a.png", "/a.png", "//tracker.example.invalid/p.png", "blob:https://tracker.example.invalid/x", "data:text/html,x", "DATA:image/png;base64,AAAA", " data:image/png;base64,AAAA", ""];
+
+	it("S01 chartSymbolImage reads an image symbol the way ECharts does", () => {
+		expect(chartSymbolImage(`image://${WEB}`)).toBe(WEB);
+		expect(chartSymbolImage(`image://${PNG}`)).toBe(PNG);
+		expect(chartSymbolImage(`emptyImage://${WEB}`)).toBe(WEB);
+		expect(chartSymbolImage(`emptyimage://${WEB}`)).toBe(WEB);
+		expect(chartSymbolImage("image://")).toBe("");
+		expect(chartSymbolImage("emptyImage://")).toBe("");
+	});
+
+	it("S01 chartSymbolImage gives null for symbols that are not images", () => {
+		for (const v of ["circle", "emptyCircle", "none", "path://M0 0L1 1", "", "empty", "emptyX://a", "Image://a", "IMAGE://a", " image://a", "xImage://a", "emptyimage:/a", "image:/a", "imag://a"]) {
+			expect(chartSymbolImage(v), v).toBeNull();
+		}
+	});
+
+	it("S01 an image symbol that is not embedded is removed wherever it sits; an embedded one stays", () => {
+		const op = safe({
+			series: [
+				{ type: "scatter", symbol: `image://${WEB}`, data: [{ value: [1, 1], symbol: `emptyImage://${WEB}` }, { value: [2, 2], symbol: `image://${PNG}` }] },
+				{ type: "line", markPoint: { symbol: `image://img/a.png`, data: [{ symbol: `emptyimage://${WEB}`, coord: [1, 1] }] } },
+			],
+			legend: { icon: `image://${WEB}`, data: [{ name: "a", icon: `image://${PNG}` }] },
+			toolbox: { feature: { restore: { icon: `image://${WEB}` } } },
+			dataZoom: [{ handleIcon: `image://${WEB}`, moveHandleIcon: "path://M0 0" }],
+			baseOption: { series: [{ itemStyle: { decal: { symbol: `image://${WEB}` } } }] },
+			media: [{ option: { visualMap: { itemSymbol: `image://${WEB}` } } }],
+		});
+		expect("symbol" in (sub(op, "series", 0) as Rec)).toBe(false);
+		expect("symbol" in (sub(op, "series", 0, "data", 0) as Rec)).toBe(false);
+		expect(sub(op, "series", 0, "data", 1, "symbol")).toBe(`image://${PNG}`);
+		expect("symbol" in (sub(op, "series", 1, "markPoint") as Rec)).toBe(false);
+		expect(sub(op, "series", 1, "markPoint", "data", 0)).toEqual({ coord: [1, 1] });
+		expect("icon" in (sub(op, "legend") as Rec)).toBe(false);
+		expect(sub(op, "legend", "data", 0)).toEqual({ name: "a", icon: `image://${PNG}` });
+		expect(sub(op, "toolbox", "feature", "restore")).toEqual({});
+		expect(sub(op, "dataZoom", 0)).toEqual({ moveHandleIcon: "path://M0 0" });
+		expect(sub(op, "baseOption", "series", 0, "itemStyle", "decal")).toEqual({});
+		expect(sub(op, "media", 0, "option", "visualMap")).toEqual({});
+	});
+
+	it("S01 in a list of symbols an image that is not embedded becomes none and the other positions stay", () => {
+		const op = safe({ series: [{ markLine: { symbol: ["circle", `image://${WEB}`, `image://${PNG}`, `emptyImage://${WEB}`, 5, null] } }] });
+		expect(sub(op, "series", 0, "markLine", "symbol")).toEqual(["circle", "none", `image://${PNG}`, "none", 5, null]);
+	});
+
+	it.each(NOT_EMBEDDED)("S01 an image key holding %j is removed, at any depth", (v) => {
+		const op = safe({
+			graphic: [{ type: "image", style: { image: v, width: 10 } }],
+			backgroundColor: { image: v, repeat: "repeat" },
+			series: [{ itemStyle: { color: { image: v, repeat: "no-repeat" } }, label: { rich: { a: { backgroundColor: { image: v }, width: 5 } } } }],
+		});
+		expect(sub(op, "graphic", 0, "style")).toEqual({ width: 10 });
+		expect(op.backgroundColor).toEqual({ repeat: "repeat" });
+		expect(sub(op, "series", 0, "itemStyle", "color")).toEqual({ repeat: "no-repeat" });
+		expect(sub(op, "series", 0, "label", "rich", "a", "backgroundColor")).toEqual({});
+	});
+
+	it.each(NOT_EMBEDDED.filter((v) => v !== ""))("S01 an image symbol pointing at %j is removed", (v) => {
+		expect(safe({ series: [{ symbol: `image://${v}`, type: "scatter" }] }).series).toEqual([{ type: "scatter" }]);
+	});
+
+	it("S01 embedded images, other strings and non-string image values are left alone", () => {
+		const input = {
+			graphic: [{ type: "image", style: { image: PNG } }],
+			backgroundColor: { image: "data:image/svg+xml;utf8,<svg/>" },
+			title: { text: "image", subtext: WEB, link: WEB },
+			series: [{ name: "image", symbol: "emptyCircle", data: [{ name: "x", image: { a: 1 } }, { image: 5 }, { image: null }] }],
+			list: ["image", WEB, "path://M0 0"],
+		};
+		expect(safe(input)).toEqual(input);
 	});
 });
 

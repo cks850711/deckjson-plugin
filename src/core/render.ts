@@ -11,6 +11,7 @@ import { normalizeDeck, type NormalizeDefaults } from "./model/normalize";
 import { el, settle, type MathLoader, type RenderContext, type RenderProblem } from "./render/context";
 import { labelsFor } from "./render/labels";
 import { defaultMathLoader, runMath } from "./render/math";
+import { isDataImage } from "./render/media";
 import { buildSlide } from "./render/stage";
 import { SLIDE_CLASS, adoptSlideStyles } from "./render/styles";
 
@@ -90,8 +91,10 @@ function makeContext(host: HTMLElement, deck: unknown, options: RenderOptions): 
 	};
 }
 
+/* Only an embedded background is decoded: buildSlide() draws nothing else, and setting src on an
+   Image starts the request whether or not the image is ever shown. */
 function waitBackground(ctx: RenderContext, src: string | undefined): Promise<void> {
-	if (!src) return Promise.resolve();
+	if (!isDataImage(src)) return Promise.resolve();
 	const img = new ctx.win.Image();
 	img.src = src;
 	return typeof img.decode === "function" ? settle(ctx, img.decode(), BACKGROUND_WAIT_MS) : Promise.resolve();

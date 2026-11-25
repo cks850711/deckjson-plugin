@@ -43,6 +43,13 @@ describe("S01 URL checks for image sources", () => {
 		expect(safeSrc("data:image/png;base64,AAAA?vbscript:x")).toBe("data:image/png;base64,AAAA?vbscript:x");
 	});
 
+	it("S01 safeSrc gives nothing for web addresses, paths and other URLs, so opening a deck requests nothing", () => {
+		for (const v of ["https://tracker.example.invalid/p.png", "http://tracker.example.invalid/p.png", "HTTPS://tracker.example.invalid/p.png", "//tracker.example.invalid/p.png", "img/a.png", "/a.png", "blob:https://tracker.example.invalid/x", "file:///a.png", "data:text/html,x", "DATA:image/png;base64,AAAA", " data:image/png;base64,AAAA", "image://x", 5, null, undefined, { a: 1 }]) {
+			expect(safeSrc(v), JSON.stringify(v)).toBe("");
+		}
+		expect(safeSrc("data:image/svg+xml;utf8,<svg/>")).toBe("data:image/svg+xml;utf8,<svg/>");
+	});
+
 	it("S01 only an embedded image is drawn as a cover", () => {
 		expect(isDataImage(PNG)).toBe(true);
 		expect(isDataImage("data:image/svg+xml;utf8,<svg/>")).toBe(true);
@@ -81,6 +88,19 @@ describe("S01 images in the drawn slide", () => {
 			const wrap = imageInner(ctx, image({ dataUrl }));
 			expect(wrap.querySelector("img")?.hasAttribute("src"), dataUrl).toBe(false);
 			expect(ctx.pending.length).toBe(0);
+		}
+	});
+
+	it("S01 an image element with a web address, path or blob: URL gets an <img> with no src, its alt text, and nothing waits for it", () => {
+		for (const dataUrl of ["https://tracker.example.invalid/p.png", "http://tracker.example.invalid/p.png", "img/a.png", "blob:https://tracker.example.invalid/x", "data:text/html,x"]) {
+			const { ctx } = fixture();
+			const wrap = imageInner(ctx, image({ dataUrl, alt: "Logo" }));
+			const img = wrap.querySelector("img");
+			expect(img?.hasAttribute("src"), dataUrl).toBe(false);
+			expect(img?.alt).toBe("Logo");
+			expect(img?.style.width).toBe("100px");
+			expect(ctx.pending.length).toBe(0);
+			expect(ctx.problems).toEqual([]);
 		}
 	});
 

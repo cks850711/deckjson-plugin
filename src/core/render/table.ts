@@ -5,6 +5,7 @@ import { cellRuns, cellSide, type Side } from "../model/table";
 import type { TableCell, TableElement } from "../model/types";
 import { own, str } from "../model/util";
 import { el, type RenderContext } from "./context";
+import { fillCss } from "./shape";
 import { runSpan } from "./text";
 
 const VALIGN: Readonly<Record<string, string>> = { top: "top", middle: "middle", bottom: "bottom" };
@@ -17,7 +18,7 @@ function cellTd(ctx: RenderContext, t: TableElement, cell: TableCell, r: number,
 	if (cell.rowspan > 1) td.rowSpan = cell.rowspan;
 	td.dataset.r = String(r);
 	td.dataset.c = String(c);
-	if (cell.fill) td.style.background = `#${cell.fill}`;
+	td.style.background = fillCss(cell.fill);
 	td.style.textAlign = cell.align || "left";
 	const va = own(VALIGN, cell.valign || "middle");
 	if (va) td.style.verticalAlign = va;

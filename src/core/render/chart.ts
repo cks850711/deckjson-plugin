@@ -1,13 +1,13 @@
 /*! Apache ECharts 5.5.1 | Apache License 2.0 | Copyright 2017-2024 The Apache Software Foundation.
  * This product includes software developed at The Apache Software Foundation (https://www.apache.org/). */
 /* Charts are drawn by ECharts on a canvas. The option comes from the deck file, so it is untrusted:
- * chartSafeOption() removes what would turn its strings into markup, script URLs or downloads before
- * ECharts sees it. */
+ * chartSafeOption() removes what would turn its strings into markup, script URLs, downloads or
+ * requests for images before ECharts sees it. */
 import { init, registerMap } from "echarts/dist/echarts.esm.min.mjs";
 import type { ChartElement } from "../model/types";
 import { cloneJson, hasOwn, isObj, isRec, type Rec } from "../model/util";
 import { el, errorText, settle, type RenderContext } from "./context";
-import { urlForCheck } from "./media";
+import { isDataImage, urlForCheck } from "./media";
 
 /** The initial animation takes about a second; give up waiting well after that. */
 const CHART_WAIT_MS = 5000;
@@ -40,15 +40,39 @@ function safeToolbox(t: Rec): void {
 	}
 }
 
+/** The address ECharts loads for a symbol or icon string, or null when it is not an image symbol.
+ *  Mirrors ECharts 5: createSymbol() first turns a leading "empty" plus one letter into that
+ *  letter in lower case ("emptyImage://x" -> "image://x"), then any "image://" prefix is an image;
+ *  the icon helpers check "image://" alone, which this covers too. */
+export function chartSymbolImage(s: string): string | null {
+	const t = s.startsWith("empty") ? s.charAt(5).toLowerCase() + s.slice(6) : s;
+	return t.startsWith("image://") ? t.slice(8) : null;
+}
+
+/** Whether a string in the option would make ECharts load something other than an embedded image. */
+function loadsAddress(k: string | null, v: string): boolean {
+	if (k === "image" && !isDataImage(v)) return true;
+	const src = chartSymbolImage(v);
+	return src !== null && !isDataImage(src);
+}
+
 function walkSafe(node: unknown): void {
 	if (Array.isArray(node)) {
-		node.forEach(walkSafe);
+		const list = node as unknown[];
+		list.forEach((v, i) => {
+			if (typeof v === "string" && loadsAddress(null, v)) list[i] = "none";
+			else walkSafe(v);
+		});
 		return;
 	}
 	if (!node || typeof node !== "object") return;
 	const o = node as Rec;
 	for (const k of Object.keys(o)) {
 		const v = o[k];
+		if (typeof v === "string" && loadsAddress(k, v)) {
+			delete o[k];
+			continue;
+		}
 		if (k === "tooltip") for (const t of objs(v)) t.renderMode = "richText";
 		if (k === "toolbox") for (const t of objs(v)) safeToolbox(t);
 		if ((k === "link" || k === "sublink") && badLink(v)) {
@@ -74,6 +98,17 @@ function walkSafe(node: unknown): void {
      control characters in front. Only http(s) URLs stay, checked after urlForCheck(); arrays are
      stringified before opening, so arrays of non-objects go too (axisPointer.link is an array of
      objects and stays).
+   - Images: ECharts (zrender) loads every string it is given as an image with new Image().src.
+     Opening a deck must not make a request, so only data:image/ sources stay. Measured with every
+     <img> src recorded (happy-dom, fake canvas): series and markLine symbols "image://...", also
+     "emptyImage://..." and "emptyimage://...", legend.icon, toolbox feature icons,
+     dataZoom.handleIcon, decal.symbol, graphic[].style.image, backgroundColor {image}, pattern
+     fills itemStyle.color {image} and rich text backgroundColor {image} each requested their
+     address. Rather than list these places (ECharts has many more symbol and icon options), the
+     walk checks every string: under a key named image, or reading as an image symbol. Such a key
+     is removed (ECharts falls back to its default symbol, or no image); in a list, such as
+     markLine.symbol [start, end], the item becomes "none" so the other positions keep their
+     meaning.
    toolbox.feature.saveAsImage is removed as well: one click downloads a file whose name the deck
    chooses. Options that take functions (optionToContent) cannot be written in JSON.
    `op` must already be a copy; it is changed in place. */
