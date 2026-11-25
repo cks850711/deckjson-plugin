@@ -16,6 +16,8 @@ export interface ExportLabels {
 	readonly paren: (s: string) => string;
 	/** Heading of the to-do block added to the notes of a page with a local video. */
 	readonly todoHeading: string;
+	/** Alt text of the placeholder that stands in for a chart that could not be drawn. */
+	readonly chartFailed: string;
 	readonly item: (n: number) => string;
 	readonly series: (n: number) => string;
 }
@@ -29,6 +31,7 @@ const ZH: ExportLabels = {
 	videoToInsert: (n) => `待插入影片：${n}`,
 	paren: (s) => `（${s}）`,
 	todoHeading: "—— DeckJSON 待辦 ——",
+	chartFailed: "圖表無法繪製，已換成占位圖",
 	item: (n) => `項目 ${n}`,
 	series: (n) => `數列 ${n}`,
 };
@@ -42,6 +45,7 @@ const EN: ExportLabels = {
 	videoToInsert: (n) => `Video to insert: ${n}`,
 	paren: (s) => ` (${s})`,
 	todoHeading: "—— DeckJSON to-do ——",
+	chartFailed: "Chart could not be drawn; replaced by a placeholder",
 	item: (n) => `Item ${n}`,
 	series: (n) => `Series ${n}`,
 };

@@ -9,14 +9,18 @@ import type { Opts, PText } from "./runs";
 
 /** Something the export could not write as asked; the file is still written. */
 export interface ExportProblem {
-	/** `native-chart`: a chart marked native that no longer maps, exported as an image.
-	 *  `unknown-element`: an element of an unknown type, left out. `video`: a local video exported as
-	 *  its cover, to be replaced in PowerPoint. */
-	readonly kind: "native-chart" | "unknown-element" | "video";
+	/** `native-chart`: a chart marked native that could not be written as one, exported as an image.
+	 *  `chart`: a chart that could not be drawn at all, exported as a grey placeholder picture in its
+	 *  frame. `unknown-element`: an element of an unknown type, left out. `video`: a local video
+	 *  exported as its cover, to be replaced in PowerPoint. */
+	readonly kind: "native-chart" | "chart" | "unknown-element" | "video";
 	/** 1-based page; 0 is the master. */
 	readonly page: number;
 	readonly elementId: string;
-	/** A code (`native-chart`: the mapping's reason; `unknown-element`: the type) or the video name. */
+	/** `native-chart`: the mapping's reason code, or `error` (the mapping or the library threw for this
+	 *  chart) or `writeFailed` (the file could not be written with native charts, so all of them were
+	 *  exported as images). `chart`: what the drawing library said. `unknown-element`: the type.
+	 *  `video`: the video name. */
 	readonly detail: string;
 }
 
@@ -46,6 +50,11 @@ export interface ExportContext {
 	readonly problems: ExportProblem[];
 	/** Per-series styles of the native line charts written so far, by `page:elementId` (page 0 is the master). */
 	readonly lineSeries: Map<string, readonly LineSeriesStyle[]>;
+	/** Set on the second try after the file could not be written: native charts are exported as images. */
+	readonly noNative: boolean;
+	/** Count of native charts handed to the library, shared by both tries (a failed write is retried
+	 *  only if there were any). */
+	readonly native: { count: number };
 	/** A chart drawn as a PNG data: URL. */
 	readonly chartPng: (el: ChartElement) => Promise<string>;
 	/** A placeholder cover for a video without one, as a PNG data: URL. */

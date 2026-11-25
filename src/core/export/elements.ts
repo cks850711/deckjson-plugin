@@ -7,9 +7,11 @@ import { LINE_KINDS, SHAPES } from "../model/shapes";
 import { maxPt } from "../model/text";
 import type { ChartElement, DeckElement, ElementLink, ImageElement, PathPoint, ShapeElement, TextElement, VideoElement } from "../model/types";
 import { own } from "../model/util";
+import { errorText } from "../render/context";
 import { cropIsEmpty, cropOf, durText, isDataImage } from "../render/media";
 import type { ExportContext, SlideSink } from "./context";
 import { nativeMap } from "./native-chart";
+import { CHART_PLACEHOLDER } from "./placeholder";
 import { parasToPptx, type Opts } from "./runs";
 import { addTableToSlide } from "./table";
 
@@ -127,22 +129,47 @@ function addImage(ctx: ExportContext, slide: SlideSink, el: ImageElement): void 
 }
 
 /* The native flag is only the intent: the mapping runs again at export, since the option may have
-   changed after ticking it. A chart that no longer maps exports as an image and is reported. */
-async function addChart(ctx: ExportContext, slide: SlideSink, el: ChartElement): Promise<void> {
-	const m = el.native ? nativeMap(el.option, ctx.labels) : null;
-	if (m && !m.ok) ctx.problems.push({ kind: "native-chart", page: ctx.page, elementId: el.id, detail: m.reason });
-	if (m && m.ok) {
+   changed after ticking it. A chart that no longer maps exports as an image and is reported; so is
+   one the mapping or the library throws for. Returns whether the chart was written natively. */
+function addNativeChart(ctx: ExportContext, slide: SlideSink, el: ChartElement): boolean {
+	const note = (detail: string): false => {
+		ctx.problems.push({ kind: "native-chart", page: ctx.page, elementId: el.id, detail });
+		return false;
+	};
+	try {
+		const m = nativeMap(el.option, ctx.labels);
+		if (!m.ok) return note(m.reason);
+		if (ctx.noNative) return note("writeFailed");
 		const o: Opts = { ...frame(el), ...m.opts };
 		if (el.alt) o.altText = el.alt;
 		if (!o.layout) o.layout = plotArea(el, o);
 		slide.addChart(m.type, m.data, o);
+		ctx.native.count++;
 		if (m.lineSeries) ctx.lineSeries.set(`${ctx.page}:${el.id}`, m.lineSeries);
-		return;
+		return true;
+	} catch {
+		return note("error");
 	}
-	const o: Opts = { ...frame(el), data: await ctx.chartPng(el) };
+}
+
+/* A chart that cannot be drawn (ECharts rejects a value in its option) must not stop the export:
+   the other elements and pages are written as usual, and the chart's frame gets a placeholder
+   picture, with the notice in its alt text and in the export problems. */
+async function addChart(ctx: ExportContext, slide: SlideSink, el: ChartElement): Promise<void> {
+	if (el.native && addNativeChart(ctx, slide, el)) return;
+	let data = CHART_PLACEHOLDER;
+	let alt = el.alt;
+	try {
+		data = await ctx.chartPng(el);
+	} catch (e) {
+		const tip = ctx.labels.chartFailed;
+		alt = el.alt ? el.alt + ctx.labels.paren(tip) : tip;
+		ctx.problems.push({ kind: "chart", page: ctx.page, elementId: el.id, detail: errorText(e).slice(0, 300) });
+	}
+	const o: Opts = { ...frame(el), data };
 	const tr = transparency(el);
 	if (tr) o.transparency = tr;
-	if (el.alt) o.altText = el.alt;
+	if (alt) o.altText = alt;
 	const sh = shadowOpt(el);
 	if (sh) o.shadow = sh;
 	const lk = linkOpt(el.link);

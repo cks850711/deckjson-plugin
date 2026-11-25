@@ -173,7 +173,7 @@ async function writeMasterLayout(r: Run): Promise<void> {
 	lay._relsMedia = t._relsMedia;
 }
 
-function makeContext(deck: Deck, options: ExportOptions, scratch: Scratch): ExportContext {
+function makeContext(deck: Deck, options: ExportOptions, scratch: Scratch, noNative: boolean, native: { count: number }): ExportContext {
 	const lang = options.lang ?? DEFAULT_LANG;
 	return {
 		deck,
@@ -185,28 +185,20 @@ function makeContext(deck: Deck, options: ExportOptions, scratch: Scratch): Expo
 		page: 0,
 		problems: [],
 		lineSeries: new Map(),
+		noNative,
+		native,
 		chartPng: (el) => Promise.resolve(chartPng(scratch, el, deck.maps, ID_PREFIX)),
 		cover: (w, h, label) => fallbackCover(scratch.doc, w, h, label),
 	};
 }
 
-/**
- * Exports a deck as a .pptx file.
- *
- * `deck` is the parsed deck JSON as read from the file; it is normalized here and never mutated.
- * Nothing is requested from the network: only embedded (data:) images are written, and a link in
- * the deck is written as a link, never fetched.
- */
-export async function exportPptx(deck: unknown, options: ExportOptions): Promise<ExportResult> {
-	const env = options.lang ?? DEFAULT_LANG;
-	const isCssColor = options.isCssColor ?? cssSupports(options.doc.defaultView);
-	const d = normalizeDeck(deck, { ...(isCssColor ? { isCssColor } : {}), defaults: { ...labelsFor(env).defaults, lang: env, ...options.defaults } }).deck;
+async function build(d: Deck, raw: unknown, options: ExportOptions, noNative: boolean, native: { count: number }): Promise<ExportResult> {
 	const scratch = openScratch(options.doc, options.host);
 	try {
-		const ctx = makeContext(d, options, scratch);
+		const ctx = makeContext(d, options, scratch, noNative, native);
 		unknownElements(d, ctx.problems);
 		const masterEls = d.master?.on ? d.master.elements.filter(drawable) : [];
-		const r: Run = { ctx, pptx: new PptxGenJS(), scratch, raw: deck, options, masterEls, useLayout: masterEls.length > 0 && !d.master?.flatten, wroteNotes: false };
+		const r: Run = { ctx, pptx: new PptxGenJS(), scratch, raw, options, masterEls, useLayout: masterEls.length > 0 && !d.master?.flatten, wroteNotes: false };
 		setup(r.pptx, d, ctx.labels);
 		if (r.useLayout) r.pptx.defineSlideMaster({ title: ctx.labels.master });
 		await writePages(r);
@@ -227,5 +219,30 @@ export async function exportPptx(deck: unknown, options: ExportOptions): Promise
 		return { bytes: await zip.generateAsync({ type: "uint8array" }), problems: ctx.problems };
 	} finally {
 		scratch.dispose();
+	}
+}
+
+/**
+ * Exports a deck as a .pptx file.
+ *
+ * `deck` is the parsed deck JSON as read from the file; it is normalized here and never mutated.
+ * Nothing is requested from the network: only embedded (data:) images are written, and a link in
+ * the deck is written as a link, never fetched.
+ *
+ * A chart that cannot be drawn does not fail the export: it becomes a placeholder picture and a
+ * problem is reported (see addChart). The one failure that cannot be traced to a chart is a native
+ * chart the library rejects while writing the file; then the whole export is done again with every
+ * native chart as an image, and each of them is reported.
+ */
+export async function exportPptx(deck: unknown, options: ExportOptions): Promise<ExportResult> {
+	const env = options.lang ?? DEFAULT_LANG;
+	const isCssColor = options.isCssColor ?? cssSupports(options.doc.defaultView);
+	const d = normalizeDeck(deck, { ...(isCssColor ? { isCssColor } : {}), defaults: { ...labelsFor(env).defaults, lang: env, ...options.defaults } }).deck;
+	const native = { count: 0 };
+	try {
+		return await build(d, deck, options, false, native);
+	} catch (e) {
+		if (!native.count) throw e;
+		return build(d, deck, options, true, native);
 	}
 }
