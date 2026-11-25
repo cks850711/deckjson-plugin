@@ -216,10 +216,29 @@ async function build(d: Deck, raw: unknown, options: ExportOptions, noNative: bo
 			isInternalMediaPath: (v) => isInternalMediaPath(ctx, v),
 			math: { mathml: options.mathml === undefined ? katexMathml : options.mathml, parser: new (scratch.doc.defaultView as Window & typeof globalThis).DOMParser(), lang: ctx.lang },
 		});
-		return { bytes: await zip.generateAsync({ type: "uint8array" }), problems: ctx.problems };
+		return { bytes: await pack(zip), problems: ctx.problems };
 	} finally {
 		scratch.dispose();
 	}
+}
+
+/* Files whose format is already compressed: deflating them again costs time and gains nothing. */
+const ALREADY_PACKED = /\.(png|jpe?g|gif|webp|mp4|m4v|mov|webm|mp3|m4a|wav)$/i;
+
+/* Writes the package with DEFLATE (the library's own default is to store everything, which made
+   files about twice as big). Already-compressed media stays STORE, as PowerPoint does. The workbook
+   the library embeds for a native chart is itself a zip it wrote uncompressed, so it is repacked. */
+async function pack(zip: JSZip): Promise<Uint8Array> {
+	for (const name of Object.keys(zip.files)) {
+		const entry = zip.files[name];
+		if (!entry || entry.dir) continue;
+		if (/^ppt\/embeddings\/.+\.xlsx$/i.test(name)) {
+			const inner = await JSZip.loadAsync(await entry.async("uint8array"));
+			zip.file(name, await inner.generateAsync({ type: "uint8array", compression: "DEFLATE" }), { binary: true });
+		}
+		if (ALREADY_PACKED.test(name)) zip.file(name, await zip.files[name]!.async("uint8array"), { binary: true, compression: "STORE" });
+	}
+	return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
 }
 
 /**

@@ -89,5 +89,77 @@ describe("X06 a broken chart", () => {
 	});
 });
 
-test.todo("X07 the exported pptx is compressed, so the file is not twice the size");
+/** Entries of a zip's central directory: name, compression method (0 STORE, 8 DEFLATE), sizes. */
+interface ZipEntry {
+	readonly name: string;
+	readonly method: number;
+	readonly csize: number;
+	readonly usize: number;
+}
+function centralDirectory(buf: Uint8Array): ZipEntry[] {
+	const v = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+	let eocd = buf.length - 22;
+	while (eocd >= 0 && v.getUint32(eocd, true) !== 0x06054b50) eocd--;
+	if (eocd < 0) throw new Error("no end of central directory");
+	const count = v.getUint16(eocd + 10, true);
+	let p = v.getUint32(eocd + 16, true);
+	const out: ZipEntry[] = [];
+	for (let i = 0; i < count; i++) {
+		const nlen = v.getUint16(p + 28, true);
+		const elen = v.getUint16(p + 30, true);
+		const clen = v.getUint16(p + 32, true);
+		out.push({ name: new TextDecoder().decode(buf.subarray(p + 46, p + 46 + nlen)), method: v.getUint16(p + 10, true), csize: v.getUint32(p + 20, true), usize: v.getUint32(p + 24, true) });
+		p += 46 + nlen + elen + clen;
+	}
+	return out;
+}
+
+const PNG_1PX = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+const lorem = Array.from({ length: 40 }, (_, i) => `Paragraph ${i}: the quick brown fox jumps over the lazy dog.`).join("\n");
+
+describe("X07 compression", () => {
+	const xmlLike = (n: string): boolean => /\.(xml|rels)$/.test(n);
+	async function build(): Promise<{ bytes: Uint8Array; entries: ZipEntry[] }> {
+		const deck = deckOf(
+			[text("t1", lorem), chart("c1", good, { native: true })],
+			[text("t2", lorem), { id: "i1", type: "image", x: 0, y: 100, w: 50, h: 50, dataUrl: PNG_1PX }],
+		);
+		const r = await exportPptx(deck, { doc: document, lang: "en" });
+		return { bytes: r.bytes, entries: centralDirectory(r.bytes) };
+	}
+
+	it("X07 every XML part is DEFLATE-compressed and the file is well under half of the uncompressed XML", async () => {
+		const { bytes, entries } = await build();
+		const xml = entries.filter((e) => xmlLike(e.name) && e.usize > 0);
+		expect(xml.length).toBeGreaterThan(10);
+		// Method 8 = DEFLATE. [Content_Types].xml is an ordinary part here; the package has no fixed-order or stored-only entry
+		expect(xml.filter((e) => e.method !== 8).map((e) => e.name)).toEqual([]);
+		// Repeated markup deflates to a fraction; the packed file must be under half of the XML alone
+		const xmlTotal = xml.reduce((a, e) => a + e.usize, 0);
+		expect(bytes.length).toBeLessThan(xmlTotal / 2);
+		// Larger parts shrink individually (guards against a single stored part hiding in the total)
+		for (const e of xml.filter((x) => x.usize > 2000)) expect(e.csize, e.name).toBeLessThan(e.usize / 2);
+	});
+
+	it("X07 media that is already compressed (png) is stored, not deflated again", async () => {
+		const { entries } = await build();
+		const media = entries.filter((e) => /^ppt\/media\/.+\.png$/.test(e.name));
+		expect(media.length).toBeGreaterThan(0);
+		// STORE: deflating a PNG gains nothing; the sizes are equal
+		expect(media.filter((e) => e.method !== 0 || e.csize !== e.usize).map((e) => e.name)).toEqual([]);
+	});
+
+	it("X07 the workbook embedded in a native chart is compressed too, and still opens", async () => {
+		const { bytes, entries } = await build();
+		const emb = entries.filter((e) => /^ppt\/embeddings\/.+\.xlsx$/.test(e.name));
+		expect(emb.length).toBe(1);
+		const inner = await (await JSZip.loadAsync(bytes)).file(emb[0]?.name as string)?.async("uint8array");
+		const innerEntries = centralDirectory(inner as Uint8Array);
+		const innerXml = innerEntries.filter((e) => xmlLike(e.name) && e.usize > 0);
+		expect(innerXml.filter((e) => e.method !== 8).map((e) => e.name)).toEqual([]);
+		// The workbook is a valid zip with its sheet in it
+		const wb = await JSZip.loadAsync(inner as Uint8Array);
+		expect(await wb.file("xl/worksheets/sheet1.xml")?.async("string")).toContain("<worksheet");
+	});
+});
 test.todo("X08 when the equation renderer fails to load, the export writes the equation as text with a notice instead of failing");
