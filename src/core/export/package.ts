@@ -4,6 +4,7 @@
 import type JSZip from "jszip";
 import { px2emu, stagePresetOf } from "../model/constants";
 import type { Deck, PageElement } from "../model/types";
+import type { LineSeriesStyle } from "./chart-xml";
 import { injectHf } from "./footer";
 import type { MathEnv } from "./math";
 import { patchSlide } from "./slide";
@@ -18,6 +19,8 @@ export interface PackageContext {
 	/** Master elements merged into a page (flattened master), or none. */
 	readonly mastersOn: (pageIndex: number) => readonly PageElement[];
 	readonly wroteNotes: boolean;
+	/** Per-series styles of native line charts, by `page:elementId` (page 0 is the master). */
+	readonly lineSeries: ReadonlyMap<string, readonly LineSeriesStyle[]>;
 	readonly isInternalMediaPath: (v: string) => boolean;
 	readonly math: MathEnv;
 }

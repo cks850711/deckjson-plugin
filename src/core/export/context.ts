@@ -3,6 +3,7 @@
  * undocumented or typed narrower than accepted), so the export talks to it through these
  * interfaces. */
 import type { ChartElement, Deck } from "../model/types";
+import type { LineSeriesStyle } from "./chart-xml";
 import type { ExportLabels } from "./labels";
 import type { Opts, PText } from "./runs";
 
@@ -43,6 +44,8 @@ export interface ExportContext {
 	/** 1-based page being written, 0 for the master. */
 	page: number;
 	readonly problems: ExportProblem[];
+	/** Per-series styles of the native line charts written so far, by `page:elementId` (page 0 is the master). */
+	readonly lineSeries: Map<string, readonly LineSeriesStyle[]>;
 	/** A chart drawn as a PNG data: URL. */
 	readonly chartPng: (el: ChartElement) => Promise<string>;
 	/** A placeholder cover for a video without one, as a PNG data: URL. */

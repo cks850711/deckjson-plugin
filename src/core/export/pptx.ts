@@ -184,6 +184,7 @@ function makeContext(deck: Deck, options: ExportOptions, scratch: Scratch): Expo
 		rows: new Map(),
 		page: 0,
 		problems: [],
+		lineSeries: new Map(),
 		chartPng: (el) => Promise.resolve(chartPng(scratch, el, deck.maps, ID_PREFIX)),
 		cover: (w, h, label) => fallbackCover(scratch.doc, w, h, label),
 	};
@@ -219,6 +220,7 @@ export async function exportPptx(deck: unknown, options: ExportOptions): Promise
 			masterEls,
 			mastersOn: (i) => (d.pages[i] ? mastersFor(r, d.pages[i]) : []),
 			wroteNotes: r.wroteNotes,
+			lineSeries: ctx.lineSeries,
 			isInternalMediaPath: (v) => isInternalMediaPath(ctx, v),
 			math: { mathml: options.mathml === undefined ? katexMathml : options.mathml, parser: new (scratch.doc.defaultView as Window & typeof globalThis).DOMParser(), lang: ctx.lang },
 		});

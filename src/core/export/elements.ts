@@ -136,6 +136,7 @@ async function addChart(ctx: ExportContext, slide: SlideSink, el: ChartElement):
 		if (el.alt) o.altText = el.alt;
 		if (!o.layout) o.layout = plotArea(el, o);
 		slide.addChart(m.type, m.data, o);
+		if (m.lineSeries) ctx.lineSeries.set(`${ctx.page}:${el.id}`, m.lineSeries);
 		return;
 	}
 	const o: Opts = { ...frame(el), data: await ctx.chartPng(el) };

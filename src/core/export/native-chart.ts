@@ -5,6 +5,7 @@
  * language packs. */
 import { seriesList } from "../model/chart";
 import { isObj, own, str, type Rec } from "../model/util";
+import type { LineSeriesStyle } from "./chart-xml";
 import type { ExportLabels } from "./labels";
 import type { Opts } from "./runs";
 
@@ -25,7 +26,7 @@ export interface ChartSeriesData {
 
 export type NativeMapResult =
 	| { ok: false; reason: string; seriesType?: string }
-	| { ok: true; type: string; data: ChartSeriesData[]; opts: Opts; drop: string[] };
+	| { ok: true; type: string; data: ChartSeriesData[]; opts: Opts; drop: string[]; lineSeries: readonly LineSeriesStyle[] | null };
 
 const rec = (v: unknown): Rec => (isObj(v) ? v : {});
 
@@ -133,6 +134,7 @@ function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: string[])
 	return {
 		ok: true,
 		drop,
+		lineSeries: null,
 		type: inner > 0 ? "doughnut" : "pie",
 		data: [{ name: s0.name || labels.series(1), labels: d.map((x) => x.name), values: d.map((x) => x.value) }],
 		opts: {
@@ -152,6 +154,7 @@ function scatterChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: strin
 	return {
 		ok: true,
 		drop,
+		lineSeries: null,
 		type: "scatter",
 		data: [{ name: "X", values: pts.map((p) => p[0]) }, ...ss.map((s, i) => ({ name: s.name || labels.series(i + 1), values: pairs(s).map((p) => p[1]) }))],
 		opts: common,
@@ -193,7 +196,20 @@ function categoryChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, d
 		labels: cats,
 		values: (Array.isArray(s.data) ? (s.data as unknown[]) : []).map(nvNum).map((v) => (isFinite(v as number) ? v : 0)),
 	}));
-	return { ok: true, drop, type, data, opts: { ...common, ...axisOpts(type, stacked, isCat(op.yAxis), ss, catAx, valAx) } };
+	const lineSeries = type === "line" ? ss.map(lineStyle) : null;
+	return { ok: true, drop, type, data, lineSeries, opts: { ...common, ...axisOpts(type, stacked, isCat(op.yAxis), ss, catAx, valAx, lineSeries) } };
+}
+
+/* A line series keeps its own smoothing, markers and width (the library only has chart-wide options
+   for them; chart-xml.ts patches each series). ECharts: smooth is true or a number above 0, symbols
+   are off with symbol "none" or showSymbol false, and the line is 2 wide unless it says otherwise. */
+function lineStyle(s: Rec): LineSeriesStyle {
+	const w = rec(s.lineStyle).width;
+	return {
+		smooth: s.smooth === true || (typeof s.smooth === "number" && s.smooth > 0),
+		marker: s.symbol !== "none" && s.showSymbol !== false,
+		width: typeof w === "number" && isFinite(w) && w >= 0 ? w : 2,
+	};
 }
 
 function axisStyleOpts(catAx: Rec, valAx: Rec): Opts {
@@ -225,7 +241,7 @@ function axisStyleOpts(catAx: Rec, valAx: Rec): Opts {
 	};
 }
 
-function axisOpts(type: string, stacked: boolean, yCat: boolean, ss: Rec[], catAx: Rec, valAx: Rec): Opts {
+function axisOpts(type: string, stacked: boolean, yCat: boolean, ss: Rec[], catAx: Rec, valAx: Rec, lines: readonly LineSeriesStyle[] | null): Opts {
 	const s0 = rec(ss[0]);
 	const lw = rec(s0.lineStyle).width;
 	return {
@@ -233,7 +249,7 @@ function axisOpts(type: string, stacked: boolean, yCat: boolean, ss: Rec[], catA
 		/* Area charts need a value too: the library writes <c:grouping> for areaChart only when it is
 		   "stacked", and a stacked area chart would export as overlapping areas without notice. */
 		barGrouping: type === "bar" ? (stacked ? "stacked" : "clustered") : type === "area" ? (stacked ? "stacked" : "standard") : undefined,
-		lineSmooth: type !== "bar" && ss.some((s) => s.smooth),
+		lineSmooth: lines ? lines.some((l) => l.smooth) : type !== "bar" && ss.some((s) => s.smooth),
 		// splitLine belongs to the axis being split: valGridLine and catGridLine follow that
 		valGridLine: isObj(valAx.splitLine) && valAx.splitLine.show === false ? { style: "none" } : gridLine(valAx),
 		catGridLine: rec(catAx.splitLine).show === true ? gridLine(catAx) : { style: "none" },
@@ -244,7 +260,13 @@ function axisOpts(type: string, stacked: boolean, yCat: boolean, ss: Rec[], catA
 		...axisStyleOpts(catAx, valAx),
 		valAxisMajorUnit: typeof valAx.interval === "number" ? valAx.interval : undefined,
 		valAxisOrientation: valAx.inverse ? "maxMin" : undefined,
-		...(type !== "bar" ? { lineSize: lw !== null && lw !== undefined ? lw : 2, lineDataSymbol: s0.symbol === "none" ? "none" : "circle" } : {}),
+		...(lines
+			? // Chart-wide values for a line chart: the first visible width, so the library writes a normal
+				// line element that the per-series patch can adjust (it writes "no line" for a chart-wide 0)
+				{ lineSize: lines.find((l) => l.width > 0)?.width ?? 0, lineDataSymbol: lines.some((l) => l.marker) ? "circle" : "none" }
+			: type !== "bar"
+				? { lineSize: lw !== null && lw !== undefined ? lw : 2, lineDataSymbol: s0.symbol === "none" ? "none" : "circle" }
+				: {}),
 		valAxisTitle: valAx.name || undefined,
 		showValAxisTitle: !!valAx.name,
 		// Axis range: locked only when the option sets it, otherwise PowerPoint scales it
