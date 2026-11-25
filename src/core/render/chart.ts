@@ -152,10 +152,9 @@ export function chartDropProtoTypes(op: unknown): unknown {
 /* Maps are registered with ECharts under a name that carries the render's id prefix, and the
    option is rewritten to that name. ECharts keeps one registry per page, so with the deck's own
    names two open decks with a map of the same name would draw each other's geometry. */
-function mapName(ctx: RenderContext, name: unknown): string | null {
-	const maps = ctx.deck.maps;
+function mapName(maps: Readonly<Record<string, unknown>> | undefined, idPrefix: string, name: unknown): string | null {
 	if (typeof name !== "string" || !maps || !hasOwn(maps, name)) return null;
-	const key = `${ctx.idPrefix}:${name}`;
+	const key = `${idPrefix}:${name}`;
 	try {
 		registerMap(key, maps[name] as Parameters<typeof registerMap>[1]);
 	} catch {
@@ -164,10 +163,10 @@ function mapName(ctx: RenderContext, name: unknown): string | null {
 	return key;
 }
 
-function renameMaps(ctx: RenderContext, op: unknown): void {
+function renameMaps(maps: Readonly<Record<string, unknown>> | undefined, idPrefix: string, op: unknown): void {
 	if (!isRec(op)) return;
 	const fix = (o: Rec): void => {
-		const key = mapName(ctx, o.map);
+		const key = mapName(maps, idPrefix, o.map);
 		if (key) o.map = key;
 	};
 	for (const s of objs(op.series)) if (s.type === "map") fix(s);
@@ -194,12 +193,36 @@ export function renderChartInto(ctx: RenderContext, box: HTMLElement, ch: ChartE
 	ctx.charts.push(inst);
 	try {
 		const op = chartSafeOption(cloneJson(ch.option));
-		renameMaps(ctx, op);
+		renameMaps(ctx.deck.maps, ctx.idPrefix, op);
 		// ⚠ Listen before setOption(): with animation off, "finished" fires synchronously inside it.
 		waitFinished(ctx, inst);
 		inst.setOption(op as Parameters<typeof inst.setOption>[0], true);
 	} catch (e) {
 		cd.textContent = ctx.labels.optionError(errorText(e));
 		ctx.problems.push({ kind: "chart", elementId: ctx.elementId, message: errorText(e) });
+	}
+}
+
+/** Draws the chart once, without animation, and returns it as a PNG data: URL with a transparent
+ *  background at `pixelRatio` (the export uses 3). `parent` must be attached to a document so the
+ *  chart can be laid out; the chart's node is removed again before returning. Throws when ECharts
+ *  rejects the option. */
+export function chartDataUrl(parent: HTMLElement, ch: ChartElement, maps: Readonly<Record<string, unknown>> | undefined, idPrefix: string, pixelRatio: number): string {
+	const doc = parent.ownerDocument;
+	const cd = doc.createElement("div");
+	cd.style.cssText = `width:${ch.w}px;height:${ch.h}px;`;
+	parent.appendChild(cd);
+	try {
+		const inst = init(cd, null, { renderer: "canvas" });
+		try {
+			const op = chartSafeOption(cloneJson(ch.option));
+			renameMaps(maps, idPrefix, op);
+			inst.setOption(Object.assign(op as object, { animation: false }) as Parameters<typeof inst.setOption>[0], true);
+			return inst.getDataURL({ type: "png", pixelRatio, backgroundColor: "rgba(255,255,255,0)" });
+		} finally {
+			inst.dispose();
+		}
+	} finally {
+		cd.remove();
 	}
 }
