@@ -23,6 +23,27 @@ async function slide(bgImage: string, cover: string): Promise<{ bg: string; cove
 	};
 }
 
+/* Records every src set on an <img> or Image. Only data: values are passed on, so a regression
+   never makes the test itself request an address. */
+const SRC = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+function watchImageSrc(): string[] {
+	const seen: string[] = [];
+	Object.defineProperty(HTMLImageElement.prototype, "src", {
+		configurable: true,
+		get(this: HTMLImageElement): unknown {
+			return SRC?.get?.call(this);
+		},
+		set(this: HTMLImageElement, v: unknown) {
+			seen.push(String(v));
+			if (String(v).startsWith("data:")) SRC?.set?.call(this, v);
+		},
+	});
+	return seen;
+}
+function unwatchImageSrc(): void {
+	if (SRC) Object.defineProperty(HTMLImageElement.prototype, "src", SRC);
+}
+
 describe("F01 non-data: values on the slide", () => {
 	it("F01 data:image/ backgrounds and covers are drawn", async () => {
 		const s = await slide(PNG, PNG);
@@ -32,11 +53,19 @@ describe("F01 non-data: values on the slide", () => {
 	});
 
 	it("F01 other background and cover values are kept in the deck but not loaded", async () => {
-		for (const v of ["https://example.com/bg.jpg", "img/bg.png", "notdata", "javascript:alert(1)", "data:text/html;base64,YWJj"]) {
-			const s = await slide(v, v);
-			expect(s.bg).toBe("");
-			expect(s.cover).toBeNull();
-			expect(s.placeholder).toBe(true);
+		const seen = watchImageSrc();
+		try {
+			for (const v of ["https://example.com/bg.jpg", "img/bg.png", "notdata", "javascript:alert(1)", "data:text/html;base64,YWJj"]) {
+				seen.length = 0;
+				const s = await slide(v, v);
+				expect(s.bg).toBe("");
+				expect(s.cover).toBeNull();
+				expect(s.placeholder).toBe(true);
+				// Not even decoded off screen: setting src on any image starts the request.
+				expect(seen, v).toEqual([]);
+			}
+		} finally {
+			unwatchImageSrc();
 		}
 	});
 });
