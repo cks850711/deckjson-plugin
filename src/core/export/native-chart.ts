@@ -1,0 +1,254 @@
+/* ECharts option -> native PowerPoint chart (the export library's addChart). One way and only at
+ * export: the option stays the single source of truth and is never written back. It answers the
+ * same conditions as nativeChartOk() in the model, so a chart that can be ticked as native also
+ * exports as native. Reasons and dropped settings are codes; the UI words for them belong to the
+ * language packs. */
+import { seriesList } from "../model/chart";
+import { isObj, own, str, type Rec } from "../model/util";
+import type { ExportLabels } from "./labels";
+import type { Opts } from "./runs";
+
+/** ECharts default palette, used for series without a color of their own. */
+export const CHART_PAL = ["5470C6", "91CC75", "FAC858", "EE6666", "73C0DE", "3BA272", "FC8452", "9A60B4"];
+
+const UNSUPPORTED: Readonly<Record<string, true>> = {
+	sankey: true, treemap: true, sunburst: true, gauge: true, graph: true, heatmap: true, candlestick: true,
+	boxplot: true, funnel: true, parallel: true, themeRiver: true, tree: true, map: true, pictorialBar: true,
+	custom: true, effectScatter: true,
+};
+
+export interface ChartSeriesData {
+	name: unknown;
+	labels?: unknown[];
+	values: unknown[];
+}
+
+export type NativeMapResult =
+	| { ok: false; reason: string; seriesType?: string }
+	| { ok: true; type: string; data: ChartSeriesData[]; opts: Opts; drop: string[] };
+
+const rec = (v: unknown): Rec => (isObj(v) ? v : {});
+
+/** ECharts accepts "#f00"; srgbClr takes six digits only. */
+export function nvHex(c: unknown): string | null {
+	if (typeof c !== "string") return null;
+	const h = c.replace("#", "").trim().toUpperCase();
+	if (/^[0-9A-F]{3}$/.test(h)) return `${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}`;
+	return /^[0-9A-F]{6}$/.test(h) ? h : null;
+}
+
+const nvNum = (v: unknown): unknown => (isObj(v) ? (Array.isArray(v) ? (v as unknown[])[1] : v.value) : v);
+
+/* One series has one color in OOXML, while ECharts has a line color and an item color. The item
+   color wins (legend and labels follow it); the line color is the fallback, so a line chart that
+   only sets a line color does not silently fall back to the default palette. */
+const serColor = (s: Rec): string | null => nvHex(rec(s.itemStyle).color) || nvHex(rec(s.lineStyle).color);
+
+function gridLine(ax: unknown): Opts | undefined {
+	const ls = rec(rec(rec(ax).splitLine).lineStyle);
+	const o: Opts = {};
+	if (nvHex(ls.color)) o.color = nvHex(ls.color);
+	if (typeof ls.width === "number") o.size = ls.width;
+	if (ls.type === "dashed") o.style = "dash";
+	else if (ls.type === "dotted") o.style = "dot";
+	return Object.keys(o).length ? o : undefined;
+}
+
+/** Settings the native chart cannot keep, as codes. */
+function droppedSettings(op: Rec, ss: Rec[]): string[] {
+	const drop: string[] = [];
+	const chk = (cond: unknown, what: string): void => {
+		if (cond && !drop.includes(what)) drop.push(what);
+	};
+	for (const s of ss) {
+		chk(s.markLine || s.markArea || s.markPoint, "markLine");
+		chk(isObj(s.label) && typeof s.label.formatter === "string", "labelFormatter");
+		chk(s.emphasis, "emphasis");
+		// Per-point colors survive only in pie charts, where chart colors are per item
+		chk(s.type !== "pie" && Array.isArray(s.data) && (s.data as unknown[]).some((v) => isObj(v) && v.itemStyle), "pointColor");
+		chk(rec(s.itemStyle).borderRadius, "barRadius");
+		const a = nvHex(rec(s.itemStyle).color);
+		const b = nvHex(rec(s.lineStyle).color);
+		chk(a && b && a !== b, "lineItemColor");
+	}
+	chk(op.visualMap, "visualMap");
+	for (const ax of [op.xAxis, op.yAxis]) chk(isObj(ax) && ax.type === "value" && isObj(ax.axisLabel) && ax.axisLabel.show === false, "hiddenValueLabels");
+	for (const ax of [op.xAxis, op.yAxis]) chk(isObj(ax) && isObj(ax.minorSplitLine) && ax.minorSplitLine.show, "minorGrid");
+	chk(op.graphic, "graphic");
+	chk(op.dataZoom, "dataZoom");
+	chk(op.tooltip, "tooltip");
+	return drop;
+}
+
+const LEGEND_POS: Readonly<Record<string, string>> = { top: "t", bottom: "b", left: "l", right: "r" };
+const LABEL_POS: Readonly<Record<string, string>> = { top: "t", inside: "ctr", insideTop: "inEnd", insideBottom: "inBase", outside: "outEnd", center: "ctr" };
+const TITLE_ALIGN: Readonly<Record<string, string>> = { left: "left", center: "center", right: "right" };
+
+function titleOpts(op: Rec): Opts {
+	const ti = isObj(op.title) && !Array.isArray(op.title) ? op.title : null;
+	if (!ti || !ti.text) return { showTitle: false };
+	const ts = rec(ti.textStyle);
+	return {
+		showTitle: true,
+		title: str(ti.text),
+		titleAlign: own(TITLE_ALIGN, ti.left) || "center",
+		...(nvHex(ts.color) ? { titleColor: nvHex(ts.color) } : {}),
+		...(ts.fontSize ? { titleFontSize: ts.fontSize } : {}),
+	};
+}
+
+/* Everything that can be fixed is fixed: fonts and colors are not left to the target theme. */
+function commonOpts(op: Rec, ss: Rec[]): Opts {
+	const legendOn = isObj(op.legend) && op.legend.show !== false;
+	const lg = rec(op.legend);
+	const lb0 = rec(ss[0]?.label);
+	const it0 = rec(ss[0]?.itemStyle);
+	const bw = it0.borderWidth;
+	const lts = rec(lg.textStyle);
+	return {
+		showLegend: legendOn,
+		legendPos: legendOn ? own(LEGEND_POS, ["top", "bottom", "left", "right"].find((k) => lg[k] !== null && lg[k] !== undefined && lg[k] !== "auto")) || "b" : "b",
+		chartColors: ss.map((s, i) => serColor(s) || CHART_PAL[i % CHART_PAL.length]),
+		dataLabelFontFace: "Noto Sans TC",
+		catAxisLabelFontFace: "Noto Sans TC",
+		showValue: ss.some((s) => isObj(s.label) && s.label.show),
+		dataLabelFontSize: lb0.fontSize,
+		dataLabelColor: nvHex(lb0.color) || undefined,
+		dataLabelPosition: own(LABEL_POS, lb0.position) || undefined,
+		legendFontSize: lts.fontSize,
+		legendColor: nvHex(lts.color) || undefined,
+		...(Number(bw) > 0 ? { dataBorder: { pct: bw, color: nvHex(it0.borderColor) || "FFFFFF" } } : {}),
+		...(typeof op.backgroundColor === "string" && nvHex(op.backgroundColor) ? { chartArea: { fill: { color: nvHex(op.backgroundColor) } } } : {}),
+		...titleOpts(op),
+	};
+}
+
+function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: string[]): NativeMapResult {
+	const s0 = rec(ss[0]);
+	const raw = Array.isArray(s0.data) ? (s0.data as unknown[]) : [];
+	if (!raw.length) return { ok: false, reason: "emptyData" };
+	const d = raw.map((v, i) => ({ name: (isObj(v) && v.name) || labels.item(i + 1), value: nvNum(v) }));
+	const r = s0.radius;
+	const inner = Array.isArray(r) ? parseFloat(String(r[0])) : 0;
+	return {
+		ok: true,
+		drop,
+		type: inner > 0 ? "doughnut" : "pie",
+		data: [{ name: s0.name || labels.series(1), labels: d.map((x) => x.name), values: d.map((x) => x.value) }],
+		opts: {
+			...common,
+			...(typeof s0.startAngle === "number" ? { firstSliceAng: (360 - s0.startAngle + 90) % 360 } : {}),
+			// Pie colors are per item, not per series
+			chartColors: d.map((_x, i) => nvHex(rec(rec(raw[i]).itemStyle).color) || CHART_PAL[i % CHART_PAL.length]),
+			...(inner > 0 ? { holeSize: Math.max(10, Math.min(90, Math.round(inner))) } : {}),
+		},
+	};
+}
+
+function scatterChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: string[]): NativeMapResult {
+	const pairs = (s: Rec): unknown[][] => (Array.isArray(s.data) ? (s.data as unknown[]).filter((p): p is unknown[] => Array.isArray(p)) : []);
+	const pts = pairs(rec(ss[0]));
+	if (!pts.length) return { ok: false, reason: "scatterData" };
+	return {
+		ok: true,
+		drop,
+		type: "scatter",
+		data: [{ name: "X", values: pts.map((p) => p[0]) }, ...ss.map((s, i) => ({ name: s.name || labels.series(i + 1), values: pairs(s).map((p) => p[1]) }))],
+		opts: common,
+	};
+}
+
+const isCat = (ax: unknown): boolean => isObj(ax) && ax.type === "category" && Array.isArray(ax.data);
+
+/** Whether the option maps to a native chart, and the mapping: `{ ok, type, data, opts, drop }`. */
+export function nativeMap(op: unknown, labels: ExportLabels): NativeMapResult {
+	if (!isObj(op)) return { ok: false, reason: "notObject" };
+	const ss = seriesList(op.series).filter(isObj);
+	const s0 = ss[0];
+	if (!s0) return { ok: false, reason: "noSeries" };
+	const bad = ss.find((s) => own(UNSUPPORTED, s.type));
+	if (bad) return { ok: false, reason: "unsupported", seriesType: String(bad.type) };
+	if (ss.some((s) => s.type !== s0.type)) return { ok: false, reason: "mixedTypes" };
+	const drop = droppedSettings(op, ss);
+	const common = commonOpts(op, ss);
+	if (s0.type === "pie") return pieChart(ss, common, labels, drop);
+	if (s0.type === "scatter") return scatterChart(ss, common, labels, drop);
+	return categoryChart(op, ss, common, labels, drop);
+}
+
+function categoryChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, drop: string[]): NativeMapResult {
+	const xCat = isCat(op.xAxis);
+	if (!xCat && !isCat(op.yAxis)) return { ok: false, reason: "noCategoryAxis" };
+	const catAx = rec(xCat ? op.xAxis : op.yAxis);
+	const valAx = rec(xCat ? op.yAxis : op.xAxis);
+	const cats = (catAx.data as unknown[]).map((v) => String(isObj(v) && v.value !== null && v.value !== undefined ? v.value : v));
+	const t0 = rec(ss[0]).type;
+	const type = t0 === "bar" ? "bar" : t0 === "line" ? (ss.some((s) => s.areaStyle) ? "area" : "line") : null;
+	if (!type) return { ok: false, reason: "noNativeType", seriesType: String(t0) };
+	const stacked = ss.some((s) => s.stack);
+	// The library's lineChart never writes <c:grouping>: a stacked line chart cannot be expressed
+	if (type === "line" && stacked && !drop.includes("lineStack")) drop.push("lineStack");
+	const data = ss.map((s, i) => ({
+		name: s.name || labels.series(i + 1),
+		labels: cats,
+		values: (Array.isArray(s.data) ? (s.data as unknown[]) : []).map(nvNum).map((v) => (isFinite(v as number) ? v : 0)),
+	}));
+	return { ok: true, drop, type, data, opts: { ...common, ...axisOpts(type, stacked, isCat(op.yAxis), ss, catAx, valAx) } };
+}
+
+function axisStyleOpts(catAx: Rec, valAx: Rec): Opts {
+	const cl = rec(catAx.axisLabel);
+	const vl = rec(valAx.axisLabel);
+	const cls = rec(rec(catAx.axisLine).lineStyle);
+	const vls = rec(rec(valAx.axisLine).lineStyle);
+	const cn = rec(catAx.nameTextStyle);
+	const vn = rec(valAx.nameTextStyle);
+	return {
+		catAxisLineShow: !(isObj(catAx.axisLine) && catAx.axisLine.show === false),
+		valAxisLineShow: !(isObj(valAx.axisLine) && valAx.axisLine.show === false),
+		catAxisMajorTickMark: isObj(catAx.axisTick) && catAx.axisTick.show === false ? "none" : "out",
+		valAxisMajorTickMark: isObj(valAx.axisTick) && valAx.axisTick.show === false ? "none" : "out",
+		catAxisLabelPos: cl.show === false && isObj(catAx.axisLabel) ? "none" : undefined,
+		catAxisLabelFontSize: cl.fontSize,
+		valAxisLabelFontSize: vl.fontSize,
+		catAxisLabelColor: nvHex(cl.color) || undefined,
+		valAxisLabelColor: nvHex(vl.color) || undefined,
+		catAxisLabelRotate: cl.rotate,
+		catAxisLineColor: nvHex(cls.color) || undefined,
+		valAxisLineColor: nvHex(vls.color) || undefined,
+		catAxisLineSize: cls.width,
+		valAxisLineSize: vls.width,
+		catAxisTitleFontSize: cn.fontSize,
+		valAxisTitleFontSize: vn.fontSize,
+		catAxisTitleColor: nvHex(cn.color) || undefined,
+		valAxisTitleColor: nvHex(vn.color) || undefined,
+	};
+}
+
+function axisOpts(type: string, stacked: boolean, yCat: boolean, ss: Rec[], catAx: Rec, valAx: Rec): Opts {
+	const s0 = rec(ss[0]);
+	const lw = rec(s0.lineStyle).width;
+	return {
+		barDir: type === "bar" ? (yCat ? "bar" : "col") : undefined,
+		/* Area charts need a value too: the library writes <c:grouping> for areaChart only when it is
+		   "stacked", and a stacked area chart would export as overlapping areas without notice. */
+		barGrouping: type === "bar" ? (stacked ? "stacked" : "clustered") : type === "area" ? (stacked ? "stacked" : "standard") : undefined,
+		lineSmooth: type !== "bar" && ss.some((s) => s.smooth),
+		// splitLine belongs to the axis being split: valGridLine and catGridLine follow that
+		valGridLine: isObj(valAx.splitLine) && valAx.splitLine.show === false ? { style: "none" } : gridLine(valAx),
+		catGridLine: rec(catAx.splitLine).show === true ? gridLine(catAx) : { style: "none" },
+		// barWidth is the bar's share of the category; barGapWidthPct is the gap as a share of the bar
+		barGapWidthPct: type === "bar" && s0.barWidth ? Math.max(0, Math.min(500, Math.round(100 / (parseFloat(str(s0.barWidth)) / 100) - 100))) : undefined,
+		catAxisTitle: catAx.name || undefined,
+		showCatAxisTitle: !!catAx.name,
+		...axisStyleOpts(catAx, valAx),
+		valAxisMajorUnit: typeof valAx.interval === "number" ? valAx.interval : undefined,
+		valAxisOrientation: valAx.inverse ? "maxMin" : undefined,
+		...(type !== "bar" ? { lineSize: lw !== null && lw !== undefined ? lw : 2, lineDataSymbol: s0.symbol === "none" ? "none" : "circle" } : {}),
+		valAxisTitle: valAx.name || undefined,
+		showValAxisTitle: !!valAx.name,
+		// Axis range: locked only when the option sets it, otherwise PowerPoint scales it
+		valAxisMinVal: typeof valAx.min === "number" ? valAx.min : undefined,
+		valAxisMaxVal: typeof valAx.max === "number" ? valAx.max : undefined,
+	};
+}

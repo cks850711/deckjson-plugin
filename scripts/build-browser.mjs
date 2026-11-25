@@ -3,8 +3,8 @@
  *   node scripts/build-browser.mjs [--outfile <path>]     (default: dist/browser/deckjson-core.js)
  *
  * The bundle is an IIFE that defines one global, `DeckJsonCore`, holding the exports of
- * src/core/index.ts. The global is created by the bundle wrapper, so core code itself still never
- * touches page-wide globals. KaTeX's stylesheet and fonts are generated during the build
+ * src/core/index.ts. The global is created by the bundle wrapper (which also hands exportPptx the
+ * page's document), so core code itself still never touches page-wide globals. KaTeX's stylesheet and fonts are generated during the build
  * (scripts/katex-assets.mjs). Not minified: stack traces from a failing comparison should point at
  * readable code. This build is never loaded by Obsidian and never written into a vault. */
 import esbuild from "esbuild";
@@ -30,5 +30,9 @@ await esbuild.build({
 	logLevel: "warning",
 	outfile,
 	plugins: [katexAssetsPlugin],
+	/* exportPptx() takes the document to draw tables and charts in as an option; the harness page
+	   calls it with the deck only, so the wrapper supplies the page's own document. The module object
+	   only has getters, hence the copy. */
+	footer: { js: "DeckJsonCore=Object.assign({},DeckJsonCore,{exportPptx:(function(f){return function(deck,o){return f(deck,Object.assign({doc:document},o));};})(DeckJsonCore.exportPptx)});" },
 });
 console.log(`[deckjson] browser bundle: ${outfile}`);

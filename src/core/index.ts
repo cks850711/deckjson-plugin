@@ -3,3 +3,5 @@
  * comparison harness can reach the same functions from a plain web page. */
 export { renderPage } from "./render";
 export type { MathLoader, MathRender, RenderOptions, RenderProblem, RenderResult } from "./render";
+export { exportPptx } from "./export/pptx";
+export type { ExportOptions, ExportProblem, ExportResult } from "./export/pptx";
