@@ -58,23 +58,49 @@ function paraOpts(el: { lineSpacing?: number }, p: Paragraph, start: number | un
 	};
 }
 
+/* The runs of one paragraph cut into lines at "\n" and "\r\n". The canvas keeps a paragraph as one
+   block with white-space: pre-wrap, so a break inside a run ends the line and the runs after it
+   continue on the next line, and one trailing break adds no empty line. A run without a break is one
+   piece, kept as it is (an empty run stays too). */
+function paraLines(runs: readonly Run[]): { r: Run; text: string }[][] {
+	const lines: { r: Run; text: string }[][] = [[]];
+	for (const r of runs) {
+		const parts = String(r.text ?? "").split(/\r?\n/);
+		parts.forEach((text, i) => {
+			if (i) lines.push([]);
+			if (text || parts.length === 1) lines[lines.length - 1]?.push({ r, text });
+		});
+	}
+	const last = lines[lines.length - 1];
+	if (lines.length > 1 && last?.every((x) => !x.text)) lines.pop();
+	return lines;
+}
+
+/* A break inside a paragraph is a soft break (<a:br/>) before the first run of the next line, so the
+   paragraph stays one paragraph: its bullet, spacing and alignment are written once, as on the
+   canvas. Splitting it into paragraphs would repeat the bullet and move the runs that follow the
+   break onto a line of their own. A line with no text gets an empty run to carry the break; the
+   library writes no XML for the run itself. */
+function paraRuns(el: { lineSpacing?: number }, p: Paragraph, start: number | undefined): PText[] {
+	const rr: Run[] = p.runs && p.runs.length ? p.runs : [{ text: "" }];
+	const out: PText[] = [];
+	paraLines(rr).forEach((line, li) => {
+		const items = line.length ? line : [{ r: rr[0] ?? { text: "" }, text: "" }];
+		items.forEach((x, i) => {
+			const opts: Opts = { ...runPptxOpts(x.r, 18), ...(out.length === 0 ? paraOpts(el, p, start) : {}), align: p.align || "left", breakLine: false };
+			if (li && !i) opts.softBreakBefore = true;
+			out.push({ text: x.text, options: opts });
+		});
+	});
+	const tail = out[out.length - 1];
+	if (tail) tail.options.breakLine = true;
+	return out;
+}
+
 export function parasToPptx(el: { paras?: Paragraph[]; lineSpacing?: number }): PText[] {
 	const out: PText[] = [];
 	const seqs = numberSeqs(el.paras);
-	(el.paras || []).forEach((p, pi) => {
-		const rr: Run[] = p.runs && p.runs.length ? p.runs : [{ text: "" }];
-		rr.forEach((r, i) =>
-			out.push({
-				text: String(r.text ?? ""),
-				options: {
-					...runPptxOpts(r, 18),
-					...(i === 0 ? paraOpts(el, p, seqs[pi]?.start) : {}),
-					align: p.align || "left",
-					breakLine: i === rr.length - 1,
-				},
-			}),
-		);
-	});
+	(el.paras || []).forEach((p, pi) => out.push(...paraRuns(el, p, seqs[pi]?.start)));
 	return out.length ? out : [{ text: "", options: { fontSize: 18 } }];
 }
 

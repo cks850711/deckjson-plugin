@@ -63,7 +63,9 @@ function cellEntry(el: TableElement, cell: TableCell, ri: number, dead: readonly
 	if (cell.colspan > 1) o.colspan = cell.colspan;
 	const rs = cell.rowspan > 1 ? liveSpan(dead, ri, cell.rowspan) : 1;
 	if (rs > 1) o.rowspan = rs;
-	if (Array.isArray(cell.runs) && cell.runs.length) {
+	/* A flat cell whose text ends with a line break goes the same way: the library does not split
+	   such a string and writes the raw line break into <a:t>. Other flat cells keep the string path. */
+	if ((Array.isArray(cell.runs) && cell.runs.length) || /\n$/.test(String(cell.text || ""))) {
 		for (const k of ["bold", "italic", "color", "fontSize"]) delete o[k];
 		return { text: cellRunsPptx(cell), options: o };
 	}
