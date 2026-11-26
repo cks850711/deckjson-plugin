@@ -14,6 +14,7 @@ import { nativeMap } from "./native-chart";
 import { CHART_PLACEHOLDER } from "./placeholder";
 import { parasToPptx, type Opts } from "./runs";
 import { addTableToSlide } from "./table";
+import { xmlAttr } from "./xml";
 
 const VALIGN: Readonly<Record<string, string>> = { top: "top", middle: "middle", bottom: "bottom" };
 
@@ -37,6 +38,16 @@ function linkOpt(l: ElementLink | undefined): Opts | undefined {
 	if (!l) return undefined;
 	const o: Opts = l.url ? { url: l.url } : { slide: Math.max(1, Math.round(l.slide ?? 0) || 1) };
 	if (l.tooltip) o.tooltip = l.tooltip;
+	return o;
+}
+
+/* The link of a picture (images, chart images, video covers). The library writes a picture link's
+   address into the .rels Target as it is, unlike the links of shapes and runs, which it escapes; an
+   "&" made the part malformed and a quote could add relationships. So it is escaped here, and only
+   here. The tooltip it escapes itself in every case. */
+function pictureLinkOpt(l: ElementLink | undefined): Opts | undefined {
+	const o = linkOpt(l);
+	if (o && typeof o.url === "string") o.url = xmlAttr(o.url);
 	return o;
 }
 
@@ -77,7 +88,7 @@ function frame(el: DeckElement): Opts {
 function imageEffects(el: DeckElement, o: Opts): Opts {
 	const tr = transparency(el);
 	const sh = shadowOpt(el);
-	const lk = linkOpt(el.link);
+	const lk = pictureLinkOpt(el.link);
 	if (tr) o.transparency = tr;
 	if (sh) o.shadow = sh;
 	if (lk) o.hyperlink = lk;
@@ -172,7 +183,7 @@ async function addChart(ctx: ExportContext, slide: SlideSink, el: ChartElement):
 	if (alt) o.altText = alt;
 	const sh = shadowOpt(el);
 	if (sh) o.shadow = sh;
-	const lk = linkOpt(el.link);
+	const lk = pictureLinkOpt(el.link);
 	if (lk) o.hyperlink = lk;
 	slide.addImage(o);
 }

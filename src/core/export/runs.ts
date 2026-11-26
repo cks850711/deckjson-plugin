@@ -4,6 +4,7 @@ import { BULLET_CHAR, BULLET_INDENT } from "../model/constants";
 import { cellRuns } from "../model/table";
 import { numberSeqs, paraPt } from "../model/text";
 import type { Paragraph, Run, TableCell } from "../model/types";
+import { xmlAttr } from "./xml";
 
 export type Opts = Record<string, unknown>;
 
@@ -27,7 +28,9 @@ export function runPptxOpts(r: Run, defSizePt: number): Opts {
 		strike: r.strike ? "sngStrike" : undefined,
 		highlight: r.highlight || undefined,
 		charSpacing: r.charSpacing || undefined,
-		fontFace: r.fontFace || undefined,
+		// Escaped here: the library writes the face into typeface="..." as it is (text boxes and table
+		// cells alike), while it escapes the run link below itself
+		fontFace: r.fontFace ? xmlAttr(r.fontFace) : undefined,
 		outline: r.outline ? { size: r.outline.size || 0.75, color: r.outline.color || "FFFFFF" } : undefined,
 		glow: r.glow ? { size: r.glow.size || 8, color: r.glow.color || "FFFF00", opacity: r.glow.opacity ?? 0.6 } : undefined,
 		hyperlink: link ? (link.url ? { url: link.url } : { slide: Math.max(1, Math.round(link.slide ?? 0) || 1) }) : undefined,

@@ -98,19 +98,17 @@ describe("X01 mutation text from the deck reaches XML escaped", () => {
 		}
 	});
 
-	// Gap table (deckjson-plugin, export): the export library writes the company into
-	// docProps/app.xml without escaping it, so "&" or "<" there makes the part malformed. Passes
-	// while the gap exists; remove the it.fails marker when it is fixed.
-	it.fails("X01 a company name with markup characters is escaped in docProps/app.xml", async () => {
+	// The export library writes the company into docProps/app.xml without escaping it, so "&" or
+	// "<" there made the part malformed; the export escapes it before handing it over.
+	it("X01 a company name with markup characters is escaped in docProps/app.xml", async () => {
 		const zip = await build([textBox], { company: "A&B <Co>" });
 		expect(escapingProblems("docProps/app.xml", await read(zip, "docProps/app.xml"))).toEqual([]);
 	});
 
-	// Gap table (deckjson-plugin, export): characters XML 1.0 forbids (most control characters,
-	// U+FFFE, U+FFFF) are written as they are by the export library and by the code above, and
-	// PowerPoint asks to repair such a file. This test passes while the gap exists; when it is
-	// fixed, vitest reports it as failing and the it.fails marker is to be removed.
-	it.fails("X01 characters XML 1.0 forbids (control characters, U+FFFE) are not written into any part", async () => {
+	// Characters XML 1.0 forbids (most control characters, U+FFFE, U+FFFF) were written as they are
+	// by the export library and by the code above, and PowerPoint asks to repair such a file; the
+	// export drops them from every string of the deck first.
+	it("X01 characters XML 1.0 forbids (control characters, U+FFFE) are not written into any part", async () => {
 		const bad = "a\u0001b\u0008c\u000bd\u000ce\u001ff￾g";
 		const zip = await build(
 			[{ ...textBox, alt: bad, link: { url: `https://example.com/${bad}`, tooltip: bad }, paras: [{ runs: [{ text: bad }] }] }],

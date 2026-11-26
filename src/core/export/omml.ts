@@ -15,6 +15,8 @@
  * An element it does not know falls back to linear text, recorded in `warnings`; the equation as a
  * whole never fails. */
 
+import { xmlAttr } from "./xml";
+
 const NARY = new Set([..."∑∏∐∫∬∭∮∯∰⋃⋂⋁⋀⨁⨂⨀⨄⨆"]);
 const STOP = new Set([..."=≠<>≤≥≈≡∼≃≅∝→←↔⇒⇐⇔∈∉∋⊂⊃⊆⊇+−-±∓,;"]);
 // KaTeX accent characters -> the combining characters m:acc uses (Word stores combining ones too)
@@ -33,7 +35,8 @@ const VARIANT: Readonly<Record<string, readonly string[]>> = {
 };
 const SUB_LOC: Readonly<Record<string, string>> = { msub: "subSup", msup: "subSup", msubsup: "subSup", munder: "undOvr", mover: "undOvr", munderover: "undOvr" };
 
-const esc = (s: unknown): string => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// Used in attribute values (m:val="...") as well as in m:t, so quotes are escaped too
+const esc = xmlAttr;
 const own = <T>(t: Readonly<Record<string, T>>, k: string | null): T | undefined => (k !== null && Object.prototype.hasOwnProperty.call(t, k) ? t[k] : undefined);
 
 interface Nary {

@@ -6,7 +6,32 @@ import { TRANSITIONS } from "../model/constants";
 import type { Fonts, Gradient, Transition } from "../model/types";
 import { own } from "../model/util";
 
-export const xmlAttr = (s: unknown): string => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/* Everything outside XML 1.0's Char production: C0 controls other than tab, line feed and carriage
+   return, U+FFFE, U+FFFF and unpaired surrogates (the u flag makes a valid pair one code point, so
+   only a lone half matches). Escaping cannot save them (XML 1.0 has no character reference for
+   them either) and PowerPoint asks to repair a part that holds one, so they are dropped. */
+const NOT_XML_CHAR = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
+
+/** The string without the characters XML 1.0 cannot hold. */
+export const xmlChars = (s: string): string => s.replace(NOT_XML_CHAR, "");
+
+/** Text for an attribute value (double-quoted) or element content. */
+export const xmlAttr = (s: unknown): string => xmlChars(String(s)).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const isPlain = (v: object): boolean => {
+	const p: unknown = Object.getPrototypeOf(v);
+	return p === Object.prototype || p === null;
+};
+
+/** A copy of a normalized deck with every string passed through xmlChars(), so no field reaches
+ *  the export library or the code here with a character XML cannot hold. Copies plain objects and
+ *  arrays only and never writes to the value given. */
+export function xmlSafe<T>(v: T): T {
+	if (typeof v === "string") return xmlChars(v) as T;
+	if (Array.isArray(v)) return v.map((x: unknown) => xmlSafe(x)) as T;
+	if (v && typeof v === "object" && isPlain(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, xmlSafe(x)])) as T;
+	return v;
+}
 
 /** Escapes an element id for use inside a RegExp. */
 export const reEsc = (s: unknown): string => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -87,13 +112,17 @@ export function dedupeShapeIds(s: string): string {
 /* Fonts: every run property gets latin, ea and cs explicitly (runs are not split by script) and the
    deck language. Locked mode writes the deck fonts; inherit mode writes theme slot references, so a
    slide pasted into another deck takes that deck's fonts. A run with its own font face (the library
-   already wrote it as latin) keeps that face in all three slots.
+   already wrote it as latin) keeps that face in all three slots. Deck fonts are escaped here: the
+   names come from the deck and may hold any character.
    ⚠ Paired tags first, then self-closing ones: the other order would add the fonts a second time to
    the paired tags the first pass creates, a schema error PowerPoint repairs. */
 export function patchFonts(xml: string, latinFont: string, mode: string, F: Fonts, lang: string): string {
-	const mk = mode === "inherit" ? '<a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/>' : `<a:latin typeface="${latinFont}"/><a:ea typeface="${F.ea}"/><a:cs typeface="${latinFont}"/>`;
+	const lf = xmlAttr(latinFont);
+	const mk = mode === "inherit" ? '<a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/>' : `<a:latin typeface="${lf}"/><a:ea typeface="${xmlAttr(F.ea)}"/><a:cs typeface="${lf}"/>`;
 	const fixA = (a: string): string => ` lang="${lang || "en-US"}"` + a.replace(/\s+lang="[^"]*"/g, "");
 	const strip = (s: string): string => s.replace(/<a:(latin|ea|cs)\b[^>]*\/>/g, "");
+	// The face read back is attribute text the library wrote, already escaped (runPptxOpts escapes
+	// it before handing it over), so it is copied as it is
 	const pick = (inner: string): string => {
 		const m = /<a:latin typeface="([^"]+)"[^>]*\/>/.exec(inner);
 		return m ? `<a:latin typeface="${m[1]}"/><a:ea typeface="${m[1]}"/><a:cs typeface="${m[1]}"/>` : mk;

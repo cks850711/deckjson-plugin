@@ -17,6 +17,7 @@ import { exportLabelsFor, type ExportLabels } from "./labels";
 import type { MathmlRender } from "./math";
 import { chartPng, fallbackCover, hasOwnTable, measureTables, openScratch, type Scratch } from "./measure";
 import { postProcess } from "./package";
+import { xmlAttr, xmlSafe } from "./xml";
 
 export type { ExportProblem } from "./context";
 
@@ -86,7 +87,8 @@ function setup(pptx: PptxGenJS, deck: Deck, labels: ExportLabels): void {
 	// Empty properties are not written (no meaningless defaults in docProps)
 	pptx.title = str(deck.title || labels.untitled);
 	if (deck.author) pptx.author = deck.author;
-	if (deck.company) pptx.company = deck.company;
+	// The library escapes title, author and subject but writes the company into docProps/app.xml as it is
+	if (deck.company) pptx.company = xmlAttr(deck.company);
 	if (deck.subject) pptx.subject = deck.subject;
 }
 
@@ -256,7 +258,7 @@ async function pack(zip: JSZip): Promise<Uint8Array> {
 export async function exportPptx(deck: unknown, options: ExportOptions): Promise<ExportResult> {
 	const env = options.lang ?? DEFAULT_LANG;
 	const isCssColor = options.isCssColor ?? cssSupports(options.doc.defaultView);
-	const d = normalizeDeck(deck, { ...(isCssColor ? { isCssColor } : {}), defaults: { ...labelsFor(env).defaults, lang: env, ...options.defaults } }).deck;
+	const d = xmlSafe(normalizeDeck(deck, { ...(isCssColor ? { isCssColor } : {}), defaults: { ...labelsFor(env).defaults, lang: env, ...options.defaults } }).deck);
 	const native = { count: 0 };
 	try {
 		return await build(d, deck, options, false, native);
