@@ -214,7 +214,7 @@ async function build(d: Deck, raw: unknown, options: ExportOptions, noNative: bo
 			wroteNotes: r.wroteNotes,
 			lineSeries: ctx.lineSeries,
 			isInternalMediaPath: (v) => isInternalMediaPath(ctx, v),
-			math: { mathml: options.mathml === undefined ? katexMathml : options.mathml, parser: new (scratch.doc.defaultView as Window & typeof globalThis).DOMParser(), lang: ctx.lang },
+			math: { mathml: options.mathml === undefined ? katexMathml : options.mathml, parser: new (scratch.doc.defaultView as Window & typeof globalThis).DOMParser(), lang: ctx.lang, problems: ctx.problems },
 		});
 		return { bytes: await pack(zip), problems: ctx.problems };
 	} finally {

@@ -12,15 +12,16 @@ export interface ExportProblem {
 	/** `native-chart`: a chart marked native that could not be written as one, exported as an image.
 	 *  `chart`: a chart that could not be drawn at all, exported as a grey placeholder picture in its
 	 *  frame. `unknown-element`: an element of an unknown type, left out. `video`: a local video
-	 *  exported as its cover, to be replaced in PowerPoint. */
-	readonly kind: "native-chart" | "chart" | "unknown-element" | "video";
+	 *  exported as its cover, to be replaced in PowerPoint. `math`: an equation that could not be
+	 *  converted, left as its TeX source text (one per equation paragraph). */
+	readonly kind: "native-chart" | "chart" | "unknown-element" | "video" | "math";
 	/** 1-based page; 0 is the master. */
 	readonly page: number;
 	readonly elementId: string;
 	/** `native-chart`: the mapping's reason code, or `error` (the mapping or the library threw for this
 	 *  chart) or `writeFailed` (the file could not be written with native charts, so all of them were
 	 *  exported as images). `chart`: what the drawing library said. `unknown-element`: the type.
-	 *  `video`: the video name. */
+	 *  `video`: the video name. `math`: what the renderer or the converter said. */
 	readonly detail: string;
 }
 

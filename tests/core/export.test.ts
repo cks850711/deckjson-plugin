@@ -2,7 +2,8 @@
 // Stage 2 (pptx export) unit items. Each todo becomes a real test with the same name when the
 // item is built; the comparison items X01-X05 live in the private harness (npm run compare:export).
 import JSZip from "jszip";
-import { describe, expect, it, test } from "vitest";
+import { renderToString } from "katex";
+import { describe, expect, it } from "vitest";
 import { CHART_PLACEHOLDER } from "../../src/core/export/placeholder";
 import { exportPptx } from "../../src/core/export/pptx";
 import { installFakeCanvas } from "./render-dom";
@@ -162,4 +163,133 @@ describe("X07 compression", () => {
 		expect(await wb.file("xl/worksheets/sheet1.xml")?.async("string")).toContain("<worksheet");
 	});
 });
-test.todo("X08 when the equation renderer fails to load, the export writes the equation as text with a notice instead of failing");
+
+type MathRender = (tex: string) => string;
+const kx = (tex: string): string => renderToString(tex, { output: "mathml", displayMode: true, throwOnError: true });
+const eq = (id: string, ...texs: string[]): Rec => ({ id, type: "text", x: 40, y: 60, w: 420, h: 80, paras: texs.map((t) => ({ runs: [{ text: t }], math: true })) });
+const mathDeck = (...pages: Rec[][]): Rec => deckOf(...pages);
+
+async function runMath(deck: Rec, mathml?: MathRender | null): Promise<{ zip: JSZip; problems: Awaited<ReturnType<typeof exportPptx>>["problems"] }> {
+	const r = await exportPptx(deck, { doc: document, lang: "en", ...(mathml === undefined ? {} : { mathml }) });
+	return { zip: await JSZip.loadAsync(r.bytes), problems: r.problems };
+}
+
+/** The whole shape named `name` on slide `n` (the inside of an AlternateContent Choice counts once). */
+async function shape(zip: JSZip, n: number, name: string): Promise<string> {
+	const xml = await read(zip, `ppt/slides/slide${n}.xml`);
+	return [...xml.matchAll(/<p:sp>[\s\S]*?<\/p:sp>/g)].map((m) => m[0]).find((p) => p.includes(`name="${name}"`)) ?? "";
+}
+const frameOf = (sp: string): string => /<a:off [^>]*\/>\s*<a:ext [^>]*\/>/.exec(sp)?.[0] ?? "";
+const texts = (sp: string): string[] => [...sp.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1] ?? "");
+
+describe("X08 equations that cannot be converted", () => {
+	const pages = (): Rec[][] => [[text("t1", "First page text")], [eq("eq1", "\\frac{a}{b}")], [text("t3", "Third page text")]];
+
+	it("X08 a renderer that throws: the export succeeds, the equation is its TeX source in the same frame, and it is reported", async () => {
+		const boom: MathRender = () => {
+			throw new Error("katex chunk failed to load");
+		};
+		const good = await runMath(mathDeck(...pages()), kx);
+		const { zip, problems } = await runMath(mathDeck(...pages()), boom);
+		expect(await read(zip, "ppt/slides/slide1.xml")).toContain("First page text");
+		expect(await read(zip, "ppt/slides/slide3.xml")).toContain("Third page text");
+		const sp = await shape(zip, 2, "eq1");
+		expect(sp).not.toContain("a14:m");
+		expect(sp).not.toContain("m:oMath");
+		expect(texts(sp)).toEqual(["\\frac{a}{b}"]);
+		const okSp = await shape(good.zip, 2, "eq1");
+		expect(okSp).toContain("<a14:m");
+		expect(frameOf(sp)).not.toBe("");
+		expect(frameOf(sp)).toBe(frameOf(okSp));
+		expect(good.problems).toEqual([]);
+		expect(problems).toEqual([{ kind: "math", page: 2, elementId: "eq1", detail: "katex chunk failed to load" }]);
+	});
+
+	it("X08 one broken equation among good ones: the good ones stay equations, only the broken one is text", async () => {
+		const picky: MathRender = (tex) => {
+			if (tex.includes("BAD")) throw new Error("cannot parse BAD");
+			return kx(tex);
+		};
+		const deck = mathDeck([eq("ok1", "x^2")], [text("t2", "Between"), eq("bad", "BAD+1"), eq("ok2", "\\sqrt{y}")]);
+		const { zip, problems } = await runMath(deck, picky);
+		expect(await shape(zip, 1, "ok1")).toContain("<m:sSup>");
+		expect(await shape(zip, 2, "ok2")).toContain("<m:rad>");
+		const bad = await shape(zip, 2, "bad");
+		expect(bad).not.toContain("a14:m");
+		expect(texts(bad)).toEqual(["BAD+1"]);
+		expect(await read(zip, "ppt/slides/slide2.xml")).toContain("Between");
+		expect(problems.map((p) => [p.kind, p.page, p.elementId])).toEqual([["math", 2, "bad"]]);
+		expect(problems[0]?.detail).toContain("cannot parse BAD");
+	});
+
+	it("X08 a renderer that returns a rejected promise is a failure too, not an unhandled rejection", async () => {
+		const later = ((): Promise<string> => Promise.reject(new Error("loader rejected"))) as unknown as MathRender;
+		const { zip, problems } = await runMath(mathDeck(...pages()), later);
+		expect(texts(await shape(zip, 2, "eq1"))).toEqual(["\\frac{a}{b}"]);
+		expect(problems).toHaveLength(1);
+		expect(problems[0]).toMatchObject({ kind: "math", page: 2, elementId: "eq1" });
+		expect(problems[0]?.detail).not.toBe("");
+		await new Promise((r) => setTimeout(r, 0));
+	});
+
+	it("X08 MathML that cannot be converted to an equation is a failure, with a readable message", async () => {
+		for (const out of ["not xml at all <<", "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><mi>a</mi></mrow>", "<div>no math here</div>"]) {
+			const { zip, problems } = await runMath(mathDeck(...pages()), () => out);
+			expect(await shape(zip, 2, "eq1")).not.toContain("a14:m");
+			expect(texts(await shape(zip, 2, "eq1"))).toEqual(["\\frac{a}{b}"]);
+			expect(problems).toHaveLength(1);
+			expect(problems[0]).toMatchObject({ kind: "math", page: 2, elementId: "eq1" });
+			expect(problems[0]?.detail.length).toBeGreaterThan(0);
+		}
+	});
+
+	it("X08 TeX that the bundled KaTeX rejects is text with a notice, and good TeX needs no notice", async () => {
+		const { zip, problems } = await runMath(mathDeck([eq("e1", "\\frac{a")], [eq("e2", "\\frac{a}{b}")]));
+		expect(texts(await shape(zip, 1, "e1"))).toEqual(["\\frac{a"]);
+		expect(await shape(zip, 2, "e2")).toContain("<m:f>");
+		expect(problems.map((p) => [p.kind, p.page, p.elementId])).toEqual([["math", 1, "e1"]]);
+		expect(problems[0]?.detail).toMatch(/KaTeX|brace|Expected/i);
+	});
+
+	it("X08 a box with several equations keeps the good ones as equations and reports each broken one", async () => {
+		const picky: MathRender = (tex) => {
+			if (tex.includes("BAD")) throw new Error("no BAD");
+			return kx(tex);
+		};
+		const { zip, problems } = await runMath(mathDeck([eq("m", "a+b", "BAD1", "c^2", "BAD2")]), picky);
+		const xml = await read(zip, "ppt/slides/slide1.xml");
+		expect(xml).toContain("<mc:AlternateContent");
+		const sp = await shape(zip, 1, "m");
+		expect(sp.match(/<a14:m /g)).toHaveLength(2);
+		expect(texts(sp)).toContain("BAD1");
+		expect(texts(sp)).toContain("BAD2");
+		expect(problems.map((p) => [p.page, p.elementId])).toEqual([[1, "m"], [1, "m"]]);
+	});
+
+	it("X08 when every equation of the file fails the export still succeeds, with no equation parts and one notice each", async () => {
+		const boom: MathRender = () => {
+			throw new TypeError("renderer is not defined");
+		};
+		const { zip, problems } = await runMath(mathDeck([eq("a", "x"), text("t", "plain")], [eq("b", "y", "z")]), boom);
+		for (const n of [1, 2]) expect(await read(zip, `ppt/slides/slide${n}.xml`)).not.toMatch(/a14:m|m:oMath|AlternateContent/);
+		expect(problems.map((p) => [p.page, p.elementId])).toEqual([[1, "a"], [2, "b"], [2, "b"]]);
+		expect(problems.every((p) => p.detail.includes("renderer is not defined"))).toBe(true);
+	});
+
+	it("X08 an equation on the master is reported against page 0", async () => {
+		const boom: MathRender = () => {
+			throw new Error("no renderer");
+		};
+		const deck = { ...mathDeck([text("t1", "Body")]), master: { on: true, elements: [eq("mq", "E=mc^2")] } };
+		const { zip, problems } = await runMath(deck, boom);
+		expect(await read(zip, "ppt/slides/slide1.xml")).toContain("Body");
+		expect(Object.keys(zip.files).some((n) => /ppt\/slideLayouts\/.*\.xml$/.test(n))).toBe(true);
+		expect(problems.map((p) => [p.kind, p.page, p.elementId])).toEqual([["math", 0, "mq"]]);
+	});
+
+	it("X08 turning equations off on purpose (mathml: null) writes text and is not a problem", async () => {
+		const { zip, problems } = await runMath(mathDeck(...pages()), null);
+		expect(texts(await shape(zip, 2, "eq1"))).toEqual(["\\frac{a}{b}"]);
+		expect(problems).toEqual([]);
+	});
+});

@@ -139,6 +139,6 @@ export async function patchSlide(zip: JSZip, name: string, part: SlidePart): Pro
 	const tx = transitionXml(part.transition);
 	if (tx) s = s.replace(/<\/p:sld>\s*$/, tx + "</p:sld>");
 	s = patchPartFonts(s, pc.deck.fontMode, pc.deck.fonts, pc.lang);
-	if (part.els) s = injectMath(s, part.els, pc.math);
+	if (part.els) s = injectMath(s, part.els, pc.math, part.isMst ? 0 : (part.pageIndex ?? 0) + 1);
 	zip.file(name, s);
 }
