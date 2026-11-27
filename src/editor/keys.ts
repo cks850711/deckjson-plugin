@@ -19,7 +19,9 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 		return true;
 	}
 	if (field || !ed.selIds.length) return false;
-	/* As in the reference, modifiers other than Shift are not checked yet: K02 adds that. */
+	/* Cmd, Alt and Ctrl plus an arrow belong to the system and the shell (the reference moved the
+	 * selection anyway, K02); only the bare arrow and Shift plus arrow nudge. */
+	if (e.metaKey || e.altKey || e.ctrlKey) return false;
 	const off = nudgeOffset(e.key, e.shiftKey);
 	if (!off) return false;
 	e.preventDefault();
