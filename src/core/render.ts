@@ -7,7 +7,7 @@
  * then screenshots `width` x `height` pixels from the top-left corner of `host` and compares them
  * with what the reference implementation draws for the same page. The editor and the shell will
  * call the same function, so whatever passes the comparison is what users see. */
-import { normalizeDeck, type NormalizeDefaults } from "./model/normalize";
+import { normalizeDeck, type NormalizeDefaults, type NormalizeResult } from "./model/normalize";
 import { el, settle, type MathLoader, type RenderContext, type RenderProblem } from "./render/context";
 import { labelsFor } from "./render/labels";
 import { defaultMathLoader, runMath } from "./render/math";
@@ -62,14 +62,22 @@ function cssSupports(win: Window): ((v: string) => boolean) | undefined {
 	return css && typeof css.supports === "function" ? (v) => css.supports("color", v) : undefined;
 }
 
+/** Normalizes `deck` exactly as renderPage() does for the same options. The editor keeps the result
+ *  as its working copy, so the ids and values it edits are the ones the drawn slide carries. */
+export function normalizeForView(deck: unknown, win: Window, options: Pick<RenderOptions, "lang" | "defaults" | "isCssColor"> = {}): NormalizeResult {
+	const lang = options.lang ?? DEFAULT_LANG;
+	const labels = labelsFor(lang);
+	const isCssColor = options.isCssColor ?? cssSupports(win);
+	return normalizeDeck(deck, { ...(isCssColor ? { isCssColor } : {}), defaults: { ...labels.defaults, lang, ...options.defaults } });
+}
+
 function makeContext(host: HTMLElement, deck: unknown, options: RenderOptions): RenderContext {
 	const doc = host.ownerDocument;
 	const win = doc.defaultView;
 	if (!win) throw new Error("renderPage: the host must belong to a document with a window");
 	const lang = options.lang ?? DEFAULT_LANG;
 	const labels = labelsFor(lang);
-	const isCssColor = options.isCssColor ?? cssSupports(win);
-	const normalized = normalizeDeck(deck, { ...(isCssColor ? { isCssColor } : {}), defaults: { ...labels.defaults, lang, ...options.defaults } });
+	const normalized = normalizeForView(deck, win, options);
 	const prefix = String(options.idPrefix).replace(/[^A-Za-z0-9_-]/g, "_") || "deckjson";
 	const seq = ++renderSeq;
 	let n = 0;

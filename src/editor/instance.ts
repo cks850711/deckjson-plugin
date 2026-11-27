@@ -1,0 +1,165 @@
+/* One editor: everything one open deck needs, owned by one object. Each tab creates its own
+ * instance; nothing here is shared between instances or kept at module level. Listeners go on the
+ * instance's own root element (or nodes under it) and are removed by destroy(). Keys are not
+ * listened for here: the shell receives them for the whole window and passes them to handleKey(),
+ * so the editor never listens on the document. */
+import { clearPage, normalizeForView, renderPage } from "../core/render";
+import { cloneJson } from "../core/model/util";
+import { liveSelection, modelSize, type SelectableElement } from "../core/model/selection";
+import type { Deck, Page, PageElement } from "../core/model/types";
+import { attachCanvas, type DragState } from "./canvas";
+import { defaultEaFont } from "./env";
+import { translator, uiLang, type Translate } from "./i18n";
+import { handleKey } from "./keys";
+import { applyStage, buildLayout, type Layout } from "./layout";
+import { drawSelection } from "./overlay";
+import type { EditorServices, EditorSettings, MountOptions } from "./types";
+
+/** What debugState() returns: a JSON-safe snapshot, never the live objects. */
+export interface EditorDebugState {
+	deck: unknown;
+	page: string;
+	selection: string[];
+	editing: string | null;
+	textSel: { p0: number; o0: number; p1: number; o1: number } | null;
+	masterEdit: boolean;
+}
+
+export class EditorInstance {
+	readonly doc: Document;
+	/** The window of the root's document (a pop-out window has its own). */
+	readonly win: Window & typeof globalThis;
+	readonly lang: "zh" | "en";
+	readonly t: Translate;
+	readonly layout: Layout;
+	readonly idPrefix: string;
+	readonly services: EditorServices;
+	readonly settings: EditorSettings;
+	/** Environment defaults for normalization; measured once per instance. */
+	readonly defaults: { eaFont: string };
+	deck: Deck;
+	pageId: string;
+	selIds: string[] = [];
+	zoom: number;
+	/** Id of the element whose text is being edited in place (K13), or null. */
+	editing: string | null = null;
+	masterEdit = false;
+	drag: DragState | null = null;
+	/** Drawn element boxes of the current page by element id, refreshed after every render. */
+	private boxes = new Map<string, HTMLElement>();
+	private readonly cleanup: (() => void)[] = [];
+
+	constructor(readonly root: HTMLElement, options: MountOptions) {
+		this.doc = root.ownerDocument;
+		const win = this.doc.defaultView;
+		if (!win) throw new Error("DeckJsonEditor.mount: the root must belong to a document with a window");
+		this.win = win;
+		this.lang = uiLang(options.lang);
+		this.t = translator(this.lang);
+		this.idPrefix = options.idPrefix ?? "dje";
+		this.services = options.services ?? {};
+		this.settings = options.settings ?? {};
+		this.zoom = options.zoom && options.zoom > 0 ? options.zoom : 1;
+		this.defaults = { eaFont: defaultEaFont(this.doc) };
+		this.deck = normalizeForView(options.deck, win, { lang: this.lang, defaults: this.defaults }).deck;
+		this.pageId = this.deck.pages[0]?.id ?? "";
+		this.layout = buildLayout(root, this.t);
+		attachCanvas(this);
+	}
+
+	/** Adds a listener to `target` (the root or a node inside it) that destroy() removes again. */
+	listen<K extends keyof HTMLElementEventMap>(target: HTMLElement, type: K, fn: (e: HTMLElementEventMap[K]) => void): void {
+		target.addEventListener(type, fn);
+		this.cleanup.push(() => target.removeEventListener(type, fn));
+	}
+
+	page(): Page {
+		const p = this.deck.pages.find((x) => x.id === this.pageId) ?? this.deck.pages[0];
+		if (!p) throw new Error("the deck has no pages");
+		return p;
+	}
+
+	pageIndex(): number {
+		return Math.max(0, this.deck.pages.indexOf(this.page()));
+	}
+
+	/** Elements the tools act on: the page's, or the master's while editing the master. */
+	elements(): PageElement[] {
+		if (this.masterEdit) return this.deck.master?.elements ?? [];
+		return this.page().elements;
+	}
+
+	selected(): PageElement[] {
+		const els = this.elements();
+		return this.selIds.map((id) => els.find((e) => e.id === id)).filter((e): e is PageElement => !!e);
+	}
+
+	setSelection(ids: readonly string[]): void {
+		this.selIds = liveSelection(ids, this.elements());
+		drawSelection(this);
+	}
+
+	boxOf(id: string): HTMLElement | undefined {
+		return this.boxes.get(id);
+	}
+
+	/** Size as drawn: a table's height is its drawn height, which grows when text wraps. */
+	readonly sizeOf = (el: SelectableElement): { w: number; h: number } => {
+		if (el.type !== "table") return modelSize(el);
+		const table = this.boxOf(el.id)?.querySelector("table");
+		const m = modelSize(el);
+		return table ? { w: m.w, h: table.offsetHeight } : m;
+	};
+
+	/** Draws the current page and the editing aids above it. */
+	async render(): Promise<void> {
+		const { stage } = this.deck;
+		applyStage(this.layout, stage.w, stage.h, this.zoom);
+		await renderPage(this.deck, this.pageIndex(), this.layout.host, { idPrefix: this.idPrefix, lang: this.lang, defaults: this.defaults });
+		this.boxes = new Map();
+		for (const n of Array.from(this.layout.host.querySelectorAll<HTMLElement>(".el[data-id]"))) {
+			if (n.dataset.id !== undefined) this.boxes.set(n.dataset.id, n);
+		}
+		this.setSelection(this.selIds);
+	}
+
+	/** Moves the drawn boxes of `els` to their current x and y without redrawing the page. */
+	placeBoxes(els: readonly PageElement[]): void {
+		for (const e of els) {
+			const box = this.boxOf(e.id);
+			if (!box) continue;
+			box.style.left = `${String(e.x)}px`;
+			box.style.top = `${String(e.y)}px`;
+		}
+	}
+
+	/** Handles a key the shell received while this editor's tab is active. Returns whether the key
+	 *  was used; a used key has had preventDefault() called. */
+	handleKey(e: KeyboardEvent): boolean {
+		return handleKey(this, e);
+	}
+
+	/** Called by the shell on the document's selectionchange (it only fires on the document). The
+	 *  in-place text editor (K13) reads the text selection here. */
+	handleSelectionChange(): void {
+		/* nothing to track until in-place text editing exists */
+	}
+
+	debugState(): EditorDebugState {
+		return {
+			deck: cloneJson(this.deck),
+			page: this.pageId,
+			selection: [...this.selIds],
+			editing: this.editing,
+			textSel: null,
+			masterEdit: this.masterEdit,
+		};
+	}
+
+	destroy(): void {
+		for (const off of this.cleanup.splice(0)) off();
+		this.drag = null;
+		clearPage(this.layout.host);
+		this.root.replaceChildren();
+	}
+}
