@@ -29,7 +29,10 @@ export class EditorInstance {
 	readonly doc: Document;
 	/** The window of the root's document (a pop-out window has its own). */
 	readonly win: Window & typeof globalThis;
+	/** Interface language: picks the language pack. */
 	readonly lang: "zh" | "en";
+	/** Environment language as the shell passed it (BCP 47); decks without a `lang` take it. */
+	readonly envLang: string | undefined;
 	readonly t: Translate;
 	readonly layout: Layout;
 	readonly idPrefix: string;
@@ -55,13 +58,14 @@ export class EditorInstance {
 		if (!win) throw new Error("DeckJsonEditor.mount: the root must belong to a document with a window");
 		this.win = win;
 		this.lang = uiLang(options.lang);
+		this.envLang = options.lang;
 		this.t = translator(this.lang);
 		this.idPrefix = options.idPrefix ?? "dje";
 		this.services = options.services ?? {};
 		this.settings = options.settings ?? {};
 		this.zoom = options.zoom && options.zoom > 0 ? options.zoom : 1;
 		this.defaults = { eaFont: defaultEaFont(this.doc) };
-		this.deck = normalizeForView(options.deck, win, { lang: this.lang, defaults: this.defaults }).deck;
+		this.deck = normalizeForView(options.deck, win, { lang: this.envLang, defaults: this.defaults }).deck;
 		this.pageId = this.deck.pages[0]?.id ?? "";
 		this.layout = buildLayout(root, this.t);
 		attachCanvas(this);
@@ -115,7 +119,7 @@ export class EditorInstance {
 	async render(): Promise<void> {
 		const { stage } = this.deck;
 		applyStage(this.layout, stage.w, stage.h, this.zoom);
-		await renderPage(this.deck, this.pageIndex(), this.layout.host, { idPrefix: this.idPrefix, lang: this.lang, defaults: this.defaults });
+		await renderPage(this.deck, this.pageIndex(), this.layout.host, { idPrefix: this.idPrefix, lang: this.envLang, defaults: this.defaults });
 		this.boxes = new Map();
 		for (const n of Array.from(this.layout.host.querySelectorAll<HTMLElement>(".el[data-id]"))) {
 			if (n.dataset.id !== undefined) this.boxes.set(n.dataset.id, n);

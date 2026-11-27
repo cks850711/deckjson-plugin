@@ -178,4 +178,13 @@ describe("editor selection", () => {
 		expect(label(zh.root)).toBe("頁面清單");
 		expect(label(en.root)).toBe("Pages");
 	});
+
+	it("K06 a deck without a language takes the environment language the shell passed, not the pack code", async () => {
+		const root = document.createElement("div");
+		document.body.appendChild(root);
+		const { lang: _lang, ...noLang } = deck;
+		const ed = await mount(root, { deck: noLang, lang: "en-GB", idPrefix: "t" });
+		opened.push(ed);
+		expect((ed.debugState().deck as { lang: string }).lang).toBe("en-GB");
+	});
 });
