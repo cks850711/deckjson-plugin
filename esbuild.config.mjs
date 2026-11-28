@@ -2,9 +2,10 @@ import "./scripts/env.mjs";
 import esbuild from "esbuild";
 import { execFileSync } from "node:child_process";
 import { builtinModules } from "node:module";
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { bundleStyles } from "./scripts/bundle-styles.mjs";
 import { checkVersion } from "./scripts/check-version.mjs";
 import { katexAssetsPlugin } from "./scripts/katex-assets.mjs";
 
@@ -43,14 +44,15 @@ const banner = `/*! DeckJSON plugin ${version} (${commitOf(here)}), built ${new 
 if (!existsSync(OUT_DIR)) mkdirSync(OUT_DIR, { recursive: true });
 
 /* manifest.json and styles.css are authored here; the copies in the output directory are build
-   artifacts. Edit these, never those. */
+   artifacts. Edit these, never those. The output's styles.css is the authored one followed by the
+   editor's stylesheet (src/editor/editor.css), which is a file of its own because the comparison
+   harness loads it by itself. */
 const copyStatic = {
 	name: "copy-static",
 	setup(build) {
 		build.onEnd(() => {
-			for (const file of ["manifest.json", "styles.css"]) {
-				if (existsSync(join(here, file))) copyFileSync(join(here, file), join(OUT_DIR, file));
-			}
+			if (existsSync(join(here, "manifest.json"))) copyFileSync(join(here, "manifest.json"), join(OUT_DIR, "manifest.json"));
+			writeFileSync(join(OUT_DIR, "styles.css"), bundleStyles(here));
 		});
 	},
 };

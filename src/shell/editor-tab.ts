@@ -1,0 +1,83 @@
+/* One open `.deck` tab: reads the file, hands the deck to the editor and takes the editor away
+ * again. Everything it needs from Obsidian is passed in, so it runs in a test DOM; deck-view.ts is
+ * the thin Obsidian view around it.
+ *
+ * The tab only reads. The only thing it can ask of the file is readFile(); there is no write path
+ * and no working copy (saving belongs to a later stage). */
+import { deckFromBytes } from "../core/io/container";
+import { mount, type EditorInstance } from "../editor/index";
+import { stringsFor } from "./i18n";
+
+export interface TabHost {
+	/** Obsidian's interface language as its full code (for example "zh-TW"). */
+	readonly lang: string;
+	/** Prefix for the ids the slide defines; unique per tab. */
+	readonly idPrefix: string;
+	/** Whether this tab's view is the active one: keys and selection changes are only for it. */
+	isActive(): boolean;
+	readFile(): Promise<ArrayBuffer>;
+}
+
+export class EditorTab {
+	private ed: EditorInstance | null = null;
+	/** Bumped by every open() and close(): a read or mount that finishes under an old number is dropped. */
+	private turn = 0;
+
+	constructor(
+		private readonly root: HTMLElement,
+		private readonly host: TabHost,
+	) {}
+
+	get editor(): EditorInstance | null {
+		return this.ed;
+	}
+
+	/** Loads the file into this tab, replacing what it showed. A deck that cannot be read leaves a
+	 *  message in its place. */
+	async open(): Promise<void> {
+		const mine = ++this.turn;
+		this.unmount();
+		try {
+			const deck = await deckFromBytes(await this.host.readFile());
+			if (mine !== this.turn) return;
+			const ed = await mount(this.root, { deck, lang: this.host.lang, idPrefix: this.host.idPrefix });
+			if (mine !== this.turn) {
+				ed.destroy();
+				return;
+			}
+			this.ed = ed;
+		} catch (e) {
+			if (mine !== this.turn) return;
+			this.showError(e instanceof Error ? e.message : String(e));
+		}
+	}
+
+	/** Takes the editor away and empties the tab. */
+	close(): void {
+		this.turn++;
+		this.unmount();
+	}
+
+	/** A key Obsidian's Scope received; true when the editor used it. */
+	handleKey(e: KeyboardEvent): boolean {
+		return this.host.isActive() && this.ed !== null && this.ed.handleKey(e);
+	}
+
+	handleSelectionChange(): void {
+		if (this.host.isActive()) this.ed?.handleSelectionChange();
+	}
+
+	private unmount(): void {
+		this.ed?.destroy();
+		this.ed = null;
+		this.root.replaceChildren();
+		this.root.classList.remove("deckjson-root", "deckjson-editor");
+	}
+
+	private showError(reason: string): void {
+		const msg = this.root.ownerDocument.createElement("div");
+		msg.className = "deckjson-view-error";
+		msg.textContent = stringsFor(this.host.lang).failed(reason);
+		this.root.replaceChildren(msg);
+	}
+}

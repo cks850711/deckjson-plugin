@@ -5,6 +5,7 @@ import { nudgeOffset } from "../core/model/selection";
 import { deleteSelected, duplicateSelected } from "./actions";
 import { closeGallery } from "./gallery";
 import type { EditorInstance } from "./instance";
+import { closePalette } from "./props";
 import { formatKey } from "./text-edit";
 
 function inField(ed: EditorInstance): boolean {
@@ -17,8 +18,13 @@ function inField(ed: EditorInstance): boolean {
 export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	const field = inField(ed);
 	if (e.key === "Escape") {
-		if (closeGallery(ed)) return true;
+		/* A menu that is open takes the key and nothing else changes (the selection stays). */
+		if (closeGallery(ed) || closePalette(ed)) {
+			e.preventDefault();
+			return true;
+		}
 		if (field || !ed.selIds.length) return false;
+		e.preventDefault();
 		ed.setSelection([]);
 		return true;
 	}

@@ -1,5 +1,6 @@
-import { Plugin } from "obsidian";
+import { FileView, Plugin, Scope, getLanguage } from "obsidian";
 import { DeckEmbed } from "./deck-embed";
+import { registerDeckView } from "./deck-view";
 import { DrawQueue } from "./draw-queue";
 import { registerEmbeds } from "./host-internals";
 
@@ -16,6 +17,7 @@ export default class DeckJsonPlugin extends Plugin {
 			queue.stop();
 			for (const embed of Array.from(live)) embed.unload();
 		});
+		registerDeckView(this, { FileView, Scope, getLanguage });
 		registerEmbeds(this, DECK_EXT, (ctx, file, subpath) => new DeckEmbed({ app: this.app, queue, live }, ctx.containerEl, file, subpath));
 	}
 }

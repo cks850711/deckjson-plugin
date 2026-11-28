@@ -5,3 +5,21 @@
   display: block;
   max-width: 100%;
 }
+
+/* A .deck file opened in a tab (src/shell/deck-view.ts): the editor fills the view. */
+.view-content.deckjson-view {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.deckjson-view > .deckjson-editor {
+  flex: 1;
+  min-height: 0;
+}
+.deckjson-view-error {
+  padding: 12px 16px;
+  color: var(--text-error);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

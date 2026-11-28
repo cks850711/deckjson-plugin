@@ -115,6 +115,14 @@ function setColor(ed: EditorInstance, color: string): void {
 	drawProps(ed);
 }
 
+/** Closes the colour palette if it is open; false when it was not. */
+export function closePalette(ed: EditorInstance): boolean {
+	if (!ed.propsState.palette) return false;
+	ed.propsState.palette = false;
+	drawProps(ed);
+	return true;
+}
+
 export function attachProps(ed: EditorInstance): void {
 	const props = ed.layout.props;
 	const control = (e: Event): HTMLElement | null => (e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("[data-role]") : null);
