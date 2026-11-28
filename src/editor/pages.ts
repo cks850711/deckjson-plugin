@@ -1,30 +1,156 @@
-/* The page list: one item per page; pressing one opens that page. Thumbnails, sections, skipped
- * pages, adding, copying, deleting and reordering come with the page list item (K24). */
+/* The page list on the left: a thumbnail row per page, a bar before the page each section starts
+ * on, a "not shown" mark and a dimmed thumbnail on pages skipped in the slideshow, copy and delete
+ * buttons on the row under the pointer, and a new-page button at the bottom (K24). Pressing a row
+ * opens its page; dragging a row reorders (page-drag.ts); thumbnails are page-thumbs.ts.
+ *
+ * Row nodes are kept per page id and reused on every draw, so a redraw never rebuilds a thumbnail
+ * or loses the row under the pointer. One listener per event type sits on the list node and finds
+ * the control by its `data-role`, so redrawing never adds or leaks listeners. */
+import { pageRows } from "../core/model/pages";
+import type { Page } from "../core/model/types";
+import { addNewPage, copyPageAt, deletePageAt } from "./actions";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
+import { attachPageDrag, endPageDrag, type PageDrag } from "./page-drag";
+import { dropThumb, newThumbQueue, scheduleThumbs, sizeThumb, type ThumbNode, type ThumbQueue } from "./page-thumbs";
 
-/** Redraws the list when the pages, their names or the open page changed since the last time. */
-export function drawPages(ed: EditorInstance): void {
-	const key = JSON.stringify([ed.pageId, ed.deck.pages.map((p) => [p.id, p.name ?? ""])]);
-	if (key === ed.pagesKey) return;
-	ed.pagesKey = key;
-	ed.layout.pages.replaceChildren(
-		...ed.deck.pages.map((p, i) =>
-			h(ed.doc, "div", {
-				cls: `dje-page-item${p.id === ed.pageId ? " dje-active" : ""}`,
-				role: "page-item",
-				attrs: { "data-page-id": p.id, "data-active": p.id === ed.pageId ? "true" : "false" },
-				text: `${String(i + 1)}  ${p.name || ed.t("頁 {0}", i + 1)}`,
-			}),
-		),
-	);
+interface RowNode {
+	item: HTMLElement;
+	thumb: ThumbNode;
+	name: HTMLElement;
+	num: HTMLElement;
+	/** The "not shown" mark, present only while the page is skipped. */
+	skip: HTMLElement | null;
 }
 
-/** One listener for the whole list, so redrawing the items never adds or leaks listeners. */
+/** What the page list keeps between draws. Lives on the editor instance. */
+export interface PagesState {
+	nodes: Map<string, RowNode>;
+	/** Section bars by place and name, so an unchanged bar is the same node on every draw. */
+	bars: Map<string, HTMLElement>;
+	queue: ThumbQueue;
+	add: HTMLElement | null;
+	drag: PageDrag | null;
+	/** Set when a drag ended: the click that follows it must not open a page. */
+	swallowClick: boolean;
+}
+
+export const newPagesState = (): PagesState => ({ nodes: new Map(), bars: new Map(), queue: newThumbQueue(), add: null, drag: null, swallowClick: false });
+
+function buildRow(ed: EditorInstance, page: Page): RowNode {
+	const doc = ed.doc;
+	const host = h(doc, "div", { cls: "dje-thumb-host" });
+	const box = h(doc, "div", { cls: "dje-page-thumb", role: "page-thumb", attrs: { "aria-hidden": "true" } }, [host]);
+	const name = h(doc, "div", { cls: "dje-page-name" });
+	const num = h(doc, "span", { cls: "dje-page-num" });
+	const dup = h(doc, "button", { cls: "dje-page-btn dje-page-dup", role: "page-duplicate", text: "⧉", attrs: { type: "button", title: ed.t("複製此頁（元素 id 保留，供日後 Morph 配對）") } });
+	const del = h(doc, "button", { cls: "dje-page-btn dje-page-del", role: "page-delete", text: "×", attrs: { type: "button", title: ed.t("刪除此頁（可復原）") } });
+	const item = h(doc, "div", { cls: "dje-page-item", role: "page-item", attrs: { "data-page-id": page.id } }, [box, h(doc, "div", { cls: "dje-page-meta" }, [name, num]), dup, del]);
+	return { item, thumb: { box, host, sig: "" }, name, num, skip: null };
+}
+
+/** Brings a row's text, marks and look up to date for the page it shows. */
+function updateRow(ed: EditorInstance, row: RowNode, page: Page, index: number): void {
+	const active = page.id === ed.pageId;
+	const skipped = page.skip === true;
+	row.item.dataset.active = String(active);
+	row.item.dataset.skip = String(skipped);
+	row.item.classList.toggle("dje-active", active);
+	row.item.classList.toggle("dje-skip", skipped);
+	row.thumb.box.classList.toggle("dje-dimmed", skipped);
+	row.name.textContent = page.name || ed.t("頁 {0}", index + 1);
+	row.num.textContent = String(index + 1);
+	if (skipped && !row.skip) {
+		row.skip = h(ed.doc, "span", { cls: "dje-skip-label", role: "skip-label", text: ed.t("不放映") });
+		row.item.appendChild(row.skip);
+	} else if (!skipped && row.skip) {
+		row.skip.remove();
+		row.skip = null;
+	}
+}
+
+function sectionBar(ed: EditorInstance, name: string, index: number): HTMLElement {
+	const key = `${String(index)}|${name}`;
+	const known = ed.pagesState.bars.get(key);
+	if (known) return known;
+	const title = ed.t("章節「{0}」從第 {1} 頁開始（匯出為 PowerPoint 章節）", name, index + 1);
+	const bar = h(ed.doc, "div", { cls: "dje-section-bar", role: "section-bar", text: `▸ ${name}`, attrs: { title } });
+	ed.pagesState.bars.set(key, bar);
+	return bar;
+}
+
+/** Redraws the list from the deck. Cheap when nothing changed: rows are reused, and a thumbnail is
+ *  only redrawn when its page's content changed. */
+export function drawPages(ed: EditorInstance): void {
+	const st = ed.pagesState;
+	st.add ??= h(ed.doc, "button", { cls: "dje-add-page", role: "add-page", text: ed.t("＋ 新頁"), attrs: { type: "button" } });
+	const live = new Set(ed.deck.pages.map((p) => p.id));
+	for (const [id, row] of st.nodes) {
+		if (live.has(id)) continue;
+		dropThumb(row.thumb);
+		st.nodes.delete(id);
+	}
+	const children: Node[] = [];
+	const bars = new Map<string, HTMLElement>();
+	for (const r of pageRows(ed.deck.pages)) {
+		if (r.kind === "section") {
+			const bar = sectionBar(ed, r.name, r.index);
+			bars.set(`${String(r.index)}|${r.name}`, bar);
+			children.push(bar);
+			continue;
+		}
+		let row = st.nodes.get(r.page.id);
+		if (!row) {
+			row = buildRow(ed, r.page);
+			sizeThumb(row.thumb, ed.deck.stage);
+			st.nodes.set(r.page.id, row);
+		}
+		updateRow(ed, row, r.page, r.index);
+		children.push(row.item);
+	}
+	children.push(st.add);
+	st.bars = bars;
+	const now = Array.from(ed.layout.pages.children);
+	/* A drag in progress keeps its drop line in the list; the draw that ends it removes it. */
+	if (now.length !== children.length || children.some((c, i) => c !== now[i])) ed.layout.pages.replaceChildren(...children);
+	scheduleThumbs(ed);
+}
+
+/** The controls of the list. */
 export function attachPages(ed: EditorInstance): void {
-	ed.listen(ed.layout.pages, "click", (e) => {
-		const node = e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>('[data-role="page-item"]') : null;
-		const id = node?.dataset.pageId;
-		if (id !== undefined && ed.layout.pages.contains(node)) ed.openPage(id);
+	const list = ed.layout.pages;
+	const control = (e: Event): { role: string; node: HTMLElement } | null => {
+		const node = e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("[data-role]") : null;
+		return node && list.contains(node) && node.dataset.role ? { role: node.dataset.role, node } : null;
+	};
+	const pageOf = (node: HTMLElement): { id: string; index: number } | null => {
+		const id = node.closest<HTMLElement>('[data-role="page-item"]')?.dataset.pageId;
+		const index = ed.deck.pages.findIndex((p) => p.id === id);
+		return id !== undefined && index >= 0 ? { id, index } : null;
+	};
+	ed.listen(list, "click", (e) => {
+		if (ed.pagesState.swallowClick) {
+			ed.pagesState.swallowClick = false;
+			return;
+		}
+		const c = control(e);
+		if (!c) return;
+		const page = pageOf(c.node);
+		if (c.role === "add-page") addNewPage(ed);
+		else if (c.role === "page-duplicate" && page) copyPageAt(ed, page.index);
+		else if (c.role === "page-delete" && page) deletePageAt(ed, page.index);
+		else if (c.role === "page-item" && page) ed.openPage(page.id);
 	});
+	attachPageDrag(ed);
+}
+
+/** Stops everything the list started: a drag, the thumbnail timer, the charts in thumbnails. */
+export function destroyPages(ed: EditorInstance): void {
+	const st = ed.pagesState;
+	endPageDrag(ed);
+	if (st.queue.timer !== null) ed.win.clearTimeout(st.queue.timer);
+	st.queue.timer = null;
+	for (const row of st.nodes.values()) dropThumb(row.thumb);
+	st.nodes.clear();
+	st.bars.clear();
 }

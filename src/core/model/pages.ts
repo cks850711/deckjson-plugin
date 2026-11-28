@@ -1,0 +1,73 @@
+/* The page list's logic: adding, copying, deleting and reordering pages, and grouping them under
+ * their section bars. Like the insert defaults, it follows the reference implementation exactly: a
+ * new page is written into the deck as it is (not normalized), a copy keeps its element ids (so a
+ * later Morph transition can match them), and a section belongs to the page it starts on. */
+import type { Page } from "./types";
+import { cloneJson, type Rec } from "./util";
+
+/** A page row of the list, or the section bar above the page that starts the section. `index` is
+ *  the page's position in the deck (for a bar: the page it starts). */
+export type PageRow = { kind: "section"; name: string; index: number } | { kind: "page"; page: Page; index: number };
+
+/** An empty page as the reference implementation writes it (no `notes` until it is normalized). */
+export function newPage(id: string): Page {
+	const p: Rec = { id, name: "", bg: "FFFFFF", transition: null, elements: [] };
+	return p as unknown as Page;
+}
+
+/** Appends a new empty page and returns it. */
+export function addPage(pages: Page[], id: string): Page {
+	const page = newPage(id);
+	pages.push(page);
+	return page;
+}
+
+/** Puts a deep copy of the page at `index` right after it, with page id `id`; null when there is no
+ *  such page. Everything else is copied, including the section name, the name and the not-shown flag. */
+export function copyPage(pages: Page[], index: number, id: string): Page | null {
+	const src = pages[index];
+	if (!src) return null;
+	const copy = cloneJson(src);
+	copy.id = id;
+	pages.splice(index + 1, 0, copy);
+	return copy;
+}
+
+/** Removes the page at `index`. Returns the id of the page to show afterwards (the current one,
+ *  unless it was the one removed: then the page before it, or the new first page), or null when
+ *  nothing was removed: no such page, or the last remaining page. */
+export function removePage(pages: Page[], index: number, current: string): string | null {
+	if (pages.length <= 1 || !pages[index]) return null;
+	const [gone] = pages.splice(index, 1);
+	if (gone?.id !== current) return current;
+	return pages[Math.max(0, index - 1)]?.id ?? current;
+}
+
+/** Moves page `id` so that `slot` other pages come before it (0 = first; past the end = last).
+ *  Returns whether the order changed. */
+export function movePage(pages: Page[], id: string, slot: number): boolean {
+	const from = pages.findIndex((p) => p.id === id);
+	const page = pages[from];
+	if (!page) return false;
+	const to = Math.max(0, Math.min(slot, pages.length - 1));
+	if (to === from) return false;
+	pages.splice(from, 1);
+	pages.splice(to, 0, page);
+	return true;
+}
+
+/** The slot a dragged page drops into: how many of the other pages have their middle (`mids`, top to
+ *  bottom, in the same unit as `y`) above the pointer. */
+export function dropSlot(mids: readonly number[], y: number): number {
+	return mids.filter((m) => m < y).length;
+}
+
+/** The list as it is drawn: each page, with a section bar before the page a section starts on. */
+export function pageRows(pages: readonly Page[]): PageRow[] {
+	const rows: PageRow[] = [];
+	pages.forEach((page, index) => {
+		if (page.section) rows.push({ kind: "section", name: page.section, index });
+		rows.push({ kind: "page", page, index });
+	});
+	return rows;
+}

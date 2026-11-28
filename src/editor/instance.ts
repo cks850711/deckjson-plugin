@@ -15,7 +15,8 @@ import { translator, uiLang, type Translate } from "./i18n";
 import { handleKey } from "./keys";
 import { applyStage, buildLayout, type Layout } from "./layout";
 import { drawSelection } from "./overlay";
-import { attachPages, drawPages } from "./pages";
+import { thumbsSettled } from "./page-thumbs";
+import { attachPages, destroyPages, drawPages, newPagesState, type PagesState } from "./pages";
 import { attachProps, drawProps, newPropsState, syncProps, type PropsState } from "./props";
 import { attachTextEdit, commitTextEdit, openTextEdit, textSelectionChanged, type TextEdit } from "./text-edit";
 import { buildToolbar } from "./toolbar";
@@ -64,8 +65,8 @@ export class EditorInstance {
 	readonly propsState: PropsState = newPropsState();
 	/** The shape gallery panel while it is open (K11). */
 	gallery: HTMLElement | null = null;
-	/** What the page list was last drawn from, so it is rebuilt only when that changes. */
-	pagesKey = "";
+	/** What the page list keeps between draws (K24). */
+	readonly pagesState: PagesState = newPagesState();
 	/** Drawn element boxes of the current page by element id, refreshed after every render. */
 	private boxes = new Map<string, HTMLElement>();
 	private readonly cleanup: (() => void)[] = [];
@@ -268,8 +269,18 @@ export class EditorInstance {
 		};
 	}
 
+	isDestroyed(): boolean {
+		return this.destroyed;
+	}
+
+	/** Resolves when every page thumbnail that was out of date has been drawn. */
+	thumbsSettled(): Promise<void> {
+		return thumbsSettled(this);
+	}
+
 	destroy(): void {
 		this.destroyed = true;
+		destroyPages(this);
 		for (const off of this.cleanup.splice(0)) off();
 		this.drag = null;
 		this.textEdit = null;

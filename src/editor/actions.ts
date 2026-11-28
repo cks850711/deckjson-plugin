@@ -1,9 +1,11 @@
 /* Changes the editor makes to the deck on the user's behalf: inserting, deleting, duplicating and
  * undoing. Each one takes the undo snapshot before it changes anything. */
 import { duplicateElements, newChart, newShape, newTable, newTextBox, removeElements } from "../core/model/insert";
+import { addPage, copyPage, removePage } from "../core/model/pages";
 import type { PageElement } from "../core/model/types";
 import { randomId } from "../core/model/util";
 import type { EditorInstance } from "./instance";
+import { commitTextEdit } from "./text-edit";
 
 const newId = (): string => randomId("e");
 
@@ -48,4 +50,39 @@ export function duplicateSelected(ed: EditorInstance): void {
 	ed.elements().push(...copies);
 	ed.setSelection(copies.map((c) => c.id));
 	void ed.render();
+}
+
+/* The page list's changes (K24). Each ends in-place text editing first (the text is part of the state
+   to remember), then takes the undo snapshot, then changes the deck. */
+
+/** Adds an empty page at the end and opens it. */
+export function addNewPage(ed: EditorInstance): void {
+	commitTextEdit(ed, false);
+	ed.commitUndo();
+	ed.openPage(addPage(ed.deck.pages, randomId("p")).id);
+}
+
+/** Copies the page at `index` right after itself and opens the copy. */
+export function copyPageAt(ed: EditorInstance, index: number): void {
+	commitTextEdit(ed, false);
+	const before = ed.snapshot();
+	const copy = copyPage(ed.deck.pages, index, randomId("p"));
+	if (!copy) return;
+	ed.commitUndo(before);
+	ed.openPage(copy.id);
+}
+
+/** Deletes the page at `index` (never the last one). The selection is cleared whichever page goes. */
+export function deletePageAt(ed: EditorInstance, index: number): void {
+	commitTextEdit(ed, false);
+	const before = ed.snapshot();
+	const show = removePage(ed.deck.pages, index, ed.pageId);
+	if (show === null) return;
+	ed.commitUndo(before);
+	ed.editing = null;
+	if (show !== ed.pageId) ed.openPage(show);
+	else {
+		ed.selIds = [];
+		void ed.render();
+	}
 }

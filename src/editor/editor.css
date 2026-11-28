@@ -161,20 +161,159 @@
 .deckjson-editor .dje-tb:hover {
   border-color: var(--dje-accent);
 }
+/* Page list (K24). The column stays 150 px wide whatever it holds (the K08 case depends on where the
+   slide starts, see .dje-stage-outer): thumbnails are 112 px, so the column needs no sideways scroll. */
+.deckjson-editor .dje-pages {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 6px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
 .deckjson-editor .dje-page-item {
-  padding: 6px 10px;
-  font-size: 12px;
+  position: relative;
+  flex: 0 0 auto;
+  padding: 3px;
+  text-align: center;
   cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  user-select: none;
 }
 .deckjson-editor .dje-page-item:hover {
-  background: var(--dje-bg-sunken);
+  border-color: var(--dje-line);
 }
 .deckjson-editor .dje-page-item.dje-active {
-  background: var(--dje-bg-sunken);
-  box-shadow: inset 3px 0 0 var(--dje-accent);
+  border-color: var(--dje-accent);
+}
+.deckjson-editor .dje-page-item.dje-dragging {
+  opacity: 0.45;
+}
+/* The thumbnail clips the scaled page; it is only a picture, so the row takes the pointer. */
+.deckjson-editor .dje-page-thumb {
+  position: relative;
+  overflow: hidden;
+  margin: 0 auto;
+  background: #fff;
+  border-radius: 3px;
+  pointer-events: none;
+}
+.deckjson-editor .dje-page-thumb.dje-dimmed {
+  opacity: 0.4;
+}
+.deckjson-editor .dje-thumb-host {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.deckjson-editor .dje-page-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 4px;
+}
+.deckjson-editor .dje-page-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+.deckjson-editor .dje-page-num {
+  font-size: 10px;
+  opacity: 0.6;
+}
+.deckjson-editor .dje-page-item.dje-active .dje-page-name,
+.deckjson-editor .dje-page-item.dje-active .dje-page-num {
+  opacity: 1;
+}
+.deckjson-editor .dje-section-bar {
+  flex: 0 0 auto;
+  margin: 6px 2px 0;
+  padding: 3px 6px;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dje-fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--dje-line);
+  border-left: 3px solid var(--dje-accent);
+  border-radius: 3px;
+  user-select: none;
+}
+/* A page not shown in the slideshow: the thumbnail is dimmed (above) and carries a mark. */
+.deckjson-editor .dje-skip-label {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  padding: 1px 5px;
+  font-size: 9px;
+  color: #fff;
+  white-space: nowrap;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 3px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+/* Copy and delete: only on the row under the pointer (or holding focus). */
+.deckjson-editor .dje-page-btn {
+  position: absolute;
+  top: 1px;
+  display: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  font-size: 11px;
+  line-height: 14px;
+  color: #fff;
+  text-align: center;
+  cursor: pointer;
+  border: 0;
+  z-index: 2;
+}
+.deckjson-editor .dje-page-dup {
+  left: 1px;
+  background: rgba(77, 157, 224, 0.9);
+  border-radius: 4px;
+}
+.deckjson-editor .dje-page-del {
+  right: 1px;
+  background: rgba(224, 93, 93, 0.9);
+  border-radius: 50%;
+}
+.deckjson-editor .dje-page-item:hover .dje-page-btn,
+.deckjson-editor .dje-page-item:focus-within .dje-page-btn {
+  display: block;
+}
+.deckjson-editor .dje-add-page {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  color: var(--dje-fg);
+  background: transparent;
+  border: 1px solid var(--dje-line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.deckjson-editor .dje-add-page:hover {
+  border-color: var(--dje-accent);
+}
+/* Where a dragged row would land. */
+.deckjson-editor .dje-drop-line {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 3px;
+  background: var(--dje-accent);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 3;
 }
 /* Shape gallery: a panel under the toolbar, scrolling inside itself. */
 .deckjson-editor .dje-gallery {
