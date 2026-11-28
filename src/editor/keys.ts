@@ -5,6 +5,7 @@ import { nudgeOffset } from "../core/model/selection";
 import { deleteSelected, duplicateSelected } from "./actions";
 import { closeGallery } from "./gallery";
 import type { EditorInstance } from "./instance";
+import { formatKey } from "./text-edit";
 
 function inField(ed: EditorInstance): boolean {
 	if (ed.editing !== null) return true;
@@ -21,6 +22,9 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 		ed.setSelection([]);
 		return true;
 	}
+	/* Bold and italic while the text is edited: the shell may deliver the key before the text block
+	 * sees it, so it is taken here too (text-edit.ts applies it once). */
+	if (formatKey(ed, e)) return true;
 	const mod = e.metaKey || e.ctrlKey;
 	const letter = e.key.toLowerCase();
 	if (mod && letter === "z") {

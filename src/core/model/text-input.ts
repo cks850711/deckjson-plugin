@@ -31,3 +31,12 @@ export function noBreakChar(e: KeyLike): string | null {
 	if (e.code === "Minus" || e.key === "-" || e.key === "_") return "‑";
 	return null;
 }
+
+/** The format a Cmd/Ctrl shortcut asks for: B is bold, I is italic. The letter is the key typed;
+ *  only when the key is no Latin letter (an input method layout) does the physical key decide. */
+export function formatShortcut(e: KeyLike): "bold" | "italic" | null {
+	if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return null;
+	const k = e.key.toLowerCase();
+	const letter = /^[a-z]$/.test(k) ? k : (e.code ?? "").startsWith("Key") ? (e.code ?? "").slice(3).toLowerCase() : "";
+	return letter === "b" ? "bold" : letter === "i" ? "italic" : null;
+}

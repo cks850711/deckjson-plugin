@@ -3,7 +3,7 @@
  * typed-by-shortcut text). Typing itself is left to the browser and read back from the DOM
  * (render/text-dom.ts); these functions mirror what that read-back gives for the same edit, so an
  * edit gives the same paragraphs whichever way it was made. Paragraphs are changed in place. */
-import { PARA_OPT_KEYS, mathPara, mathTex, mdMath, runStyle } from "./text";
+import { DEFAULT_SIZE_PT, DEFAULT_TEXT_COLOR, PARA_OPT_KEYS, RUN_OPT_KEYS, mathPara, mathTex, mdMath, runStyle } from "./text";
 import type { MarkdownOptions, Paragraph, Run } from "./types";
 import { cloneJson } from "./util";
 
@@ -22,6 +22,7 @@ export interface TextSel {
 }
 
 const runText = (r: Run): string => String(r.text || "");
+const paraLength = (p: Paragraph): number => p.runs.reduce((n, r) => n + runText(r).length, 0);
 const sameStyle = (a: Run, b: Run): boolean => JSON.stringify(runStyle(a)) === JSON.stringify(runStyle(b));
 
 /** Joins neighbouring runs with the same style and drops empty ones. A paragraph left without text
@@ -59,6 +60,80 @@ export function runsSplitAt(runs: Run[], pos: number): number {
 
 export function splitAt(p: Paragraph, pos: number): number {
 	return runsSplitAt(p.runs, pos);
+}
+
+/** Applies `fn` to every run inside the selection, cutting runs at the two ends so only the selected
+ *  characters change, then merges neighbours that now share a style. An empty paragraph in the range
+ *  has its empty run passed, so paragraph options set through `fn` take effect there too. */
+export function applyRange(paras: Paragraph[], sel: TextSel, fn: (run: Run, para: Paragraph) => void): void {
+	for (let pi = sel.p0; pi <= sel.p1; pi++) {
+		const p = paras[pi];
+		if (!p) continue;
+		const a = pi === sel.p0 ? sel.o0 : 0;
+		const b = pi === sel.p1 ? sel.o1 : paraLength(p);
+		if (b <= a) {
+			const first = p.runs[0];
+			if (first) fn(first, p);
+			continue;
+		}
+		const i0 = splitAt(p, a);
+		const i1 = splitAt(p, b);
+		for (let i = i0; i < i1; i++) fn(p.runs[i] as Run, p);
+		mergeRuns(p);
+	}
+}
+
+/** Applies `fn` to every run of every paragraph (a format applied with no text selected). */
+export function setAllRuns(paras: Paragraph[], fn: (run: Run, para: Paragraph) => void): void {
+	for (const p of paras) for (const r of p.runs) fn(r, p);
+}
+
+/** A run change that sets the optional style `key`, or removes it when `value` is undefined (the
+ *  deck keeps no empty keys). */
+export function runOpt(key: (typeof RUN_OPT_KEYS)[number], value: unknown): (run: Run) => void {
+	return (r) => {
+		if (value === undefined) delete r[key];
+		else Object.assign(r, { [key]: value });
+	};
+}
+
+/** What the property panel shows for the text: bold, italic, underline, colour, size and alignment. */
+export interface PanelRun {
+	bold: boolean;
+	italic: boolean;
+	underline: boolean;
+	color: string;
+	sizePt: number;
+	align: string;
+}
+
+/** The run the panel reflects. With a selection (while editing) it is the run where the selection
+ *  starts; a caret shows the character left of it (as Word does), so a caret at the end of a
+ *  paragraph shows the last run. Without a selection it is the first run of the first paragraph. */
+export function panelRun(paras: readonly Paragraph[], sel: TextSel | null): PanelRun {
+	const p = sel ? paras[sel.p0] : paras[0];
+	let r: Run | undefined = p?.runs[0];
+	if (sel && p && p.runs.length) {
+		const probe = sel.p0 === sel.p1 && sel.o0 === sel.o1 ? Math.max(0, sel.o0 - 1) : sel.o0;
+		let acc = 0;
+		r = p.runs[p.runs.length - 1];
+		for (const q of p.runs) {
+			const len = runText(q).length;
+			if (probe < acc + len) {
+				r = q;
+				break;
+			}
+			acc += len;
+		}
+	}
+	return {
+		bold: !!r?.bold,
+		italic: !!r?.italic,
+		underline: !!r?.underline,
+		color: r?.color || DEFAULT_TEXT_COLOR,
+		sizePt: r?.sizePt || DEFAULT_SIZE_PT,
+		align: p?.align || "left",
+	};
 }
 
 /** A new paragraph with `p`'s alignment and paragraph options. */

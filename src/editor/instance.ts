@@ -16,6 +16,7 @@ import { handleKey } from "./keys";
 import { applyStage, buildLayout, type Layout } from "./layout";
 import { drawSelection } from "./overlay";
 import { attachPages, drawPages } from "./pages";
+import { attachProps, drawProps, newPropsState, syncProps, type PropsState } from "./props";
 import { attachTextEdit, commitTextEdit, openTextEdit, textSelectionChanged, type TextEdit } from "./text-edit";
 import { buildToolbar } from "./toolbar";
 import type { EditorServices, EditorSettings, MountOptions } from "./types";
@@ -59,6 +60,8 @@ export class EditorInstance {
 	drag: DragState | null = null;
 	/** Undo and redo (K10). */
 	readonly history = new UndoHistory();
+	/** What the property panel keeps between draws (K14). */
+	readonly propsState: PropsState = newPropsState();
 	/** The shape gallery panel while it is open (K11). */
 	gallery: HTMLElement | null = null;
 	/** What the page list was last drawn from, so it is rebuilt only when that changes. */
@@ -91,6 +94,7 @@ export class EditorInstance {
 		attachPages(this);
 		attachCanvas(this);
 		attachTextEdit(this);
+		attachProps(this);
 	}
 
 	/** Adds a listener to `target` (the root or a node inside it) that destroy() removes again. */
@@ -123,6 +127,7 @@ export class EditorInstance {
 	setSelection(ids: readonly string[]): void {
 		this.selIds = liveSelection(ids, this.elements());
 		drawSelection(this);
+		drawProps(this);
 	}
 
 	boxOf(id: string): HTMLElement | undefined {
@@ -249,6 +254,7 @@ export class EditorInstance {
 	 *  in-place text editor (K13) reads the text selection here. */
 	handleSelectionChange(): void {
 		textSelectionChanged(this);
+		syncProps(this);
 	}
 
 	debugState(): EditorDebugState {

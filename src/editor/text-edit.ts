@@ -8,11 +8,11 @@
  * The listeners sit on the slide node and act only on events from the text block being edited.
  * Keys still reach the shell's handler afterwards; handleKey() leaves them alone while editing. */
 import { mdOptsOf, mkParas } from "../core/model/text";
-import { deleteRange, insertText, mathFold, splitParagraph, type TextPos, type TextSel } from "../core/model/runs";
+import { applyRange, deleteRange, insertText, mathFold, panelRun, runOpt, setAllRuns, splitParagraph, type PanelRun, type TextPos, type TextSel } from "../core/model/runs";
 import { isLineEl } from "../core/model/shapes";
-import { noBreakChar, pastedText } from "../core/model/text-input";
+import { formatShortcut, noBreakChar, pastedText } from "../core/model/text-input";
 import type { Snapshot } from "../core/model/history";
-import type { Paragraph, PageElement } from "../core/model/types";
+import type { Paragraph, PageElement, Run } from "../core/model/types";
 import { cloneJson } from "../core/model/util";
 import { editNode, parasFromDom, readTextSel } from "../core/render/text-dom";
 import type { EditorInstance } from "./instance";
@@ -31,6 +31,9 @@ export interface TextEdit {
 	composing: boolean;
 	/** Time of the last compositionend (Date.now()), 0 when none. */
 	compEnd: number;
+	/** The last format shortcut taken, so the same key event is applied once even when it reaches
+	 *  both the text block and the shell's handler. */
+	formatKeyEvent: Event | null;
 }
 
 /** After a commit with Enter, some engines send compositionend before the keydown, which then no
@@ -59,7 +62,7 @@ export function startTextEdit(ed: EditorInstance, el: PageElement): void {
 		e.valign = "middle";
 	}
 	ed.editing = el.id;
-	ed.textEdit = { id: el.id, sel: null, root: null, src: [], pushed: false, snap: ed.snapshot(), composing: false, compEnd: 0 };
+	ed.textEdit = { id: el.id, sel: null, root: null, src: [], pushed: false, snap: ed.snapshot(), composing: false, compEnd: 0, formatKeyEvent: null };
 	void ed.render();
 }
 
@@ -175,9 +178,82 @@ function insert(ed: EditorInstance, text: string): void {
 	modelEdit(ed, (ps, s) => insertText(ps, clear(ps, s), text));
 }
 
+/** A format change for a run (and its paragraph). */
+export type FormatFn = (run: Run, para: Paragraph) => void;
+
+/** The element the property panel and the format shortcuts act on: the one being edited, else the
+ *  single selected box or shape that can hold text. */
+export function formatTarget(ed: EditorInstance): Editable | null {
+	if (ed.textEdit) return editEl(ed);
+	const [only, ...rest] = ed.selected();
+	return only && !rest.length && canEditText(only) ? only : null;
+}
+
+/** The selection a format applies to: the live one in the text, else the last known one (focus may
+ *  be in the property panel, where the text selection is not the document's). */
+function formatSel(ed: EditorInstance): TextSel | null {
+	return readSel(ed) ?? ed.textEdit?.sel ?? null;
+}
+
+/** What the panel shows: the style at the selection while editing, else of the box's first run. */
+export function panelState(ed: EditorInstance): PanelRun | null {
+	const el = formatTarget(ed);
+	return el ? panelRun(el.paras ?? [], ed.textEdit ? formatSel(ed) : null) : null;
+}
+
+/** Changes the style of the selected characters while editing (the whole box when nothing is
+ *  selected but a caret, or when the text is not being edited). It is one undo step: the state from
+ *  before is recorded first, with what was typed so far read back. The draw that follows hands the
+ *  text block back to openTextEdit(), which puts the selection back. */
+export function applyFormat(ed: EditorInstance, fn: FormatFn): void {
+	const el = formatTarget(ed);
+	const te = ed.textEdit;
+	if (!el?.paras?.length) return;
+	if (!te) {
+		ed.commitUndo();
+		setAllRuns(el.paras, fn);
+		void ed.render();
+		return;
+	}
+	const sel = formatSel(ed);
+	sync(ed);
+	ed.commitUndo(te.pushed ? undefined : te.snap);
+	te.pushed = true;
+	const paras = el.paras;
+	if (sel && !collapsed(sel)) applyRange(paras, sel, fn);
+	else setAllRuns(paras, fn);
+	void ed.render();
+}
+
+/** Turns a flag on when the text at the selection does not have it, off when it does. */
+export function toggleFormat(ed: EditorInstance, kind: "bold" | "italic" | "underline"): void {
+	const now = panelState(ed);
+	if (!now) return;
+	const on = !now[kind];
+	applyFormat(ed, kind === "underline" ? runOpt("underline", on || undefined) : (r) => {
+		r[kind] = on;
+	});
+}
+
+/** Cmd/Ctrl+B and +I while the text is edited. Both the text block's own keydown and the shell's
+ *  handler (which may see the key first or alone) call this: the key is applied once, whichever
+ *  comes first. Returns whether the key was taken. */
+export function formatKey(ed: EditorInstance, e: KeyboardEvent): boolean {
+	const kind = formatShortcut(e);
+	const te = ed.textEdit;
+	if (!kind || !te || e.isComposing || e.key === "Process") return false;
+	if (te.formatKeyEvent !== e) {
+		te.formatKeyEvent = e;
+		e.preventDefault();
+		toggleFormat(ed, kind);
+	}
+	return true;
+}
+
 function onKey(ed: EditorInstance, te: TextEdit, e: KeyboardEvent): void {
 	/* An input method's keys ("Process" is Chrome's key for them) belong to it, Escape included. */
 	if (e.isComposing || e.key === "Process") return;
+	if (formatKey(ed, e)) return;
 	const nb = noBreakChar(e);
 	if (nb) {
 		e.preventDefault();

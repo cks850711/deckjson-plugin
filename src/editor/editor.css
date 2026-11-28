@@ -245,3 +245,93 @@
   cursor: text;
   min-height: 1em;
 }
+/* Property panel (K14). Buttons are compact so the 220 px panel needs no scrolling for them. */
+.deckjson-editor .dje-props {
+  padding: 8px;
+  font-size: 12px;
+}
+.deckjson-editor .dje-prop-tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--dje-line);
+}
+.deckjson-editor .dje-prop-tab {
+  padding: 4px 10px;
+  color: var(--dje-fg);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.deckjson-editor .dje-prop-tab.dje-on {
+  border-bottom-color: var(--dje-accent);
+}
+.deckjson-editor .dje-prop-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.deckjson-editor .dje-prop-row label {
+  flex: 0 0 36px;
+  opacity: 0.75;
+}
+.deckjson-editor .dje-prop-size {
+  width: 64px;
+  padding: 2px 4px;
+  color: var(--dje-fg);
+  background: var(--dje-bg-sunken);
+  border: 1px solid var(--dje-line);
+  border-radius: 4px;
+}
+.deckjson-editor .dje-prop-unit {
+  opacity: 0.6;
+}
+.deckjson-editor .dje-prop-btn {
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  color: var(--dje-fg);
+  background: transparent;
+  border: 1px solid var(--dje-line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.deckjson-editor .dje-prop-btn.dje-on {
+  background: var(--dje-accent);
+  border-color: var(--dje-accent);
+  color: #fff;
+}
+.deckjson-editor .dje-prop-swatch {
+  width: 36px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--dje-line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.deckjson-editor .dje-palette {
+  margin: 6px 0;
+  padding: 6px;
+  background: var(--dje-bg-sunken);
+  border: 1px solid var(--dje-line);
+  border-radius: 6px;
+}
+.deckjson-editor .dje-pal-row {
+  display: flex;
+  gap: 4px;
+  margin: 3px 0;
+}
+.deckjson-editor .dje-pal-sw {
+  flex: 1;
+  height: 22px;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--dje-line);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.deckjson-editor .dje-pal-sw:hover {
+  border-color: var(--dje-accent);
+}
