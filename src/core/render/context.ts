@@ -43,6 +43,8 @@ export interface RenderContext {
 	readonly math: MathLoader;
 	/** Id of the element being drawn, for problem reports. */
 	elementId: string;
+	/** Element edited in place (RenderOptions.editingId), or null. */
+	readonly editingId: string | null;
 	/** Equations waiting for the renderer (see runMath). */
 	readonly mathJobs: MathJob[];
 	/** Images, charts and the background: renderPage() waits for all of them. */

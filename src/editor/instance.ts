@@ -6,6 +6,7 @@
 import { clearPage, normalizeForView, renderPage } from "../core/render";
 import { cloneJson } from "../core/model/util";
 import { UndoHistory, restoredPage, takeSnapshot, type Snapshot } from "../core/model/history";
+import type { TextSel } from "../core/model/runs";
 import { liveSelection, modelSize, type SelectableElement } from "../core/model/selection";
 import type { Deck, Page, PageElement } from "../core/model/types";
 import { attachCanvas, type DragState } from "./canvas";
@@ -15,6 +16,7 @@ import { handleKey } from "./keys";
 import { applyStage, buildLayout, type Layout } from "./layout";
 import { drawSelection } from "./overlay";
 import { attachPages, drawPages } from "./pages";
+import { attachTextEdit, commitTextEdit, openTextEdit, textSelectionChanged, type TextEdit } from "./text-edit";
 import { buildToolbar } from "./toolbar";
 import type { EditorServices, EditorSettings, MountOptions } from "./types";
 
@@ -24,7 +26,7 @@ export interface EditorDebugState {
 	page: string;
 	selection: string[];
 	editing: string | null;
-	textSel: { p0: number; o0: number; p1: number; o1: number } | null;
+	textSel: TextSel | null;
 	masterEdit: boolean;
 }
 
@@ -49,6 +51,10 @@ export class EditorInstance {
 	zoom: number;
 	/** Id of the element whose text is being edited in place (K13), or null. */
 	editing: string | null = null;
+	/** State of the in-place text editor while `editing` is set (K13). */
+	textEdit: TextEdit | null = null;
+	/** The last press on an element, for detecting a double-click by hand (canvas.ts). */
+	lastPress: { id: string | null; t: number; x: number; y: number } = { id: null, t: 0, x: 0, y: 0 };
 	masterEdit = false;
 	drag: DragState | null = null;
 	/** Undo and redo (K10). */
@@ -84,6 +90,7 @@ export class EditorInstance {
 		buildToolbar(this);
 		attachPages(this);
 		attachCanvas(this);
+		attachTextEdit(this);
 	}
 
 	/** Adds a listener to `target` (the root or a node inside it) that destroy() removes again. */
@@ -152,6 +159,7 @@ export class EditorInstance {
 		if (!s) return;
 		/* The snapshot's deck becomes the live one; the history no longer holds it. */
 		this.editing = null;
+		this.textEdit = null;
 		this.drag = null;
 		this.deck = s.deck;
 		this.pageId = restoredPage(s);
@@ -164,6 +172,8 @@ export class EditorInstance {
 	openPage(id: string): void {
 		if (this.masterEdit) this.masterEdit = false;
 		if (id === this.pageId || !this.deck.pages.some((p) => p.id === id)) return;
+		/* Commit first: an equation paragraph must be folded back from its $$source$$ text. */
+		commitTextEdit(this, false);
 		this.pageId = id;
 		this.selIds = [];
 		this.editing = null;
@@ -200,11 +210,17 @@ export class EditorInstance {
 		if (this.destroyed) return;
 		const { stage } = this.deck;
 		applyStage(this.layout, stage.w, stage.h, this.zoom);
-		await renderPage(this.deck, this.pageIndex(), this.layout.host, { idPrefix: this.idPrefix, lang: this.envLang, defaults: this.defaults });
+		const opts = { idPrefix: this.idPrefix, lang: this.envLang, defaults: this.defaults, ...(this.editing !== null ? { editingId: this.editing } : {}) };
+		/* renderPage() builds the slide before its first await (it then waits for fonts, images and
+		   charts), so the new text block is taken over here at once: keys typed while the page
+		   finishes loading must reach the new block, not the replaced one. */
+		const drawn = renderPage(this.deck, this.pageIndex(), this.layout.host, opts);
 		this.boxes = new Map();
 		for (const n of Array.from(this.layout.host.querySelectorAll<HTMLElement>(".el[data-id]"))) {
 			if (n.dataset.id !== undefined) this.boxes.set(n.dataset.id, n);
 		}
+		if (this.textEdit) openTextEdit(this);
+		await drawn;
 		this.setSelection(this.selIds);
 		drawPages(this);
 	}
@@ -232,7 +248,7 @@ export class EditorInstance {
 	/** Called by the shell on the document's selectionchange (it only fires on the document). The
 	 *  in-place text editor (K13) reads the text selection here. */
 	handleSelectionChange(): void {
-		/* nothing to track until in-place text editing exists */
+		textSelectionChanged(this);
 	}
 
 	debugState(): EditorDebugState {
@@ -241,7 +257,7 @@ export class EditorInstance {
 			page: this.pageId,
 			selection: [...this.selIds],
 			editing: this.editing,
-			textSel: null,
+			textSel: this.textEdit?.sel ? { ...this.textEdit.sel } : null,
 			masterEdit: this.masterEdit,
 		};
 	}
@@ -250,6 +266,7 @@ export class EditorInstance {
 		this.destroyed = true;
 		for (const off of this.cleanup.splice(0)) off();
 		this.drag = null;
+		this.textEdit = null;
 		this.gallery = null;
 		clearPage(this.layout.host);
 		this.root.replaceChildren();

@@ -1,0 +1,33 @@
+/* Text that reaches the in-place editor other than by typing: the clipboard and the no-break
+ * shortcuts. */
+
+/** The plain text of a paste. HTML from web pages and other apps is never taken: it would carry
+ *  markup and styles into the slide. Line ends become "\n". */
+export function pastedText(data: { getData(type: string): string } | null | undefined): string {
+	const t = (data && data.getData("text/plain")) || "";
+	return t.replace(/\r\n?/g, "\n");
+}
+
+export interface KeyLike {
+	key: string;
+	code?: string;
+	shiftKey: boolean;
+	metaKey: boolean;
+	ctrlKey: boolean;
+	altKey: boolean;
+}
+
+/* No-break characters, typed as in Word: Cmd/Ctrl+Shift+Space is a no-break space (U+00A0),
+   Cmd/Ctrl+Shift+Minus a no-break hyphen (U+2011). Words such as "2 GHz" or "F-42%" must not be
+   broken across lines, and PowerPoint and browsers only honour these two characters (pptx has no
+   "do not wrap this" format), so the editor offers a way to type them, not a new format. U+2060
+   (word joiner) works in browsers but not in PowerPoint (checked in PowerPoint), so it is not used. */
+
+/** The no-break character a key types, or null. `code` is the physical key; `key` is the fallback
+ *  for layouts and tools that send no code (with Shift, the minus key's `key` is "_"). */
+export function noBreakChar(e: KeyLike): string | null {
+	if (!e.shiftKey || !(e.metaKey || e.ctrlKey) || e.altKey) return null;
+	if (e.code === "Space" || e.key === " ") return " ";
+	if (e.code === "Minus" || e.key === "-" || e.key === "_") return "‑";
+	return null;
+}

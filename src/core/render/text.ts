@@ -73,11 +73,13 @@ export function paraDiv(ctx: RenderContext, p: Paragraph, nowrap: boolean, seq: 
 	if (nowrap) div.classList.add("nw");
 	if ((p.spaceBefore ?? 0) > 0) div.style.marginTop = `${pt2px(p.spaceBefore ?? 0)}px`;
 	if ((p.spaceAfter ?? 0) > 0) div.style.marginBottom = `${pt2px(p.spaceAfter ?? 0)}px`;
-	if (p.math) {
+	/* While edited in place an equation is plain `$$source$$` text; mathFold() turns it back. */
+	const editing = ctx.editingId !== null && ctx.editingId === ctx.elementId;
+	if (p.math && !editing) {
 		mathInto(ctx, div, p);
 		return div;
 	}
-	const runs = p.runs || [];
+	const runs = p.math ? [{ ...(p.runs[0] ?? { text: "" }), text: `$$${mathTex(p)}$$` }] : p.runs || [];
 	const first = runs[0];
 	if (!first || runs.every((r) => !str(r.text))) {
 		const br = el(ctx, "br");

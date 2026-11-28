@@ -39,6 +39,9 @@ export interface RenderOptions {
 	readonly defaults?: Partial<NormalizeDefaults>;
 	/** CSS color check for chart colors. Default: the host window's CSS.supports. */
 	readonly isCssColor?: (v: string) => boolean;
+	/** Id of the element whose text the editor is editing in place: its equation paragraphs are
+	 *  drawn as their `$$source$$` text, so they can be edited like any other text. */
+	readonly editingId?: string;
 }
 
 /** Size of the rendered slide in CSS pixels (the deck's stage size), and what did not draw as
@@ -91,6 +94,7 @@ function makeContext(host: HTMLElement, deck: unknown, options: RenderOptions): 
 		now: options.now ?? new Date(),
 		math: options.math ?? defaultMathLoader,
 		elementId: "",
+		editingId: options.editingId ?? null,
 		mathJobs: [],
 		pending: [],
 		problems: [],

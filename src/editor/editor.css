@@ -239,3 +239,9 @@
   display: block;
   overflow: visible;
 }
+/* In-place text editing (K13): the text block being edited. */
+.deckjson-editor .dje-slide .el [contenteditable] {
+  outline: 1.5px solid var(--dje-accent);
+  cursor: text;
+  min-height: 1em;
+}

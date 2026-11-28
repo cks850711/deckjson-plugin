@@ -1,0 +1,148 @@
+/* Run-level editing of paragraphs: cutting runs, merging neighbours with the same style, and the
+ * edits the in-place text editor makes on the model (Enter, deleting a range, inserting pasted or
+ * typed-by-shortcut text). Typing itself is left to the browser and read back from the DOM
+ * (render/text-dom.ts); these functions mirror what that read-back gives for the same edit, so an
+ * edit gives the same paragraphs whichever way it was made. Paragraphs are changed in place. */
+import { PARA_OPT_KEYS, mathPara, mathTex, mdMath, runStyle } from "./text";
+import type { MarkdownOptions, Paragraph, Run } from "./types";
+import { cloneJson } from "./util";
+
+/** A caret: character `o` of paragraph `p` (bullets are not characters). */
+export interface TextPos {
+	p: number;
+	o: number;
+}
+
+/** A text selection from (p0, o0) to (p1, o1), start first. */
+export interface TextSel {
+	p0: number;
+	o0: number;
+	p1: number;
+	o1: number;
+}
+
+const runText = (r: Run): string => String(r.text || "");
+const sameStyle = (a: Run, b: Run): boolean => JSON.stringify(runStyle(a)) === JSON.stringify(runStyle(b));
+
+/** Joins neighbouring runs with the same style and drops empty ones. A paragraph left without text
+ *  keeps one empty run, so that new text typed into it has a style to take. */
+export function mergeRuns(p: Paragraph): void {
+	const out: Run[] = [];
+	for (const r of p.runs) {
+		if (!runText(r).length) continue;
+		const last = out[out.length - 1];
+		if (last && sameStyle(last, r)) last.text += runText(r);
+		else out.push({ ...r, text: runText(r) });
+	}
+	/* runStyle() fills in color and size, which drawing and export expect on every run. */
+	if (!out.length) out.push({ ...runStyle(p.runs[0] ?? {}), text: "" });
+	p.runs = out;
+}
+
+/** Cuts the runs at character `pos` and returns the index of the run that starts there. A position
+ *  on a run boundary cuts nothing. */
+export function runsSplitAt(runs: Run[], pos: number): number {
+	let acc = 0;
+	for (let i = 0; i < runs.length; i++) {
+		const r = runs[i] as Run;
+		const t = runText(r);
+		if (pos <= acc) return i;
+		if (pos < acc + t.length) {
+			const off = pos - acc;
+			runs.splice(i, 1, { ...r, text: t.slice(0, off) }, { ...r, text: t.slice(off) });
+			return i + 1;
+		}
+		acc += t.length;
+	}
+	return runs.length;
+}
+
+export function splitAt(p: Paragraph, pos: number): number {
+	return runsSplitAt(p.runs, pos);
+}
+
+/** A new paragraph with `p`'s alignment and paragraph options. */
+function paraLike(p: Paragraph, runs: Run[]): Paragraph {
+	const np: Paragraph = { align: p.align || "left", runs };
+	for (const k of PARA_OPT_KEYS) if (p[k] !== null && p[k] !== undefined) Object.assign(np, { [k]: cloneJson(p[k]) });
+	return np;
+}
+
+/** Enter: splits the paragraph at the caret. Each half that ends up empty keeps an empty run with
+ *  the style of the text next to the cut. Returns the caret: the start of the new paragraph. */
+export function splitParagraph(paras: Paragraph[], at: TextPos): TextPos {
+	const p = paras[at.p];
+	if (!p) return at;
+	const i = splitAt(p, at.o);
+	const head = p.runs.slice(0, i);
+	const tail = p.runs.slice(i);
+	const np: Paragraph = { align: p.align, runs: tail.length ? tail : [{ ...runStyle(head[head.length - 1] ?? {}), text: "" }] };
+	if (np.align === undefined) delete np.align;
+	for (const k of PARA_OPT_KEYS) if (p[k] !== null && p[k] !== undefined) Object.assign(np, { [k]: cloneJson(p[k]) });
+	p.runs = head.length ? head : [{ ...runStyle(tail[0] ?? {}), text: "" }];
+	paras.splice(at.p + 1, 0, np);
+	return { p: at.p + 1, o: 0 };
+}
+
+/** Removes the selected text. A range over several paragraphs joins the first and the last: the
+ *  joined paragraph keeps the first one's options, the text after the range keeps its own styles.
+ *  Returns the caret where the range started. */
+export function deleteRange(paras: Paragraph[], sel: TextSel): TextPos {
+	const a = paras[sel.p0];
+	const b = paras[sel.p1];
+	if (!a || !b) return { p: sel.p0, o: sel.o0 };
+	/* The browser leaves an emptied paragraph with the style of its first run (see parasFromDom). */
+	const shell = runStyle(a.runs[0] ?? {});
+	if (a === b) {
+		const i0 = splitAt(a, sel.o0);
+		const i1 = splitAt(a, sel.o1);
+		a.runs.splice(i0, Math.max(0, i1 - i0));
+	} else {
+		const i0 = splitAt(a, sel.o0);
+		const i1 = splitAt(b, sel.o1);
+		a.runs = a.runs.slice(0, i0).concat(b.runs.slice(i1));
+		paras.splice(sel.p0 + 1, sel.p1 - sel.p0);
+	}
+	if (!a.runs.some((r) => runText(r).length)) a.runs = [{ ...shell, text: "" }];
+	mergeRuns(a);
+	return { p: sel.p0, o: sel.o0 };
+}
+
+/** Inserts `text` at the caret in the style of the run left of it (the first run at the start of a
+ *  paragraph), as the browser does when the caret sits at the end of that run's text. Every "\n"
+ *  starts a new paragraph with the caret paragraph's options. Returns the caret after the text. */
+export function insertText(paras: Paragraph[], at: TextPos, text: string): TextPos {
+	const p = paras[at.p];
+	if (!p) return at;
+	const lines = text.split("\n");
+	const i = splitAt(p, at.o);
+	const head = p.runs.slice(0, i);
+	const tail = p.runs.slice(i);
+	const style = runStyle(head[head.length - 1] ?? tail[0] ?? {});
+	const run = (t: string): Run => ({ ...style, text: t });
+	const first = lines[0] ?? "";
+	if (lines.length === 1) {
+		p.runs = [...head, run(first), ...tail];
+		mergeRuns(p);
+		return { p: at.p, o: at.o + first.length };
+	}
+	const lastLine = lines[lines.length - 1] ?? "";
+	p.runs = [...head, run(first)];
+	mergeRuns(p);
+	const added = lines.slice(1, -1).map((t) => paraLike(p, [run(t)]));
+	const last = paraLike(p, [run(lastLine), ...tail]);
+	mergeRuns(last);
+	for (const q of added) mergeRuns(q);
+	paras.splice(at.p + 1, 0, ...added, last);
+	return { p: at.p + lines.length - 1, o: lastLine.length };
+}
+
+/** After in-place editing (where an equation shows as `$$source$$`): a paragraph that is exactly
+ *  `$$...$$` becomes an equation again; one whose dollars were removed stays plain text. */
+export function mathFold(paras: Paragraph[], opts: MarkdownOptions): void {
+	for (const p of paras) {
+		if (p.math) continue;
+		const tex = mdMath(mathTex(p), opts);
+		if (tex !== null) mathPara(p as unknown as Record<string, unknown>, tex);
+	}
+}

@@ -1,0 +1,255 @@
+/* In-place text editing (K13): double-clicking a text box or a shape turns its drawn text block
+ * into a contenteditable. Typing, deleting and input method composition are left to the browser and
+ * read back into the element's paragraphs after every input (core render/text-dom.ts). Enter, paste
+ * and the no-break shortcuts change the paragraphs in the model instead (core model/runs.ts) and
+ * draw the page again; the draw hands the new text block straight back to openTextEdit() with the
+ * caret restored, before any further key can arrive.
+ *
+ * The listeners sit on the slide node and act only on events from the text block being edited.
+ * Keys still reach the shell's handler afterwards; handleKey() leaves them alone while editing. */
+import { mdOptsOf, mkParas } from "../core/model/text";
+import { deleteRange, insertText, mathFold, splitParagraph, type TextPos, type TextSel } from "../core/model/runs";
+import { isLineEl } from "../core/model/shapes";
+import { noBreakChar, pastedText } from "../core/model/text-input";
+import type { Snapshot } from "../core/model/history";
+import type { Paragraph, PageElement } from "../core/model/types";
+import { cloneJson } from "../core/model/util";
+import { editNode, parasFromDom, readTextSel } from "../core/render/text-dom";
+import type { EditorInstance } from "./instance";
+
+export interface TextEdit {
+	id: string;
+	/** Last known text selection: kept on selectionchange, set when the caret is placed. */
+	sel: TextSel | null;
+	/** The contenteditable text block, replaced on every draw. */
+	root: HTMLElement | null;
+	/** The element's paragraphs when the current text block was drawn: span keys point into it. */
+	src: Paragraph[];
+	/** The undo step has been recorded (on the first change, so opening alone leaves none). */
+	pushed: boolean;
+	snap: Snapshot;
+	composing: boolean;
+	/** Time of the last compositionend (Date.now()), 0 when none. */
+	compEnd: number;
+}
+
+/** After a commit with Enter, some engines send compositionend before the keydown, which then no
+ *  longer says isComposing; an Enter this soon after compositionend only confirms the choice. A
+ *  person cannot type a character and press Enter within it. */
+const COMPOSE_ENTER_MS = 60;
+
+type Editable = PageElement & { paras?: Paragraph[] | null; valign?: string };
+
+export function canEditText(el: PageElement): boolean {
+	return el.type === "text" || (el.type === "shape" && !isLineEl(el));
+}
+
+function editEl(ed: EditorInstance): Editable | null {
+	const id = ed.textEdit?.id;
+	const el = id === undefined ? undefined : ed.elements().find((e) => e.id === id);
+	return el ?? null;
+}
+
+/** Starts editing `el`. A shape without text first gets one empty paragraph (white 14 pt, centred,
+ *  middle), before the undo snapshot, as the reference does. */
+export function startTextEdit(ed: EditorInstance, el: PageElement): void {
+	const e = el as Editable;
+	if (e.type === "shape" && !e.paras) {
+		e.paras = mkParas("", { sizePt: 14, color: "FFFFFF", align: "center" });
+		e.valign = "middle";
+	}
+	ed.editing = el.id;
+	ed.textEdit = { id: el.id, sel: null, root: null, src: [], pushed: false, snap: ed.snapshot(), composing: false, compEnd: 0 };
+	void ed.render();
+}
+
+/** Takes over the freshly drawn text block of the element being edited (called by every draw). */
+export function openTextEdit(ed: EditorInstance): void {
+	const te = ed.textEdit;
+	const el = editEl(ed);
+	const root = el ? ed.boxOf(el.id)?.querySelector<HTMLElement>(".txt") : null;
+	if (!te || !el || !root) {
+		ed.textEdit = null;
+		ed.editing = null;
+		return;
+	}
+	te.src = cloneJson(el.paras ?? []);
+	te.root = root;
+	root.contentEditable = "true";
+	root.spellcheck = false;
+	for (const mk of Array.from(root.querySelectorAll<HTMLElement>("[data-mk]"))) mk.contentEditable = "false";
+	root.focus({ preventScroll: true });
+	if (te.sel) setTextSel(ed, te.sel);
+	else {
+		ed.doc.getSelection()?.selectAllChildren(root);
+		te.sel = readSel(ed);
+	}
+}
+
+function readSel(ed: EditorInstance): TextSel | null {
+	const root = ed.textEdit?.root;
+	const s = ed.doc.getSelection();
+	if (!root || !s || !s.rangeCount) return null;
+	return readTextSel(root, s.getRangeAt(0));
+}
+
+function setTextSel(ed: EditorInstance, sel: TextSel): void {
+	const te = ed.textEdit;
+	if (!te?.root) return;
+	const a = editNode(te.root, sel.p0, sel.o0);
+	const b = editNode(te.root, sel.p1, sel.o1);
+	const s = ed.doc.getSelection();
+	if (!a || !b || !s) return;
+	const r = ed.doc.createRange();
+	try {
+		r.setStart(a.node, a.offset);
+		r.setEnd(b.node, b.offset);
+	} catch {
+		return;
+	}
+	s.removeAllRanges();
+	s.addRange(r);
+	te.sel = sel; // selectionchange arrives later; the selection is known now
+}
+
+/** The shell forwards the document's selectionchange. */
+export function textSelectionChanged(ed: EditorInstance): void {
+	if (!ed.textEdit?.root) return;
+	const s = readSel(ed);
+	if (s) ed.textEdit.sel = s;
+}
+
+function dirty(ed: EditorInstance): void {
+	const te = ed.textEdit;
+	if (te && !te.pushed) {
+		te.pushed = true;
+		ed.commitUndo(te.snap);
+	}
+}
+
+function sync(ed: EditorInstance): void {
+	const te = ed.textEdit;
+	const el = editEl(ed);
+	if (te?.root && el) el.paras = parasFromDom(te.root, te.src);
+}
+
+/** Ends editing and keeps the text. `redraw` false when the caller draws anyway. */
+export function commitTextEdit(ed: EditorInstance, redraw = true): void {
+	const te = ed.textEdit;
+	if (!te) return;
+	sync(ed);
+	const el = editEl(ed);
+	if (el?.paras) mathFold(el.paras, mdOptsOf(ed.deck));
+	ed.textEdit = null;
+	ed.editing = null;
+	const root = te.root;
+	if (root) {
+		/* Leave the block now, not at the redraw: a key that ended editing goes on to the shell's
+		   handler, which must no longer see an editable element in focus. */
+		root.removeAttribute("contenteditable");
+		const a = ed.doc.activeElement;
+		if (a && root.contains(a)) root.blur();
+	}
+	if (redraw) void ed.render();
+}
+
+/** Applies an edit to the paragraphs in the model at the current selection and draws again with the
+ *  caret where the edit leaves it. */
+function modelEdit(ed: EditorInstance, fn: (paras: Paragraph[], sel: TextSel) => TextPos): void {
+	const te = ed.textEdit;
+	const sel = readSel(ed);
+	if (!te || !sel) return;
+	dirty(ed);
+	sync(ed);
+	const el = editEl(ed);
+	if (!el?.paras) return;
+	const at = fn(el.paras, sel);
+	te.sel = { p0: at.p, o0: at.o, p1: at.p, o1: at.o };
+	void ed.render();
+}
+
+const collapsed = (s: TextSel): boolean => s.p0 === s.p1 && s.o0 === s.o1;
+const clear = (paras: Paragraph[], s: TextSel): TextPos => (collapsed(s) ? { p: s.p0, o: s.o0 } : deleteRange(paras, s));
+
+function insert(ed: EditorInstance, text: string): void {
+	modelEdit(ed, (ps, s) => insertText(ps, clear(ps, s), text));
+}
+
+function onKey(ed: EditorInstance, te: TextEdit, e: KeyboardEvent): void {
+	/* An input method's keys ("Process" is Chrome's key for them) belong to it, Escape included. */
+	if (e.isComposing || e.key === "Process") return;
+	const nb = noBreakChar(e);
+	if (nb) {
+		e.preventDefault();
+		insert(ed, nb);
+		return;
+	}
+	if (e.key === "Enter" && te.compEnd && Date.now() - te.compEnd < COMPOSE_ENTER_MS) {
+		te.compEnd = 0;
+		return;
+	}
+	if (e.key === "Escape") {
+		e.preventDefault();
+		commitTextEdit(ed);
+		return;
+	}
+	if (e.key !== "Enter") return;
+	/* Paragraphs are split here, not by the browser, which would choose between <div> and <br>. */
+	e.preventDefault();
+	modelEdit(ed, (ps, s) => splitParagraph(ps, clear(ps, s)));
+}
+
+function onFocusOut(ed: EditorInstance, root: HTMLElement): void {
+	ed.win.setTimeout(() => {
+		const cur = ed.textEdit;
+		if (!cur || cur.root !== root) return; // a redraw replaced this block
+		const a = ed.doc.activeElement;
+		/* Focus in the property panel keeps editing: its buttons act on the text selection. */
+		if (a && (root.contains(a) || ed.layout.props.contains(a))) return;
+		commitTextEdit(ed);
+	}, 0);
+}
+
+export function attachTextEdit(ed: EditorInstance): void {
+	const slide = ed.layout.slide;
+	/** The edit state when `e` comes from the text block being edited. */
+	const mine = (e: Event): TextEdit | null => {
+		const te = ed.textEdit;
+		return te?.root && e.target instanceof ed.win.Node && te.root.contains(e.target) ? te : null;
+	};
+	ed.listen(slide, "keydown", (e) => {
+		const te = mine(e);
+		if (te) onKey(ed, te, e);
+	});
+	ed.listen(slide, "input", (e) => {
+		const te = mine(e);
+		/* Composing text is temporary; compositionend writes the result back once. */
+		if (!te || te.composing) return;
+		dirty(ed);
+		sync(ed);
+	});
+	ed.listen(slide, "paste", (e) => {
+		if (!mine(e)) return;
+		e.preventDefault();
+		const t = pastedText(e.clipboardData);
+		if (t) insert(ed, t);
+	});
+	ed.listen(slide, "compositionstart", (e) => {
+		const te = mine(e);
+		if (!te) return;
+		te.composing = true;
+		te.compEnd = 0;
+	});
+	ed.listen(slide, "compositionend", (e) => {
+		const te = mine(e);
+		if (!te) return;
+		te.composing = false;
+		te.compEnd = Date.now();
+		dirty(ed);
+		sync(ed);
+	});
+	ed.listen(slide, "focusout", (e) => {
+		const te = mine(e);
+		if (te?.root) onFocusOut(ed, te.root);
+	});
+}

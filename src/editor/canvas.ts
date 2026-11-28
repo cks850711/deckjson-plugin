@@ -6,8 +6,11 @@
  * Dragging a handle resizes the selected element, or scales the whole selection from a corner of
  * its group box (K08).
  *
- * Extension points, filled by later items: double-click to edit text (K13; the reference detects it by hand because preventDefault()
- * on pointerdown swallows the native dblclick), cell selection in a selected table. */
+ * A second press on the same element within 450 ms and 8 px edits its text in place (K13). It is
+ * detected by hand: preventDefault() on pointerdown swallows the native dblclick.
+ *
+ * Extension points, filled by later items: double-clicking an image (crop), a chart (data) or a
+ * table cell (cell editing); cell selection in a selected table. */
 import { groupScale, groupStart, resizeElement, scaleElements, type GroupStart, type ResizableElement } from "../core/model/resize";
 import { BOX_DIRS, groupBBox, marqueeRect, marqueeSelection, pointerDownAction, type Box, type HandleDir } from "../core/model/selection";
 import { moveSelection, type MovedPosition, type SnapGuides } from "../core/model/snap";
@@ -15,6 +18,11 @@ import { cloneJson } from "../core/model/util";
 import { closeGallery } from "./gallery";
 import type { EditorInstance } from "./instance";
 import { drawMarquee } from "./overlay";
+import { canEditText, startTextEdit } from "./text-edit";
+
+/** Double-click limits, as in the reference. */
+const DBL_MS = 450;
+const DBL_PX = 8;
 
 export type DragState =
 	| { type: "marquee"; pointerId: number; ox: number; oy: number; add: boolean; base: string[]; rect: Box | null }
@@ -98,6 +106,24 @@ function startResize(ed: EditorInstance, e: PointerEvent, handle: HTMLElement): 
 	capture(ed, e);
 }
 
+/** Detects the second press of a double-click on an element and opens its editor. Shift, Cmd and
+ *  Ctrl presses toggle the selection instead and do not count. */
+function doublePress(ed: EditorInstance, e: PointerEvent, id: string | null): boolean {
+	const el = id === null ? undefined : ed.elements().find((x) => x.id === id);
+	if (!el || el.locked || e.shiftKey || e.metaKey || e.ctrlKey) return false;
+	const last = ed.lastPress;
+	if (last.id === el.id && e.timeStamp - last.t < DBL_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DBL_PX) {
+		ed.lastPress = { id: null, t: 0, x: 0, y: 0 };
+		/* Without this the press moves focus to the body and the new editor would lose it at once. */
+		e.preventDefault();
+		ed.setSelection([el.id]);
+		if (canEditText(el)) startTextEdit(ed, el);
+		return true;
+	}
+	ed.lastPress = { id: el.id, t: e.timeStamp, x: e.clientX, y: e.clientY };
+	return false;
+}
+
 function onDown(ed: EditorInstance, e: PointerEvent): void {
 	closeGallery(ed);
 	if (ed.editing !== null) return;
@@ -107,7 +133,9 @@ function onDown(ed: EditorInstance, e: PointerEvent): void {
 		startResize(ed, e, handle);
 		return;
 	}
-	const action = pointerDownAction({ hitId: hitId(ed, e.target), selIds: ed.selIds, elements: ed.elements(), shift: e.shiftKey, meta: e.metaKey, ctrl: e.ctrlKey });
+	const hit = hitId(ed, e.target);
+	if (doublePress(ed, e, hit)) return;
+	const action = pointerDownAction({ hitId: hit, selIds: ed.selIds, elements: ed.elements(), shift: e.shiftKey, meta: e.metaKey, ctrl: e.ctrlKey });
 	if (action.kind === "toggle") {
 		ed.setSelection(action.selection);
 		return;
