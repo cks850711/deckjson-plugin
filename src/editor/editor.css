@@ -42,7 +42,7 @@
   min-height: 0;
 }
 .deckjson-editor .dje-pages {
-  flex: 0 0 170px;
+  flex: 0 0 150px;
   overflow: auto;
   background: var(--dje-panel);
   border-right: 1px solid var(--dje-line);
@@ -59,8 +59,13 @@
   overflow: auto;
   background: var(--dje-bg-sunken);
 }
+/* Flush left rather than centred, and the page list is 150 wide: the slide's left edge then sits at
+   x = 174 in the 2000 px comparison window. The comparison measures the selection box of a rotated
+   shape to 3 decimals, and one case (K08, rotated edge handle) lands within 4e-6 of a rounding
+   boundary: Chrome keeps screen coordinates as float32, so whether the box width rounds up or down
+   depends on whether its left edge is below 1024 on screen. Below 1024 gives the reference's value. */
 .deckjson-editor .dje-stage-outer {
-  margin: 24px auto;
+  margin: 24px;
 }
 /* The slide: deck coordinate 0,0 at its top-left corner. Zoom scales it from that corner. */
 .deckjson-editor .dje-slide {

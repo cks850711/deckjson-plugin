@@ -55,6 +55,21 @@ export function snapMove(pos: { x: number; y: number }, size: { w: number; h: nu
 	};
 }
 
+/** An edge of a resized box, proposed at `x`: it sticks to the slide's left edge, centre line or
+ *  right edge, or to either vertical edge of a reserved zone. Unlike snapMove this snaps the edge
+ *  itself, not the top-left corner, and all four edges may snap: a handle moves only one or two of
+ *  them, so they never pull against each other. */
+export function snapEdgeX(x: number, guides: SnapGuides, zoom: number, gridStep = 0): number {
+	const { stage, zones } = guides;
+	return snapPick(x, [0, stage.w / 2, stage.w, ...zones.flatMap((z) => [z.x, z.x + z.w])], snapTolerance(zoom), gridStep);
+}
+
+/** Same as snapEdgeX for a horizontal edge at `y`. */
+export function snapEdgeY(y: number, guides: SnapGuides, zoom: number, gridStep = 0): number {
+	const { stage, zones } = guides;
+	return snapPick(y, [0, stage.h / 2, stage.h, ...zones.flatMap((z) => [z.y, z.y + z.h])], snapTolerance(zoom), gridStep);
+}
+
 export interface MovedPosition {
 	id: string;
 	x: number;

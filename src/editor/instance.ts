@@ -51,6 +51,10 @@ export class EditorInstance {
 	/** Drawn element boxes of the current page by element id, refreshed after every render. */
 	private boxes = new Map<string, HTMLElement>();
 	private readonly cleanup: (() => void)[] = [];
+	private renderChain: Promise<void> = Promise.resolve();
+	private liveBusy = false;
+	private livePending = false;
+	private destroyed = false;
 
 	constructor(readonly root: HTMLElement, options: MountOptions) {
 		this.doc = root.ownerDocument;
@@ -115,8 +119,34 @@ export class EditorInstance {
 		return table ? { w: m.w, h: table.offsetHeight } : m;
 	};
 
-	/** Draws the current page and the editing aids above it. */
-	async render(): Promise<void> {
+	/** Draws the current page and the editing aids above it. Draws never overlap: each waits for
+	 *  the one before it. */
+	render(): Promise<void> {
+		const run = this.renderChain.then(() => this.draw());
+		this.renderChain = run.catch(() => undefined);
+		return run;
+	}
+
+	/** Draws again while a drag is in progress: one draw at a time, and the moves that arrive while
+	 *  it runs share the next one. */
+	renderLive(): void {
+		if (this.liveBusy) {
+			this.livePending = true;
+			return;
+		}
+		this.liveBusy = true;
+		void this.render()
+			.catch(() => undefined)
+			.then(() => {
+				this.liveBusy = false;
+				if (!this.livePending) return;
+				this.livePending = false;
+				this.renderLive();
+			});
+	}
+
+	private async draw(): Promise<void> {
+		if (this.destroyed) return;
 		const { stage } = this.deck;
 		applyStage(this.layout, stage.w, stage.h, this.zoom);
 		await renderPage(this.deck, this.pageIndex(), this.layout.host, { idPrefix: this.idPrefix, lang: this.envLang, defaults: this.defaults });
@@ -127,13 +157,17 @@ export class EditorInstance {
 		this.setSelection(this.selIds);
 	}
 
-	/** Moves the drawn boxes of `els` to their current x and y without redrawing the page. */
+	/** Moves and sizes the drawn boxes of `els` to their current x, y, w and h without redrawing the
+	 *  page (a table is as wide as its columns and as high as its rows, so it keeps its size). */
 	placeBoxes(els: readonly PageElement[]): void {
 		for (const e of els) {
 			const box = this.boxOf(e.id);
 			if (!box) continue;
 			box.style.left = `${String(e.x)}px`;
 			box.style.top = `${String(e.y)}px`;
+			if (e.type === "table" || !Number.isFinite(Number(e.w)) || !Number.isFinite(Number(e.h))) continue;
+			box.style.width = `${String(e.w)}px`;
+			box.style.height = `${String(e.h)}px`;
 		}
 	}
 
@@ -161,6 +195,7 @@ export class EditorInstance {
 	}
 
 	destroy(): void {
+		this.destroyed = true;
 		for (const off of this.cleanup.splice(0)) off();
 		this.drag = null;
 		clearPage(this.layout.host);

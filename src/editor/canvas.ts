@@ -3,10 +3,15 @@
  * (K07). Listeners sit on the instance's slide node; a drag keeps receiving moves outside it
  * through pointer capture instead of listeners on the document.
  *
- * Extension points, filled by later items: handles (K08), double-click to edit text (K13; the reference detects it by hand because preventDefault()
+ * Dragging a handle resizes the selected element, or scales the whole selection from a corner of
+ * its group box (K08).
+ *
+ * Extension points, filled by later items: double-click to edit text (K13; the reference detects it by hand because preventDefault()
  * on pointerdown swallows the native dblclick), cell selection in a selected table. */
-import { groupBBox, marqueeRect, marqueeSelection, pointerDownAction, type Box } from "../core/model/selection";
+import { groupScale, groupStart, resizeElement, scaleElements, type GroupStart, type ResizableElement } from "../core/model/resize";
+import { BOX_DIRS, groupBBox, marqueeRect, marqueeSelection, pointerDownAction, type Box, type HandleDir } from "../core/model/selection";
 import { moveSelection, type MovedPosition, type SnapGuides } from "../core/model/snap";
+import { cloneJson } from "../core/model/util";
 import type { EditorInstance } from "./instance";
 import { drawMarquee } from "./overlay";
 
@@ -21,6 +26,28 @@ export type DragState =
 			 *  measured again mid-drag they would already include the drag so far. */
 			bb: Box;
 			orig: MovedPosition[];
+			moved: boolean;
+	  }
+	| {
+			type: "resize";
+			pointerId: number;
+			sx: number;
+			sy: number;
+			dir: HandleDir;
+			/** The element and its size as drawn, both as they were when the press began. */
+			orig: ResizableElement;
+			size: { w: number; h: number };
+			/** Alt held at the press: an image may change its aspect ratio. */
+			free: boolean;
+			moved: boolean;
+	  }
+	| {
+			type: "gresize";
+			pointerId: number;
+			sx: number;
+			sy: number;
+			start: GroupStart;
+			orig: ResizableElement[];
 			moved: boolean;
 	  };
 
@@ -46,11 +73,36 @@ function hitId(ed: EditorInstance, target: EventTarget | null): string | null {
 	return box.dataset.id ?? null;
 }
 
+/** The handle's direction, or null for the end handles of a line (K09). */
+function handleDir(handle: HTMLElement): HandleDir | null {
+	return BOX_DIRS.find((d) => d === handle.dataset.dir) ?? null;
+}
+
+/** Pressing a handle starts a resize: of the one selected element, or of the whole selection when
+ *  the handle belongs to the group box. */
+function startResize(ed: EditorInstance, e: PointerEvent, handle: HTMLElement): void {
+	e.preventDefault();
+	const dir = handleDir(handle);
+	const sel = ed.selected();
+	const first = sel[0];
+	if (!dir || !first) return;
+	const base = { pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false };
+	if (handle.dataset.group && sel.length > 1) {
+		ed.drag = { ...base, type: "gresize", start: groupStart(groupBBox(sel, ed.sizeOf), dir), orig: cloneJson(sel) };
+	} else if (sel.length === 1) {
+		ed.drag = { ...base, type: "resize", dir, orig: cloneJson(first), size: ed.sizeOf(first), free: e.altKey };
+	} else {
+		return;
+	}
+	capture(ed, e);
+}
+
 function onDown(ed: EditorInstance, e: PointerEvent): void {
 	if (ed.editing !== null) return;
 	const target = e.target instanceof ed.win.Element ? e.target : null;
-	if (target?.closest('[data-role="handle"]')) {
-		e.preventDefault(); // K08 starts resizing here
+	const handle = target?.closest<HTMLElement>('[data-role="handle"]');
+	if (handle) {
+		startResize(ed, e, handle);
 		return;
 	}
 	const action = pointerDownAction({ hitId: hitId(ed, e.target), selIds: ed.selIds, elements: ed.elements(), shift: e.shiftKey, meta: e.metaKey, ctrl: e.ctrlKey });
@@ -85,6 +137,10 @@ function onMove(ed: EditorInstance, e: PointerEvent): void {
 	}
 	const dx = (e.clientX - d.sx) / ed.zoom;
 	const dy = (e.clientY - d.sy) / ed.zoom;
+	if (d.type === "resize" || d.type === "gresize") {
+		resizeMove(ed, d, dx, dy);
+		return;
+	}
 	const els = ed.elements();
 	const moved = moveSelection(d.orig, d.bb, dx, dy, snapGuides(ed), ed.zoom);
 	const touched = [];
@@ -99,6 +155,32 @@ function onMove(ed: EditorInstance, e: PointerEvent): void {
 	/* Only the boxes move while the pointer is down; the page is drawn again on release. */
 	ed.placeBoxes(touched);
 	ed.setSelection(ed.selIds);
+}
+
+function resizeMove(ed: EditorInstance, d: Extract<DragState, { type: "resize" | "gresize" }>, dx: number, dy: number): void {
+	const els = ed.elements();
+	const guides = snapGuides(ed);
+	let patches: { id: string; patch: Record<string, unknown> }[];
+	if (d.type === "resize") {
+		const opts = { ratioLock: ed.settings.ratioLock === true, fontSync: ed.settings.fontSync === true, free: d.free };
+		patches = [{ id: d.orig.id, patch: resizeElement(d.orig, d.size, d.dir, dx, dy, guides, ed.zoom, opts) }];
+	} else {
+		const s = groupScale(d.start, dx, dy, guides, ed.zoom);
+		patches = scaleElements(d.orig, d.start.anchor, s, s);
+	}
+	const touched = [];
+	for (const { id, patch } of patches) {
+		const el = els.find((x) => x.id === id);
+		if (!el) continue;
+		Object.assign(el, patch);
+		touched.push(el);
+	}
+	d.moved = true;
+	/* The boxes follow at once; the page is drawn again as fast as it can be (shapes, text and
+	   tables are drawn at their size, so they need it), and finally on release. */
+	ed.placeBoxes(touched);
+	ed.setSelection(ed.selIds);
+	ed.renderLive();
 }
 
 /** What a dragged element snaps to: the slide's edges and centre lines, and the reserved zones. */
