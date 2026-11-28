@@ -5,6 +5,7 @@
  * so the editor never listens on the document. */
 import { clearPage, normalizeForView, renderPage } from "../core/render";
 import { cloneJson } from "../core/model/util";
+import { UndoHistory, restoredPage, takeSnapshot, type Snapshot } from "../core/model/history";
 import { liveSelection, modelSize, type SelectableElement } from "../core/model/selection";
 import type { Deck, Page, PageElement } from "../core/model/types";
 import { attachCanvas, type DragState } from "./canvas";
@@ -13,6 +14,8 @@ import { translator, uiLang, type Translate } from "./i18n";
 import { handleKey } from "./keys";
 import { applyStage, buildLayout, type Layout } from "./layout";
 import { drawSelection } from "./overlay";
+import { attachPages, drawPages } from "./pages";
+import { buildToolbar } from "./toolbar";
 import type { EditorServices, EditorSettings, MountOptions } from "./types";
 
 /** What debugState() returns: a JSON-safe snapshot, never the live objects. */
@@ -48,6 +51,12 @@ export class EditorInstance {
 	editing: string | null = null;
 	masterEdit = false;
 	drag: DragState | null = null;
+	/** Undo and redo (K10). */
+	readonly history = new UndoHistory();
+	/** The shape gallery panel while it is open (K11). */
+	gallery: HTMLElement | null = null;
+	/** What the page list was last drawn from, so it is rebuilt only when that changes. */
+	pagesKey = "";
 	/** Drawn element boxes of the current page by element id, refreshed after every render. */
 	private boxes = new Map<string, HTMLElement>();
 	private readonly cleanup: (() => void)[] = [];
@@ -72,6 +81,8 @@ export class EditorInstance {
 		this.deck = normalizeForView(options.deck, win, { lang: this.envLang, defaults: this.defaults }).deck;
 		this.pageId = this.deck.pages[0]?.id ?? "";
 		this.layout = buildLayout(root, this.t);
+		buildToolbar(this);
+		attachPages(this);
 		attachCanvas(this);
 	}
 
@@ -119,6 +130,46 @@ export class EditorInstance {
 		return table ? { w: m.w, h: table.offsetHeight } : m;
 	};
 
+	/** The state a change can be undone back to: the deck, the open page and the selection. */
+	snapshot(): Snapshot {
+		return takeSnapshot(this.deck, this.pageId, this.selIds);
+	}
+
+	/** Records `before` (default: the state right now) as an undo step. Call it before the change. */
+	commitUndo(before: Snapshot = this.snapshot()): void {
+		this.history.commit(before);
+	}
+
+	undo(): void {
+		this.restore(this.history.undo(this.snapshot()));
+	}
+
+	redo(): void {
+		this.restore(this.history.redo(this.snapshot()));
+	}
+
+	private restore(s: Snapshot | null): void {
+		if (!s) return;
+		/* The snapshot's deck becomes the live one; the history no longer holds it. */
+		this.editing = null;
+		this.drag = null;
+		this.deck = s.deck;
+		this.pageId = restoredPage(s);
+		if (this.masterEdit && !this.deck.master?.on) this.masterEdit = false;
+		this.selIds = liveSelection(s.selIds, this.elements());
+		void this.render();
+	}
+
+	/** Opens another page: ends editing the master, clears the selection and text editing. */
+	openPage(id: string): void {
+		if (this.masterEdit) this.masterEdit = false;
+		if (id === this.pageId || !this.deck.pages.some((p) => p.id === id)) return;
+		this.pageId = id;
+		this.selIds = [];
+		this.editing = null;
+		void this.render();
+	}
+
 	/** Draws the current page and the editing aids above it. Draws never overlap: each waits for
 	 *  the one before it. */
 	render(): Promise<void> {
@@ -155,6 +206,7 @@ export class EditorInstance {
 			if (n.dataset.id !== undefined) this.boxes.set(n.dataset.id, n);
 		}
 		this.setSelection(this.selIds);
+		drawPages(this);
 	}
 
 	/** Moves and sizes the drawn boxes of `els` to their current x, y, w and h without redrawing the
@@ -198,6 +250,7 @@ export class EditorInstance {
 		this.destroyed = true;
 		for (const off of this.cleanup.splice(0)) off();
 		this.drag = null;
+		this.gallery = null;
 		clearPage(this.layout.host);
 		this.root.replaceChildren();
 	}

@@ -2,6 +2,8 @@
  * listening on its document). Keys typed into a field, or while text is edited in place, belong
  * to that field and are left alone. */
 import { nudgeOffset } from "../core/model/selection";
+import { deleteSelected, duplicateSelected } from "./actions";
+import { closeGallery } from "./gallery";
 import type { EditorInstance } from "./instance";
 
 function inField(ed: EditorInstance): boolean {
@@ -14,17 +16,38 @@ function inField(ed: EditorInstance): boolean {
 export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	const field = inField(ed);
 	if (e.key === "Escape") {
+		if (closeGallery(ed)) return true;
 		if (field || !ed.selIds.length) return false;
 		ed.setSelection([]);
 		return true;
 	}
+	const mod = e.metaKey || e.ctrlKey;
+	const letter = e.key.toLowerCase();
+	if (mod && letter === "z") {
+		if (field) return false;
+		e.preventDefault();
+		if (e.shiftKey) ed.redo();
+		else ed.undo();
+		return true;
+	}
 	if (field || !ed.selIds.length) return false;
+	if (e.key === "Delete" || e.key === "Backspace") {
+		e.preventDefault();
+		deleteSelected(ed);
+		return true;
+	}
+	if (mod && letter === "d") {
+		e.preventDefault();
+		duplicateSelected(ed);
+		return true;
+	}
 	/* Cmd, Alt and Ctrl plus an arrow belong to the system and the shell (the reference moved the
 	 * selection anyway, K02); only the bare arrow and Shift plus arrow nudge. */
 	if (e.metaKey || e.altKey || e.ctrlKey) return false;
 	const off = nudgeOffset(e.key, e.shiftKey);
 	if (!off) return false;
 	e.preventDefault();
+	ed.commitUndo();
 	const els = ed.selected();
 	for (const el of els) {
 		el.x = Number(el.x) + off[0];

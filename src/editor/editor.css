@@ -149,3 +149,93 @@
   pointer-events: none;
   z-index: 35;
 }
+/* Toolbar buttons and the page list (K11). */
+.deckjson-editor .dje-tb {
+  padding: 4px 10px;
+  color: var(--dje-fg);
+  background: transparent;
+  border: 1px solid var(--dje-line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.deckjson-editor .dje-tb:hover {
+  border-color: var(--dje-accent);
+}
+.deckjson-editor .dje-page-item {
+  padding: 6px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.deckjson-editor .dje-page-item:hover {
+  background: var(--dje-bg-sunken);
+}
+.deckjson-editor .dje-page-item.dje-active {
+  background: var(--dje-bg-sunken);
+  box-shadow: inset 3px 0 0 var(--dje-accent);
+}
+/* Shape gallery: a panel under the toolbar, scrolling inside itself. */
+.deckjson-editor .dje-gallery {
+  position: absolute;
+  top: 44px;
+  left: 160px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  max-height: 70%;
+  background: var(--dje-panel);
+  border: 1px solid var(--dje-line);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+.deckjson-editor .dje-gallery-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--dje-line);
+}
+.deckjson-editor .dje-gallery-close {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--dje-fg);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.deckjson-editor .dje-gallery-body {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 12px 12px;
+  overflow: auto;
+}
+.deckjson-editor .dje-gallery-head {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+.deckjson-editor .dje-gallery-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.deckjson-editor .dje-shape-btn {
+  width: 44px;
+  height: 44px;
+  padding: 1px;
+  background: var(--dje-bg-sunken);
+  border: 1px solid var(--dje-line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.deckjson-editor .dje-shape-btn:hover {
+  border-color: var(--dje-accent);
+}
+.deckjson-editor .dje-shape-btn svg {
+  display: block;
+  overflow: visible;
+}

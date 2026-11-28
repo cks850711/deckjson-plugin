@@ -1,0 +1,21 @@
+/* The toolbar's insert buttons. Later items add their own buttons here (image, video, undo and
+ * redo, ...); `data-role` names are the ones in the comparison harness's table. */
+import { insertChart, insertTable, insertText } from "./actions";
+import { h } from "./dom";
+import { toggleGallery } from "./gallery";
+import type { EditorInstance } from "./instance";
+
+export function buildToolbar(ed: EditorInstance): void {
+	const buttons: [role: string, label: string, run: () => void][] = [
+		["add-text", "插入文字", () => insertText(ed)],
+		["add-table", "插入表格", () => insertTable(ed)],
+		["add-shape", "插入形狀", () => toggleGallery(ed)],
+		["add-chart", "插入圖表", () => insertChart(ed)],
+	];
+	for (const [role, label, run] of buttons) {
+		const title = ed.t(label);
+		const b = h(ed.doc, "button", { cls: "dje-tb", role, text: title, attrs: { title, type: "button" } });
+		ed.listen(b, "click", run);
+		ed.layout.toolbar.appendChild(b);
+	}
+}

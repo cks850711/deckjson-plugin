@@ -12,6 +12,7 @@ import { groupScale, groupStart, resizeElement, scaleElements, type GroupStart, 
 import { BOX_DIRS, groupBBox, marqueeRect, marqueeSelection, pointerDownAction, type Box, type HandleDir } from "../core/model/selection";
 import { moveSelection, type MovedPosition, type SnapGuides } from "../core/model/snap";
 import { cloneJson } from "../core/model/util";
+import { closeGallery } from "./gallery";
 import type { EditorInstance } from "./instance";
 import { drawMarquee } from "./overlay";
 
@@ -98,6 +99,7 @@ function startResize(ed: EditorInstance, e: PointerEvent, handle: HTMLElement): 
 }
 
 function onDown(ed: EditorInstance, e: PointerEvent): void {
+	closeGallery(ed);
 	if (ed.editing !== null) return;
 	const target = e.target instanceof ed.win.Element ? e.target : null;
 	const handle = target?.closest<HTMLElement>('[data-role="handle"]');
@@ -141,6 +143,7 @@ function onMove(ed: EditorInstance, e: PointerEvent): void {
 		resizeMove(ed, d, dx, dy);
 		return;
 	}
+	if (!d.moved) ed.commitUndo();
 	const els = ed.elements();
 	const moved = moveSelection(d.orig, d.bb, dx, dy, snapGuides(ed), ed.zoom);
 	const touched = [];
@@ -158,6 +161,7 @@ function onMove(ed: EditorInstance, e: PointerEvent): void {
 }
 
 function resizeMove(ed: EditorInstance, d: Extract<DragState, { type: "resize" | "gresize" }>, dx: number, dy: number): void {
+	if (!d.moved) ed.commitUndo();
 	const els = ed.elements();
 	const guides = snapGuides(ed);
 	let patches: { id: string; patch: Record<string, unknown> }[];
