@@ -92,6 +92,14 @@ describe("delete, duplicate and the page list actions", () => {
 		expect(ed.history.canUndo()).toBe(false);
 	});
 
+	it("K24 a copied page gets an id of the page kind", async () => {
+		const { ed } = await open();
+		copyPageAt(ed, 0);
+		const id = ed.deck.pages[1]?.id ?? "";
+		expect(id.startsWith("p")).toBe(true);
+		expect(id).not.toBe("p1");
+	});
+
 	it("K24 a new page gets an id of the page kind", async () => {
 		const { ed, root } = await open();
 		click(role(root, "add-page"));
@@ -168,6 +176,18 @@ describe("the size field and the palette", () => {
 		await tick();
 		expect(role(root, "palette-swatch")).toBeNull();
 		expect(ed.history.canUndo()).toBe(true);
+	});
+
+	it("K14 Escape closes the palette and keeps the selection", async () => {
+		const { ed, root } = await open();
+		ed.setSelection(["t1"]);
+		click(role(root, "text-color"));
+		expect(role(root, "palette-swatch")).not.toBeNull();
+		const e = kd("Escape");
+		expect(ed.handleKey(e)).toBe(true);
+		expect(e.defaultPrevented).toBe(true);
+		expect(role(root, "palette-swatch")).toBeNull();
+		expect(ed.debugState().selection).toEqual(["t1"]);
 	});
 
 	it("K14 every swatch shows its colour and names it", () => {

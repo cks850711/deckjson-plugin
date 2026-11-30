@@ -37,6 +37,10 @@ describe("what the panel shows", () => {
 		expect(panelRun(para(), { p0: 0, o0: 2, p1: 0, o1: 2 }).bold).toBe(false);
 		expect(panelRun(para(), { p0: 0, o0: 3, p1: 0, o1: 3 }).bold).toBe(true);
 	});
+	it("K14 a selection that ends at the same offset in another paragraph is a range, not a caret", () => {
+		const two: Paragraph[] = [{ align: "left", runs: [S("ab"), S("cd", { bold: true })] }, { align: "left", runs: [S("efgh")] }];
+		expect(panelRun(two, { p0: 0, o0: 2, p1: 1, o1: 2 }).bold).toBe(true);
+	});
 	it("K14 a caret past the end of the text shows the last run", () => {
 		expect(panelRun(para(), { p0: 0, o0: 10, p1: 0, o1: 10 }).bold).toBe(true);
 	});

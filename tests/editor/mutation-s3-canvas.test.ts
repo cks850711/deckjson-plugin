@@ -156,9 +156,12 @@ describe("double press", () => {
 		const { ed, root } = await open();
 		const t = boxOf(root, "t1").querySelector(".txt") as HTMLElement;
 		pressAt(t, [150, 100], 1000);
-		const second = pressAt(t, [150, 100], 1100);
+		const second = ev("pointerdown", [150, 100]);
+		Object.defineProperty(second, "timeStamp", { value: 1100 });
+		t.dispatchEvent(second);
 		expect(second.defaultPrevented).toBe(true);
 		expect(edited(ed)).toBe("t1");
+		// no move or marquee is under way while the pointer is still down
 		expect(ed.drag).toBeNull();
 		expect(ed.debugState().selection).toEqual(["t1"]);
 	});
