@@ -10,7 +10,7 @@ import { commitTextEdit } from "./text-edit";
 const newId = (): string => randomId("e");
 
 /** Adds `el` to the page (or the master being edited) and selects it, as one undo step. */
-function add(ed: EditorInstance, el: PageElement): void {
+export function add(ed: EditorInstance, el: PageElement): void {
 	ed.commitUndo();
 	ed.elements().push(el);
 	ed.setSelection([el.id]);

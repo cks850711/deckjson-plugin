@@ -118,10 +118,10 @@ function doublePress(ed: EditorInstance, e: PointerEvent, id: string | null): bo
 
 /* A press that is cancelled with preventDefault() no longer moves focus, which the browser would
  * have taken from whatever held it. Another tab's text block that is being edited holds it too
- * (two tabs side by side), and keeps taking keys unless the press lets go of it. */
+ * (two tabs side by side), and keeps taking keys unless the press takes the focus for this editor
+ * (which also keeps a paste coming to it, K12). */
 function releaseFocus(ed: EditorInstance): void {
-	const a = ed.doc.activeElement;
-	if (a instanceof ed.win.HTMLElement && a !== ed.doc.body) a.blur();
+	ed.focusEditor();
 }
 
 function onDown(ed: EditorInstance, e: PointerEvent): void {

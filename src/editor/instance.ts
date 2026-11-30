@@ -12,6 +12,7 @@ import type { Deck, Page, PageElement } from "../core/model/types";
 import { attachCanvas, type DragState } from "./canvas";
 import { defaultEaFont } from "./env";
 import { translator, uiLang, type Translate } from "./i18n";
+import { attachImages } from "./images";
 import { handleKey } from "./keys";
 import { applyStage, buildLayout, type Layout } from "./layout";
 import { drawSelection } from "./overlay";
@@ -96,6 +97,15 @@ export class EditorInstance {
 		attachCanvas(this);
 		attachTextEdit(this);
 		attachProps(this);
+		attachImages(this);
+		/* A paste goes to the focused node, so the editor has to be able to hold focus itself. */
+		root.tabIndex = -1;
+	}
+
+	/** Puts the keyboard focus on the editor's root. Pasting needs it: the browser sends a paste to the
+	 *  focused node, and with nothing focused to the body, which the editor does not listen on. */
+	focusEditor(): void {
+		this.root.focus({ preventScroll: true });
 	}
 
 	/** Adds a listener to `target` (the root or a node inside it) that destroy() removes again. */
@@ -286,6 +296,7 @@ export class EditorInstance {
 		this.textEdit = null;
 		this.gallery = null;
 		clearPage(this.layout.host);
+		this.root.removeAttribute("tabindex");
 		this.root.replaceChildren();
 	}
 }

@@ -16,6 +16,9 @@
   background: var(--dje-bg);
   color: var(--dje-fg);
 }
+.deckjson-root.deckjson-editor:focus {
+  outline: none; /* the root holds the focus only so that pastes reach the editor */
+}
 .deckjson-editor .dje-toolbar,
 .deckjson-editor .dje-main,
 .deckjson-editor .dje-pages,

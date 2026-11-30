@@ -40,7 +40,8 @@ export class EditorTab {
 		try {
 			const deck = await deckFromBytes(await this.host.readFile());
 			if (mine !== this.turn) return;
-			const ed = await mount(this.root, { deck, lang: this.host.lang, idPrefix: this.host.idPrefix });
+			/* Only the active tab takes the focus: a tab restored in the background must not steal it. */
+			const ed = await mount(this.root, { deck, lang: this.host.lang, idPrefix: this.host.idPrefix, focus: this.host.isActive() });
 			if (mine !== this.turn) {
 				ed.destroy();
 				return;

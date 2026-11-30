@@ -149,9 +149,15 @@ export function commitTextEdit(ed: EditorInstance, redraw = true): void {
 	if (root) {
 		/* Leave the block now, not at the redraw: a key that ended editing goes on to the shell's
 		   handler, which must no longer see an editable element in focus. */
-		root.removeAttribute("contenteditable");
 		const a = ed.doc.activeElement;
-		if (a && root.contains(a)) root.blur();
+		const held = !!a && root.contains(a);
+		/* Chrome moves the focus to the body by itself the moment the block stops being editable, so
+		   whether the block held it is read before that. */
+		root.removeAttribute("contenteditable");
+		if (held) {
+			root.blur();
+			ed.focusEditor(); // not the body: a paste right after Escape must still reach the editor
+		}
 	}
 	if (redraw) void ed.render();
 }

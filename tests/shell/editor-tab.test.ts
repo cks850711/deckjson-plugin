@@ -48,6 +48,17 @@ describe("the editor tab", () => {
 		expect(t.editor?.debugState().page).toBe("p1");
 	});
 
+	it("K12 only an active tab takes the focus when it opens, so a paste reaches it and a background tab steals nothing", async () => {
+		const active = await tab(deckOf("A", ["a1"]), { isActive: () => true });
+		expect(document.activeElement).toBe(active.root);
+		const input = document.createElement("input");
+		document.body.appendChild(input);
+		input.focus();
+		const background = await tab(deckOf("B", ["b1"]), { isActive: () => false, idPrefix: "tb" });
+		expect(document.activeElement).toBe(input);
+		expect(document.activeElement).not.toBe(background.root);
+	});
+
 	it("T05 two tabs each have their own editor and do not affect each other", async () => {
 		const a = await tab(deckOf("A", ["a1", "a2"]), { idPrefix: "ta" });
 		const b = await tab(deckOf("B", ["b1"]), { idPrefix: "tb" });

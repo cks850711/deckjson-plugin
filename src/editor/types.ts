@@ -25,4 +25,7 @@ export interface MountOptions {
 	zoom?: number;
 	settings?: EditorSettings;
 	services?: EditorServices;
+	/** Take the keyboard focus when the editor is ready, so a paste reaches it (default true). A shell that
+	 *  mounts a tab in the background passes false. */
+	focus?: boolean;
 }

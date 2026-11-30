@@ -11,6 +11,7 @@
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { buildPalette } from "./palette";
+import { applySide, buildImagePanel, imageTarget, syncSize, type SizeRefs } from "./props-size";
 import { applyFormat, formatTarget, panelState, toggleFormat } from "./text-edit";
 
 /** What the panel keeps between draws. Lives on the editor instance. */
@@ -20,6 +21,8 @@ export interface PropsState {
 	/** What the panel was last built from, so it is rebuilt only when that changes. */
 	key: string;
 	refs: PropRefs | null;
+	/** The width and height fields while one picture is selected (K12). */
+	size: SizeRefs | null;
 }
 
 interface PropRefs {
@@ -30,7 +33,7 @@ interface PropRefs {
 	color: HTMLElement;
 }
 
-export const newPropsState = (): PropsState => ({ palette: false, key: "", refs: null });
+export const newPropsState = (): PropsState => ({ palette: false, key: "", refs: null, size: null });
 
 const MAX_SIZE_PT = 1000;
 
@@ -65,20 +68,26 @@ function build(ed: EditorInstance, shape: boolean): void {
 /** Draws the panel for the current selection. Cheap to call: it rebuilds only when it has to. */
 export function drawProps(ed: EditorInstance): void {
 	const st = ed.propsState;
-	const el = formatTarget(ed);
+	const img = imageTarget(ed);
+	const el = img ?? formatTarget(ed);
 	if (!el) {
-		if (st.refs) ed.layout.props.replaceChildren();
+		if (st.refs || st.size) ed.layout.props.replaceChildren();
 		st.refs = null;
+		st.size = null;
 		st.key = "";
 		st.palette = false;
 		return;
 	}
 	const key = JSON.stringify([el.id, el.type, st.palette]);
-	if (key !== st.key || !st.refs) {
-		build(ed, el.type === "shape");
+	if (key !== st.key || !(img ? st.size : st.refs)) {
+		st.refs = null;
+		st.size = null;
+		if (img) st.size = buildImagePanel(ed);
+		else build(ed, el.type === "shape");
 		st.key = key;
 	}
-	syncProps(ed);
+	if (img && st.size) syncSize(ed, st.size, img);
+	else syncProps(ed);
 }
 
 /** Shows the style at the caret or selection in the buttons and fields, without rebuilding them. */
@@ -153,6 +162,11 @@ export function attachProps(ed: EditorInstance): void {
 	});
 	ed.listen(props, "change", (e) => {
 		const node = control(e);
-		if (node?.dataset.role === "font-size" && node instanceof ed.win.HTMLInputElement) setSize(ed, node);
+		if (!(node instanceof ed.win.HTMLInputElement)) return;
+		const role = node.dataset.role;
+		if (role === "font-size") setSize(ed, node);
+		const img = imageTarget(ed);
+		const size = ed.propsState.size;
+		if (img && size && (role === "size-w" || role === "size-h")) applySide(ed, size, img, role === "size-w");
 	});
 }
