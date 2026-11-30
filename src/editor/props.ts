@@ -92,7 +92,8 @@ export function syncProps(ed: EditorInstance): void {
 	}
 	/* Not while the field is being typed in: the value is the person's until it is entered. */
 	if (ed.doc.activeElement !== refs.size) refs.size.value = String(s.sizePt);
-	refs.color.style.background = `#${s.color}`;
+	/* The colour is the deck's own string; only a plain six-digit code may reach CSS (a value like "000000 url(...)" would make a request). */
+	refs.color.style.background = /^[0-9a-fA-F]{6}$/.test(s.color) ? `#${s.color}` : "";
 }
 
 function setSize(ed: EditorInstance, field: HTMLInputElement): void {

@@ -310,6 +310,17 @@ export function attachTextEdit(ed: EditorInstance): void {
 		const t = pastedText(e.clipboardData);
 		if (t) insert(ed, t);
 	});
+	/* A drop is handled like a paste: only its plain text goes in, never the HTML (K13). dragover must be
+	   cancelled or the browser never fires drop. */
+	ed.listen(slide, "dragover", (e) => {
+		if (mine(e)) e.preventDefault();
+	});
+	ed.listen(slide, "drop", (e) => {
+		if (!mine(e)) return;
+		e.preventDefault();
+		const t = pastedText(e.dataTransfer);
+		if (t) insert(ed, t);
+	});
 	ed.listen(slide, "compositionstart", (e) => {
 		const te = mine(e);
 		if (!te) return;
