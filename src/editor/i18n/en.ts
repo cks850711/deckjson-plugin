@@ -4,6 +4,8 @@ import type { LanguagePack } from "../i18n";
 
 export const EN: LanguagePack = {
 	"工具列": "Toolbar",
+	"拖曳調整折點（同 PPT 黃點）": "Drag to adjust the bend (like a PowerPoint yellow handle)",
+	"拖曳調整形狀（同 PPT 黃點）": "Drag to adjust the shape (like a PowerPoint yellow handle)",
 	"頁面清單": "Pages",
 	"屬性面板": "Properties",
 	"投影片": "Slide",

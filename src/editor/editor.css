@@ -142,6 +142,20 @@
   cursor: crosshair;
   z-index: 31;
 }
+.deckjson-editor .dje-ah {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+  background: #ffc72c;
+  border: 1.5px solid #a97e00;
+  border-radius: 50%;
+  pointer-events: auto;
+  cursor: grab;
+  z-index: 33;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.4);
+}
+.deckjson-editor .dje-ah:active { cursor: grabbing; }
 .deckjson-editor .dje-marquee {
   position: absolute;
   border: 1px solid var(--dje-accent);

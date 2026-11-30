@@ -3,6 +3,7 @@
  * at the slide's top-left corner and is scaled with it. Box and handle geometry copies the reference
  * implementation's stylesheet (editor.css), because the comparison measures the box's outer edge and
  * every handle's centre. */
+import { adjDotPoints } from "../core/model/handle-drag";
 import { groupBBox, handleSpec, type Box } from "../core/model/selection";
 import { lineEnds } from "../core/model/shapes";
 import type { PageElement } from "../core/model/types";
@@ -37,7 +38,17 @@ function singleBox(ed: EditorInstance, box: HTMLElement, el: PageElement, line: 
 			box.appendChild(n);
 		}
 	}
-	/* Extension points: adjust dots of shapes, column and row handles of tables (K08 and later). */
+	/* The yellow dots of a shape (mirrored with its flips) or the bend of an elbow line. */
+	if (el.type === "shape") {
+		const tip = ed.t(line ? "拖曳調整折點（同 PPT 黃點）" : "拖曳調整形狀（同 PPT 黃點）");
+		adjDotPoints(el as unknown as Record<string, unknown>, { w, h: ht }, line).forEach((p, i) => {
+			const dot = h(ed.doc, "div", { cls: "dje-ah", role: "adj-handle", attrs: { "data-index": String(i), title: tip } });
+			dot.style.left = `${p.x}px`;
+			dot.style.top = `${p.y}px`;
+			box.appendChild(dot);
+		});
+	}
+	/* Extension point: column and row handles of tables. */
 }
 
 /** Redraws the selection box for the instance's current selection. */

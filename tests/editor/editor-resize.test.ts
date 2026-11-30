@@ -123,14 +123,13 @@ describe("resizing with handles", () => {
 		expect(count()).toBe(0);
 	});
 
-	it("K08 an end handle of a line does nothing yet and does not select or move", async () => {
+	it("K08 an end handle of a line is not a resize handle: it starts a line-end drag (K09), not a resize", async () => {
 		const { ed, root } = await open();
 		ed.setSelection(["ln"]);
 		const end = root.querySelector<HTMLElement>('[data-role="selection-box"] [data-end="2"]') as HTMLElement;
 		end.dispatchEvent(ev("pointerdown", [10, 10]));
-		end.dispatchEvent(ev("pointermove", [50, 50]));
-		expect(ed.drag).toBeNull();
-		expect(el(ed, "ln")).toMatchObject({ x: 100, y: 600, w: 200, h: 40 });
+		expect(ed.drag?.type).toBe("lineEnd");
+		expect(ed.selIds).toEqual(["ln"]);
 	});
 
 	it("K08 the font size of a text box stays, and follows the box when font sync is on", async () => {

@@ -4,7 +4,8 @@
  * through pointer capture instead of listeners on the document.
  *
  * Dragging a handle resizes the selected element, or scales the whole selection from a corner of
- * its group box (K08).
+ * its group box (K08). The end handles of a line and the yellow dots of a shape are in handles.ts
+ * (K09).
  *
  * A second press on the same element within 450 ms and 8 px edits its text in place (K13). It is
  * detected by hand: preventDefault() on pointerdown swallows the native dblclick.
@@ -13,12 +14,16 @@
  * table cell (cell editing); cell selection in a selected table. */
 import { groupScale, groupStart, resizeElement, scaleElements, type GroupStart, type ResizableElement } from "../core/model/resize";
 import { BOX_DIRS, groupBBox, marqueeRect, marqueeSelection, pointerDownAction, type Box, type HandleDir } from "../core/model/selection";
-import { moveSelection, type MovedPosition, type SnapGuides } from "../core/model/snap";
+import { moveSelection, type MovedPosition } from "../core/model/snap";
 import { cloneJson } from "../core/model/util";
 import { closeGallery } from "./gallery";
+import { handleMove, startAdj, startLineEnd, type HandleDrag } from "./handles";
 import type { EditorInstance } from "./instance";
 import { drawMarquee } from "./overlay";
+import { capturePointer, slidePoint, snapGuides } from "./pointer";
 import { canEditText, startTextEdit } from "./text-edit";
+
+export { slidePoint };
 
 /** Double-click limits, as in the reference. */
 const DBL_MS = 450;
@@ -58,21 +63,8 @@ export type DragState =
 			start: GroupStart;
 			orig: ResizableElement[];
 			moved: boolean;
-	  };
-
-/** Pointer position in slide pixels. */
-export function slidePoint(ed: EditorInstance, e: { clientX: number; clientY: number }): { x: number; y: number } {
-	const r = ed.layout.slide.getBoundingClientRect();
-	return { x: (e.clientX - r.left) / ed.zoom, y: (e.clientY - r.top) / ed.zoom };
-}
-
-function capture(ed: EditorInstance, e: PointerEvent): void {
-	try {
-		ed.layout.slide.setPointerCapture(e.pointerId);
-	} catch {
-		/* Without capture the drag still works while the pointer stays over the slide. */
-	}
-}
+	  }
+	| HandleDrag;
 
 /** Id of the page element under the event target, or null for blank space. */
 function hitId(ed: EditorInstance, target: EventTarget | null): string | null {
@@ -82,7 +74,7 @@ function hitId(ed: EditorInstance, target: EventTarget | null): string | null {
 	return box.dataset.id ?? null;
 }
 
-/** The handle's direction, or null for the end handles of a line (K09). */
+/** The handle's direction, or null for the end handles of a line (see startLineEnd in handles.ts). */
 function handleDir(handle: HTMLElement): HandleDir | null {
 	return BOX_DIRS.find((d) => d === handle.dataset.dir) ?? null;
 }
@@ -103,7 +95,7 @@ function startResize(ed: EditorInstance, e: PointerEvent, handle: HTMLElement): 
 	} else {
 		return;
 	}
-	capture(ed, e);
+	capturePointer(ed, e);
 }
 
 /** Detects the second press of a double-click on an element and opens its editor. Shift, Cmd and
@@ -137,9 +129,12 @@ function onDown(ed: EditorInstance, e: PointerEvent): void {
 	if (ed.editing !== null) return;
 	const target = e.target instanceof ed.win.Element ? e.target : null;
 	const handle = target?.closest<HTMLElement>('[data-role="handle"]');
-	if (handle) {
+	const dot = target?.closest<HTMLElement>('[data-role="adj-handle"]');
+	if (handle || dot) {
 		releaseFocus(ed);
-		startResize(ed, e, handle);
+		if (dot) startAdj(ed, e, dot);
+		else if (handle?.dataset.end) startLineEnd(ed, e, handle);
+		else if (handle) startResize(ed, e, handle);
 		return;
 	}
 	const hit = hitId(ed, e.target);
@@ -163,7 +158,7 @@ function onDown(ed: EditorInstance, e: PointerEvent): void {
 	/* Without this the press moves focus to the body (and would end in-place editing). */
 	e.preventDefault();
 	releaseFocus(ed);
-	capture(ed, e);
+	capturePointer(ed, e);
 }
 
 function onMove(ed: EditorInstance, e: PointerEvent): void {
@@ -173,6 +168,10 @@ function onMove(ed: EditorInstance, e: PointerEvent): void {
 		const p = slidePoint(ed, e);
 		d.rect = marqueeRect(d.ox, d.oy, p.x, p.y);
 		drawMarquee(ed, d.rect);
+		return;
+	}
+	if (d.type === "lineEnd" || d.type === "adj") {
+		handleMove(ed, d, e);
 		return;
 	}
 	const dx = (e.clientX - d.sx) / ed.zoom;
@@ -223,12 +222,6 @@ function resizeMove(ed: EditorInstance, d: Extract<DragState, { type: "resize" |
 	ed.placeBoxes(touched);
 	ed.setSelection(ed.selIds);
 	ed.renderLive();
-}
-
-/** What a dragged element snaps to: the slide's edges and centre lines, and the reserved zones. */
-function snapGuides(ed: EditorInstance): SnapGuides {
-	const { stage, zones } = ed.deck;
-	return { stage: { w: stage.w, h: stage.h }, zones };
 }
 
 function onUp(ed: EditorInstance, e: PointerEvent, apply: boolean): void {
