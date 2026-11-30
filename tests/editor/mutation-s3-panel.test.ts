@@ -167,6 +167,18 @@ describe("the size field and the palette", () => {
 		expect(runs(ed, "t1")[0]?.[0]?.color).toBeUndefined();
 	});
 
+	it("K14 a click or change on something that is not an element does nothing", async () => {
+		const { ed, root } = await open();
+		ed.setSelection(["t1"]);
+		const props = role(root, "props") as HTMLElement;
+		const text = document.createTextNode("x");
+		props.appendChild(text);
+		text.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+		text.dispatchEvent(new Event("change", { bubbles: true }));
+		await tick();
+		expect(ed.history.canUndo()).toBe(false);
+	});
+
 	it("K14 picking a colour closes the palette", async () => {
 		const { ed, root } = await open();
 		ed.setSelection(["t1"]);

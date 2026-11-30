@@ -109,6 +109,20 @@ describe("the page list across draws", () => {
 		expect(ed.debugState().page).toBe("p2");
 	});
 
+	it("K24 a click on something that is not an element, or on a part that is no control, does nothing", async () => {
+		const { ed, root } = await open();
+		const list = role(root, "page-panel");
+		const text = document.createTextNode("x");
+		list.appendChild(text);
+		text.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+		text.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientY: 10, button: 0 }));
+		const thumb = (items(root)[1] as HTMLElement).querySelector('[data-role="page-thumb"]') as HTMLElement;
+		click(thumb);
+		await tick();
+		expect(ed.debugState().page).toBe("p1");
+		expect(ed.pagesState.drag).toBeNull();
+	});
+
 	it("K24 a button whose page is gone does nothing", async () => {
 		const { ed, root } = await open();
 		const item = items(root)[1] as HTMLElement;
