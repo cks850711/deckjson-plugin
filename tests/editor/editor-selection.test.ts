@@ -158,7 +158,11 @@ describe("editor selection", () => {
 		const { ed, root } = await open();
 		const slide = slideOf(root);
 		const t1 = boxOf(root, "t1");
+		const removed = vi.spyOn(slide, "removeEventListener");
 		ed.destroy();
+		/* The slide keeps no listener of any kind: the pointer ones of K06, K07 and K08, and the key,
+		   input, paste and focus ones of the text editor (K13). */
+		expect(removed.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(["pointerdown", "pointermove", "pointerup", "pointercancel", "keydown", "input", "paste", "compositionstart", "compositionend", "focusout"]));
 		expect(root.childElementCount).toBe(0);
 		press(t1, 150, 100);
 		slide.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: 1, clientY: 1, pointerId: 1 }));
