@@ -5,7 +5,9 @@
  * and paste events arrive here, on the editor's root. The root can hold the focus (instance.ts), which
  * is what makes the browser send them to it. Events from a field, or while text is edited in place,
  * belong to the text and are left alone: Mod+C in a text block copies text, not the element. */
-import { PASTE_OFFSET, elementsFromClipboard, elementsToClipboard, pastedCopies, pasteClashes } from "../core/model/clipboard";
+import { PASTE_OFFSET, elementsToClipboard, pastedCopies, pasteClashes, readClipboard } from "../core/model/clipboard";
+import { stripUnsafeLinks } from "../core/model/link-safety";
+import type { PageElement } from "../core/model/types";
 import { normalizeForView } from "../core/render";
 import { randomId } from "../core/model/util";
 import { deleteSelected } from "./actions";
@@ -28,17 +30,18 @@ function copyOut(ed: EditorInstance, e: ClipboardEvent): boolean {
 }
 
 /** Puts the clipboard's elements on the open page, on top, and selects them. The deck as a whole is
- *  normalized afterwards, as when it was opened; if that fails the paste is taken back and the
- *  deck, the undo history and the selection are as they were. */
-function pasteElements(ed: EditorInstance, text: string): void {
-	const els = elementsFromClipboard(text);
-	if (!els) return;
+ *  normalized afterwards, as when it was opened, and links to scripts, pages and files are taken
+ *  off what was pasted; if anything fails the paste is taken back and the deck, the undo history and
+ *  the selection are as they were. */
+function pasteElements(ed: EditorInstance, els: PageElement[]): void {
 	const before = ed.snapshot();
-	const offset = pasteClashes(ed.elements(), els) ? PASTE_OFFSET : 0;
-	const copies = pastedCopies(els, offset, { newId: () => randomId("e"), newGroupId: () => randomId("g") });
-	ed.elements().push(...copies);
+	const had = ed.elements().length;
+	let copies: PageElement[];
 	let next;
 	try {
+		const offset = pasteClashes(ed.elements(), els) ? PASTE_OFFSET : 0;
+		copies = pastedCopies(els, offset, { newId: () => randomId("e"), newGroupId: () => randomId("g") });
+		ed.elements().push(...copies);
 		next = normalizeForView(ed.deck, ed.win, { lang: ed.envLang, defaults: ed.defaults }).deck;
 	} catch (err) {
 		ed.deck = before.deck;
@@ -48,6 +51,7 @@ function pasteElements(ed: EditorInstance, text: string): void {
 	}
 	ed.commitUndo(before);
 	ed.deck = next;
+	stripUnsafeLinks(ed.elements().slice(had));
 	ed.setSelection(copies.map((c) => c.id));
 	void ed.render();
 }
@@ -61,9 +65,10 @@ export function attachClipboard(ed: EditorInstance): void {
 	ed.listen(ed.root, "paste", (e) => {
 		const cd = e.clipboardData;
 		if (e.defaultPrevented || !cd || forText(ed, e)) return;
-		const text = cd.getData("text/plain");
-		if (!elementsFromClipboard(text)) return;
+		const read = readClipboard(cd.getData("text/plain"));
+		if (read.kind === "none") return;
 		e.preventDefault();
-		pasteElements(ed, text);
+		if (read.kind === "refused") ed.services.notify?.(ed.t("貼上的內容太大或層次太深，沒有貼上"));
+		else pasteElements(ed, read.elements);
 	});
 }
