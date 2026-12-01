@@ -21,6 +21,11 @@ export const NUM_FIELDS = {
 	outlineWidth: { min: 0.25, max: 8, step: 0.25 },
 	glowSize: { min: 1, max: 50, step: 1 },
 	lineSpacing: { step: 0.05 },
+	/* The shadow of an element (K16), in pt, degrees and percent. */
+	shadowBlur: { min: 0, max: 100, step: 1 },
+	shadowOffset: { min: 0, max: 100, step: 1 },
+	shadowAngle: { min: 0, max: 359, step: 15 },
+	shadowOpacity: { min: 0, max: 100, step: 5 },
 } as const satisfies Record<string, NumSpec>;
 
 /** The number a numeric field gives to the deck: text that is not a number counts as 0, then the

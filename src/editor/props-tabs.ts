@@ -1,17 +1,19 @@
-/* What each tab of a text box's property panel holds (K15). The tabs follow the reference
- * implementation's: layout (fit to text; position and size come with K16), text (size, line spacing,
- * styles, colours, alignment, inset, no-wrap, direction), paragraph (spacing, font, outline, glow,
- * lists, space before and after) and effects (K16). Rows that exist only when a style is on (the
+/* Which tabs an element's property panel has and what the text ones hold (K15). The tabs follow the
+ * reference implementation's: layout (props-layout.ts), text (size, line spacing, styles, colours,
+ * alignment, inset, no-wrap, direction), paragraph (spacing, font, outline, glow, lists, space
+ * before and after) and effects (props-effects.ts). Rows that exist only when a style is on (the
  * outline's colour and width, the list's indent) are part of the build, so the panel is built again
  * when that changes (props.ts keeps the key). */
 import { BULLET_INDENT, VERT_MODES } from "../core/model/constants";
+import { PANEL_TYPES, layoutKind } from "../core/model/layout-props";
 import { NUM_FIELDS } from "../core/model/text-props";
 import { h } from "./dom";
+import type { EditorInstance } from "./instance";
 import { buildPalette } from "./palette";
 import { button, checkField, colorButton, numberField, row, selectField, textField, unit, type Builder } from "./props-widgets";
 import type { ColorRole, PanelTab, PropsState } from "./props-state";
 import type { PanelRun } from "../core/model/runs";
-import type { Editable } from "./text-edit";
+import { canEditText, formatTarget, type Editable } from "./text-edit";
 
 export const MAX_SIZE_PT = 1000;
 
@@ -25,22 +27,48 @@ const DIRECTIONS: Readonly<Record<string, string>> = {
 /** The tabs in the order they are built; layout is shown first through CSS (editor.css). */
 const TABS: readonly PanelTab[] = ["content", "layout", "paragraph", "effects"];
 
-export function tabBar(b: Builder, st: PropsState, shape: boolean): HTMLElement {
+/** The element the panel is for: the one selected (or being edited), of a kind that has a panel. */
+export function panelTarget(ed: EditorInstance): Editable | null {
+	const text = formatTarget(ed);
+	if (text || ed.textEdit) return text;
+	const [only, ...rest] = ed.selected();
+	return only && !rest.length && PANEL_TYPES.includes(String(only.type)) ? only : null;
+}
+
+/** The tabs an element has: text boxes and shapes all four, the others only the pages that have
+ *  something for them (a table has no link and no shadow). */
+export function availableTabs(el: Editable): readonly PanelTab[] {
+	if (canEditText(el)) return TABS;
+	const k = layoutKind(el);
+	return TABS.filter((t) => t === "layout" || (t === "effects" && (k.link || k.shadow)));
+}
+
+/** The tab shown now: the one chosen if the element has it, else the layout tab for a press on the
+ *  slide, else the text tab (also while the text is edited). */
+export function shownTab(ed: EditorInstance, el: Editable): PanelTab {
+	const st = ed.propsState;
+	const tabs = availableTabs(el);
+	if (st.tab && tabs.includes(st.tab)) return st.tab;
+	if (!tabs.includes("content")) return "layout";
+	return st.clicked && !ed.textEdit ? "layout" : "content";
+}
+
+export function tabBar(b: Builder, shown: PanelTab, tabs: readonly PanelTab[], shape: boolean): HTMLElement {
 	const names: Record<PanelTab, string> = { layout: "版面", content: shape ? "形狀" : "文字", paragraph: "段落", effects: "效果" };
-	const tabs = TABS.map((tab) =>
-		h(b.ed.doc, "button", { cls: `dje-prop-tab${tab === st.tab ? " dje-on" : ""}`, role: "prop-tab", text: b.ed.t(names[tab]), attrs: { type: "button", "data-tab": tab, "aria-selected": String(tab === st.tab) } }),
+	const buttons = tabs.map((tab) =>
+		h(b.ed.doc, "button", { cls: `dje-prop-tab${tab === shown ? " dje-on" : ""}`, role: "prop-tab", text: b.ed.t(names[tab]), attrs: { type: "button", "data-tab": tab, "aria-selected": String(tab === shown) } }),
 	);
-	return h(b.ed.doc, "div", { cls: "dje-prop-tabs" }, tabs);
+	return h(b.ed.doc, "div", { cls: "dje-prop-tabs" }, buttons);
 }
 
 /** A colour row; the palette opens right below it when its button was the one pressed. */
-function colorRow(b: Builder, st: PropsState, role: ColorRole, label: string, title: string, read: (s: PanelRun) => string | undefined, extra: HTMLElement[] = []): HTMLElement[] {
+export function colorRow(b: Builder, st: PropsState, role: ColorRole, label: string, title: string, read: (s: PanelRun) => string | undefined, extra: HTMLElement[] = []): HTMLElement[] {
 	const open = st.palette === role;
 	const r = row(b, label, colorButton(b, role, title, open, read), ...extra);
 	return open ? [r, buildPalette(b.ed.doc)] : [r];
 }
 
-function fieldRow(b: Builder, label: string, field: HTMLElement, unitText?: string): HTMLElement {
+export function fieldRow(b: Builder, label: string, field: HTMLElement, unitText?: string): HTMLElement {
 	return row(b, label, field, ...(unitText ? [unit(b, unitText)] : []));
 }
 
@@ -104,7 +132,7 @@ function styleExtras(b: Builder, st: PropsState, s: PanelRun): HTMLElement[] {
 	return out;
 }
 
-const sub = (b: Builder, text: string): HTMLElement => h(b.ed.doc, "div", { cls: "dje-prop-sub", text: b.ed.t(text) });
+export const sub = (b: Builder, text: string): HTMLElement => h(b.ed.doc, "div", { cls: "dje-prop-sub", text: b.ed.t(text) });
 
 export function paragraphRows(b: Builder, st: PropsState, s: PanelRun): HTMLElement[] {
 	return [
@@ -119,10 +147,4 @@ export function paragraphRows(b: Builder, st: PropsState, s: PanelRun): HTMLElem
 		fieldRow(b, "段前", numberField(b, "para-before", "段前", NUM_FIELDS.spaceBefore, (r) => r.spaceBefore ?? 0), "pt"),
 		fieldRow(b, "段後", numberField(b, "para-after", "段後", NUM_FIELDS.spaceAfter, (r) => r.spaceAfter ?? 0), "pt"),
 	];
-}
-
-export function layoutRows(b: Builder, el: Editable): HTMLElement[] {
-	if (el.type !== "text") return [];
-	const title = b.ed.t("把框縮放到剛好裝下文字：橫書調高、直書調寬");
-	return [row(b, null, h(b.ed.doc, "button", { cls: "dje-prop-btn", role: "fit-content", text: b.ed.t("貼合內容"), attrs: { type: "button", title, "aria-label": title } }))];
 }

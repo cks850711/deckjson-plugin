@@ -1,5 +1,6 @@
-/* What the text panel's controls do. A control is found by its `data-role`; the tables below map a
- * role to the change it makes. Run and paragraph styles go through applyFormat() (the selected
+/* What the panel's controls do. A control is found by its `data-role`; the tables below map a
+ * role to the change it makes (the layout and effects tabs' own are in props-layout.ts and
+ * props-effects.ts). Run and paragraph styles go through applyFormat() (the selected
  * characters while editing, the whole box otherwise), settings of the box itself through
  * applyBox(); both are one undo step. */
 import { VERT_MODES } from "../core/model/constants";
@@ -7,7 +8,8 @@ import { runOpt } from "../core/model/runs";
 import { GLOW_DEFAULT, NUM_FIELDS, OUTLINE_DEFAULT, bulletOf, fieldValue, fontFaceValue, lineSpacingValue, shiftBullet, type NumSpec, type ToggleKind } from "../core/model/text-props";
 import { cloneJson, own } from "../core/model/util";
 import type { EditorInstance } from "./instance";
-import { fitContent } from "./fit";
+import { EFFECT_CHANGES, setShadow } from "./props-effects";
+import { LAYOUT_CHANGES, layoutPressed } from "./props-layout";
 import type { ColorRole, PanelTab } from "./props-state";
 import { MAX_SIZE_PT } from "./props-tabs";
 import { applyBox, applyFormat, panelState, toggleFormat } from "./text-edit";
@@ -23,7 +25,7 @@ const TOGGLES: Readonly<Record<string, ToggleKind>> = {
 	"text-sub": "sub",
 };
 
-const COLORS: readonly ColorRole[] = ["text-color", "text-highlight", "outline-color", "glow-color"];
+const COLORS: readonly ColorRole[] = ["text-color", "text-highlight", "outline-color", "glow-color", "shadow-color"];
 const TABS: readonly PanelTab[] = ["layout", "content", "paragraph", "effects"];
 
 /** Sets the colour that the palette opened by `role` stands for. `hex` is undefined for "none". */
@@ -41,6 +43,9 @@ export function setColor(ed: EditorInstance, role: ColorRole, hex: string | unde
 			break;
 		case "glow-color":
 			if (hex) applyFormat(ed, runOpt("glow", { ...GLOW_DEFAULT, ...s?.glow, color: hex }));
+			break;
+		case "shadow-color":
+			if (hex) setShadow(ed, { color: hex });
 			break;
 	}
 }
@@ -96,6 +101,8 @@ export const CHANGES: ReadonlyMap<string, Change> = new Map<string, Change>([
 	})],
 	["text-outline", (ed, n) => applyFormat(ed, runOpt("outline", (n as HTMLInputElement).checked ? { ...OUTLINE_DEFAULT } : undefined))],
 	["text-glow", (ed, n) => applyFormat(ed, runOpt("glow", (n as HTMLInputElement).checked ? { ...GLOW_DEFAULT } : undefined))],
+	...LAYOUT_CHANGES,
+	...EFFECT_CHANGES,
 ]);
 
 const ALIGNS = ["left", "center", "right"];
@@ -131,8 +138,7 @@ export function pressed(ed: EditorInstance, role: string, node: HTMLElement): bo
 		applyBox(ed, (el) => void (el.valign = v));
 	} else if (role === "bullet-type") setBullet(ed, node.dataset.type);
 	else if (role === "bullet-level") shiftLevel(ed, node.dataset.dir);
-	else if (role === "fit-content") void fitContent(ed);
-	else return false;
+	else return layoutPressed(ed, role, node);
 	return true;
 }
 

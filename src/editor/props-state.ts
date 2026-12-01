@@ -1,13 +1,14 @@
 /* What the property panel keeps between draws. Lives on the editor instance. */
+import type { DimUnit } from "../core/model/layout-props";
 import type { PanelRun } from "../core/model/runs";
-import type { SizeRefs } from "./props-size";
+import type { PageElement } from "../core/model/types";
 import type { Editable } from "./text-edit";
 
-/** The tabs of a text box's panel, in the order they are shown. */
+/** The tabs of an element's panel, in the order they are shown. */
 export type PanelTab = "layout" | "content" | "paragraph" | "effects";
 
 /** The colour buttons that open the palette; the picked colour goes to the one that opened it. */
-export type ColorRole = "text-color" | "text-highlight" | "outline-color" | "glow-color";
+export type ColorRole = "text-color" | "text-highlight" | "outline-color" | "glow-color" | "shadow-color";
 
 /** Brings the controls up to date with the style at the selection, without building them again. */
 export type PanelSync = (s: PanelRun, el: Editable) => void;
@@ -15,14 +16,39 @@ export type PanelSync = (s: PanelRun, el: Editable) => void;
 export interface PropsState {
 	/** The colour button whose palette is open. */
 	palette: ColorRole | null;
-	/** The tab shown for text boxes and shapes. It is kept when another element is selected. */
-	tab: PanelTab;
+	/** The tab the person chose; null until one is. It is kept when another element is selected, and
+	 *  an element that has no such tab shows its layout tab meanwhile. */
+	tab: PanelTab | null;
+	/** A press on the slide has chosen a selection: until a tab is chosen the panel then opens on the
+	 *  layout tab, as the reference does (a selection made by program opens on the text tab). */
+	clicked: boolean;
 	/** What the panel was last built from, so it is rebuilt only when that changes. */
 	key: string;
-	/** Updates the text controls in place; null when no text panel is drawn. */
+	/** Updates the controls in place; null when no panel is drawn. */
 	sync: PanelSync | null;
-	/** The width and height fields while one picture is selected (K12). */
-	size: SizeRefs | null;
+	/* Settings of the panel, not part of the deck (as in the reference they hold for every element
+	   and last until the editor is closed). */
+	dimUnit: DimUnit;
+	ratioLock: boolean;
+	fontSync: boolean;
+	/** The scale slider also scales font sizes. */
+	scaleFont: boolean;
+	/** The element as it was when the scale slider was pressed; null when the slider is at rest. */
+	scaleOrig: PageElement | null;
+	/** The opacity slider has recorded its undo step for this drag. */
+	opacityDirty: boolean;
 }
 
-export const newPropsState = (): PropsState => ({ palette: null, tab: "content", key: "", sync: null, size: null });
+export const newPropsState = (): PropsState => ({
+	palette: null,
+	tab: null,
+	clicked: false,
+	key: "",
+	sync: null,
+	dimUnit: "px",
+	ratioLock: false,
+	fontSync: false,
+	scaleFont: true,
+	scaleOrig: null,
+	opacityDirty: false,
+});

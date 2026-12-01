@@ -127,6 +127,8 @@ function releaseFocus(ed: EditorInstance): void {
 function onDown(ed: EditorInstance, e: PointerEvent): void {
 	closeGallery(ed);
 	if (ed.editing !== null) return;
+	/* A selection made with the mouse opens the panel on its layout tab (props-state.ts). */
+	ed.propsState.clicked = true;
 	const target = e.target instanceof ed.win.Element ? e.target : null;
 	const handle = target?.closest<HTMLElement>('[data-role="handle"]');
 	const dot = target?.closest<HTMLElement>('[data-role="adj-handle"]');
@@ -203,7 +205,8 @@ function resizeMove(ed: EditorInstance, d: Extract<DragState, { type: "resize" |
 	const guides = snapGuides(ed);
 	let patches: { id: string; patch: Record<string, unknown> }[];
 	if (d.type === "resize") {
-		const opts = { ratioLock: ed.settings.ratioLock === true, fontSync: ed.settings.fontSync === true, free: d.free };
+		/* The panel's lock and font sync are the same settings as the shell's. */
+		const opts = { ratioLock: ed.settings.ratioLock === true || ed.propsState.ratioLock, fontSync: ed.settings.fontSync === true || ed.propsState.fontSync, free: d.free };
 		patches = [{ id: d.orig.id, patch: resizeElement(d.orig, d.size, d.dir, dx, dy, guides, ed.zoom, opts) }];
 	} else {
 		const s = groupScale(d.start, dx, dy, guides, ed.zoom);

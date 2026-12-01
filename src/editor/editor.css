@@ -467,6 +467,10 @@
 .deckjson-editor .dje-prop-unit {
   opacity: 0.6;
 }
+.deckjson-editor .dje-prop-range {
+  width: 84px;
+  margin: 0;
+}
 .deckjson-editor .dje-prop-btn {
   min-width: 28px;
   height: 26px;
