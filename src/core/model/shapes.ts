@@ -23,6 +23,13 @@ export const LINE_KINDS: Readonly<Record<string, LineKind>> = {
 	elbowDoubleArrow: { pptx: "bentConnector3", begin: 1, end: 1 },
 };
 
+/** Where a line has its arrowheads: the heads of its kind, plus one at the start when `arrowBegin` is
+ *  set (a head at the start only has no kind of its own); null for what is not a line. */
+export function lineArrows(el: { shape?: unknown; arrowBegin?: unknown }): { begin: boolean; end: boolean } | null {
+	const kind = own(LINE_KINDS, el.shape);
+	return kind ? { begin: !!kind.begin || el.arrowBegin === true, end: !!kind.end } : null;
+}
+
 /* Category and default size per preset. Categories: rc rectangles, bs basic shapes, ar block
    arrows, eq equation shapes, fl flowchart, st stars and banners, cl callouts, ab action buttons. */
 const META: readonly (readonly [string, string, number, number])[] = [

@@ -20,7 +20,8 @@ import { effectRows } from "./props-effects";
 import { footRows } from "./props-foot";
 import { layoutRows } from "./props-layout";
 import { attachRanges } from "./props-range";
-import { shapeRows } from "./props-shape";
+import { attachAdj } from "./props-adj";
+import { shapeKey, shapeRows } from "./props-shape";
 import type { PanelSync, PanelTab } from "./props-state";
 import { availableTabs, contentRows, panelTarget, paragraphRows, shownTab, tabBar } from "./props-tabs";
 import type { Builder } from "./props-widgets";
@@ -33,8 +34,8 @@ const runOf = (ed: EditorInstance): PanelRun => panelState(ed) ?? NO_RUN;
 /** What the panel was built from: when this changes the panel is built again. */
 function keyOf(ed: EditorInstance, el: Editable, s: PanelRun): string {
 	const st = ed.propsState;
-	const o = el as { shadow?: unknown; link?: unknown; grad?: { stops: unknown[] } };
-	return JSON.stringify([el.id, el.type, shownTab(ed, el), st.palette, st.paletteTab, !!s.outline, !!s.glow, s.bullet?.type ?? "", st.dimUnit, layoutKind(el), !!o.shadow, !!o.link, o.grad?.stops.length ?? -1]);
+	const o = el as { shadow?: unknown; link?: unknown };
+	return JSON.stringify([el.id, el.type, shownTab(ed, el), st.palette, st.paletteTab, !!s.outline, !!s.glow, s.bullet?.type ?? "", st.dimUnit, layoutKind(el), !!o.shadow, !!o.link, shapeKey(el)]);
 }
 
 function build(ed: EditorInstance, el: Editable, s: PanelRun, tab: PanelTab): PanelSync {
@@ -134,6 +135,7 @@ function click(ed: EditorInstance, node: HTMLElement): void {
 export function attachProps(ed: EditorInstance): void {
 	const props = ed.layout.props;
 	attachRanges(ed);
+	attachAdj(ed);
 	const control = (e: Event): HTMLElement | null => (e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("[data-role]") : null);
 	ed.listen(props, "mousedown", (e) => {
 		/* Buttons and checkboxes act on the text; taking the focus would end its selection. */

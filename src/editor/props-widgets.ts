@@ -53,8 +53,8 @@ export function button(b: Builder, spec: ButtonSpec): HTMLElement {
 
 const focused = (b: Builder, node: HTMLElement): boolean => b.ed.doc.activeElement === node;
 
-export function numberField(b: Builder, role: string, title: string, spec: NumSpec, read: Read<number>): HTMLInputElement {
-	const attrs: Record<string, string> = { type: "number", step: String(spec.step), title: b.ed.t(title) };
+export function numberField(b: Builder, role: string, title: string, spec: NumSpec, read: Read<number>, extra: Readonly<Record<string, string>> = {}): HTMLInputElement {
+	const attrs: Record<string, string> = { type: "number", step: String(spec.step), title: b.ed.t(title), ...extra };
 	if (spec.min !== undefined) attrs.min = String(spec.min);
 	if (spec.max !== undefined) attrs.max = String(spec.max);
 	const node = h(b.ed.doc, "input", { cls: "dje-prop-size", role, attrs });

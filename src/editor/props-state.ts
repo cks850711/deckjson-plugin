@@ -47,6 +47,8 @@ export interface PropsState {
 	scaleOrig: PageElement | null;
 	/** The opacity slider has recorded its undo step for this drag. */
 	opacityDirty: boolean;
+	/** A yellow-dot slider has recorded its undo step for this drag (K18). */
+	adjDirty: boolean;
 	/** The style the format painter holds while it is armed (K28); null when it is not. */
 	painter: PainterStyle | null;
 }
@@ -64,5 +66,6 @@ export const newPropsState = (): PropsState => ({
 	scaleFont: true,
 	scaleOrig: null,
 	opacityDirty: false,
+	adjDirty: false,
 	painter: null,
 });

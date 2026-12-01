@@ -5,7 +5,7 @@
 import { SHADOW_DEF, dashArray, pt2px } from "../model/constants";
 import { gv, geomEnv, shadeFill, shapePaths } from "../model/geom";
 import { OOX_PCT, type ShapePath } from "../model/geom-types";
-import { LINE_KINDS, adjVals, geomDef, lineEnds, type LineKind } from "../model/shapes";
+import { LINE_KINDS, adjVals, geomDef, lineArrows, lineEnds, type LineKind } from "../model/shapes";
 import type { Gradient, ShapeElement, Shadow } from "../model/types";
 import { hex6, own } from "../model/util";
 import { attrs, svgEl, type RenderContext } from "./context";
@@ -152,8 +152,9 @@ function lineInto(ctx: RenderContext, svg: SVGSVGElement, sh: ShapeElement, kind
 	attrs(node, { stroke: col, "stroke-width": sw });
 	const da = dashArray(sh, sw);
 	if (da) node.setAttribute("stroke-dasharray", da);
-	if (kind.end) node.setAttribute("marker-end", mkMarker(ctx, svg, col, false));
-	if (kind.begin) node.setAttribute("marker-start", mkMarker(ctx, svg, col, true));
+	const heads = lineArrows(sh);
+	if (heads?.end) node.setAttribute("marker-end", mkMarker(ctx, svg, col, false));
+	if (heads?.begin) node.setAttribute("marker-start", mkMarker(ctx, svg, col, true));
 	svg.appendChild(node);
 }
 

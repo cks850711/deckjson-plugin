@@ -198,6 +198,8 @@ function normShapeGeom(el: Rec): void {
 			delete el.pathH;
 			if (!own(SHAPES, el.shape) && !own(LINE_KINDS, el.shape)) el.shape = "rect";
 		}
+		if (own(LINE_KINDS, el.shape)) flag(el, "arrowBegin");
+		else delete el.arrowBegin;
 	}
 	if (el.type === "image" || el.type === "shape") el.rot = (((parseFloat(str(el.rot)) || 0) % 360) + 360) % 360;
 }

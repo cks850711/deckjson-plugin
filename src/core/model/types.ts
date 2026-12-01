@@ -152,6 +152,8 @@ export interface ShapeElement extends ElementBase, TextBoxFields {
 	rot: number;
 	flipH?: boolean;
 	flipV?: boolean;
+	/** A line with an arrowhead at its start, which its kind alone cannot say. */
+	arrowBegin?: true;
 	/** Adjust values in OOXML units (100000 = 100%); null keeps the preset default. */
 	adjs?: (number | null)[];
 	points?: PathPoint[];

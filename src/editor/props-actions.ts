@@ -11,7 +11,7 @@ import type { EditorInstance } from "./instance";
 import { EFFECT_CHANGES, setShadow } from "./props-effects";
 import { armPainter } from "./painter";
 import { LAYOUT_CHANGES, layoutPressed } from "./props-layout";
-import { setShapeColor, shapePressed } from "./props-shape";
+import { SHAPE_CHANGES, setShapeColor, shapePressed } from "./props-shape";
 import type { ColorRole, PanelTab } from "./props-state";
 import { MAX_SIZE_PT } from "./props-tabs";
 import { applyBox, applyFormat, panelState, toggleFormat } from "./text-edit";
@@ -110,6 +110,7 @@ export const CHANGES: ReadonlyMap<string, Change> = new Map<string, Change>([
 	["text-outline", (ed, n) => applyFormat(ed, runOpt("outline", (n as HTMLInputElement).checked ? { ...OUTLINE_DEFAULT } : undefined))],
 	["text-glow", (ed, n) => applyFormat(ed, runOpt("glow", (n as HTMLInputElement).checked ? { ...GLOW_DEFAULT } : undefined))],
 	...LAYOUT_CHANGES,
+	...SHAPE_CHANGES,
 	...EFFECT_CHANGES,
 ]);
 
@@ -147,7 +148,7 @@ export function pressed(ed: EditorInstance, role: string, node: HTMLElement): bo
 	} else if (role === "bullet-type") setBullet(ed, node.dataset.type);
 	else if (role === "bullet-level") shiftLevel(ed, node.dataset.dir);
 	else if (role === "format-painter") armPainter(ed);
-	else if (shapePressed(ed, role)) return true;
+	else if (shapePressed(ed, role, node)) return true;
 	else return layoutPressed(ed, role, node);
 	return true;
 }
