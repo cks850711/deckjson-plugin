@@ -11,6 +11,7 @@ import type { EditorInstance } from "./instance";
 import { EFFECT_CHANGES, setShadow } from "./props-effects";
 import { armPainter } from "./painter";
 import { LAYOUT_CHANGES, layoutPressed } from "./props-layout";
+import { setShapeColor, shapePressed } from "./props-shape";
 import type { ColorRole, PanelTab } from "./props-state";
 import { MAX_SIZE_PT } from "./props-tabs";
 import { applyBox, applyFormat, panelState, toggleFormat } from "./text-edit";
@@ -26,11 +27,12 @@ const TOGGLES: Readonly<Record<string, ToggleKind>> = {
 	"text-sub": "sub",
 };
 
-const COLORS: readonly ColorRole[] = ["text-color", "text-highlight", "outline-color", "glow-color", "shadow-color"];
+const COLORS: readonly ColorRole[] = ["text-color", "text-highlight", "outline-color", "glow-color", "shadow-color", "fill-color", "line-color", "grad-stop-color"];
 const TABS: readonly PanelTab[] = ["layout", "content", "paragraph", "effects"];
 
-/** Sets the colour that the palette opened by `role` stands for. `hex` is undefined for "none". */
-export function setColor(ed: EditorInstance, role: ColorRole, hex: string | undefined): void {
+/** Sets the colour that the palette opened by `role` stands for (`index`: which stop of a gradient).
+ *  `hex` is undefined for "none". */
+export function setColor(ed: EditorInstance, role: ColorRole, hex: string | undefined, index = 0): void {
 	const s = panelState(ed);
 	switch (role) {
 		case "text-color":
@@ -47,6 +49,11 @@ export function setColor(ed: EditorInstance, role: ColorRole, hex: string | unde
 			break;
 		case "shadow-color":
 			if (hex) setShadow(ed, { color: hex });
+			break;
+		case "fill-color":
+		case "line-color":
+		case "grad-stop-color":
+			setShapeColor(ed, role, hex, index);
 			break;
 	}
 }
@@ -140,6 +147,7 @@ export function pressed(ed: EditorInstance, role: string, node: HTMLElement): bo
 	} else if (role === "bullet-type") setBullet(ed, node.dataset.type);
 	else if (role === "bullet-level") shiftLevel(ed, node.dataset.dir);
 	else if (role === "format-painter") armPainter(ed);
+	else if (shapePressed(ed, role)) return true;
 	else return layoutPressed(ed, role, node);
 	return true;
 }

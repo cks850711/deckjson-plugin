@@ -11,13 +11,16 @@
  * place. One listener per event type sits on the panel node and finds the control by its
  * `data-role`. */
 import { layoutKind, isDimUnit } from "../core/model/layout-props";
+import { isLineEl } from "../core/model/shapes";
 import { panelRun, type PanelRun } from "../core/model/runs";
 import type { EditorInstance } from "./instance";
+import { isPaletteTab, syncCode, typedColor } from "./palette";
 import { CHANGES, isColorRole, isTab, pressed, setColor, setSize } from "./props-actions";
 import { effectRows } from "./props-effects";
 import { footRows } from "./props-foot";
 import { layoutRows } from "./props-layout";
 import { attachRanges } from "./props-range";
+import { shapeRows } from "./props-shape";
 import type { PanelSync, PanelTab } from "./props-state";
 import { availableTabs, contentRows, panelTarget, paragraphRows, shownTab, tabBar } from "./props-tabs";
 import type { Builder } from "./props-widgets";
@@ -30,14 +33,14 @@ const runOf = (ed: EditorInstance): PanelRun => panelState(ed) ?? NO_RUN;
 /** What the panel was built from: when this changes the panel is built again. */
 function keyOf(ed: EditorInstance, el: Editable, s: PanelRun): string {
 	const st = ed.propsState;
-	const o = el as { shadow?: unknown; link?: unknown };
-	return JSON.stringify([el.id, el.type, shownTab(ed, el), st.palette, !!s.outline, !!s.glow, s.bullet?.type ?? "", st.dimUnit, layoutKind(el), !!o.shadow, !!o.link]);
+	const o = el as { shadow?: unknown; link?: unknown; grad?: { stops: unknown[] } };
+	return JSON.stringify([el.id, el.type, shownTab(ed, el), st.palette, st.paletteTab, !!s.outline, !!s.glow, s.bullet?.type ?? "", st.dimUnit, layoutKind(el), !!o.shadow, !!o.link, o.grad?.stops.length ?? -1]);
 }
 
 function build(ed: EditorInstance, el: Editable, s: PanelRun, tab: PanelTab): PanelSync {
 	const st = ed.propsState;
 	const b: Builder = { ed, syncs: [] };
-	const body = { layout: () => layoutRows(b, el), content: () => contentRows(b, st), paragraph: () => paragraphRows(b, st, s), effects: () => effectRows(b, st, el) }[tab]();
+	const body = { layout: () => layoutRows(b, el), content: () => (isLineEl(el) ? shapeRows(b, st, el) : [...contentRows(b, st), ...shapeRows(b, st, el)]), paragraph: () => paragraphRows(b, st, s), effects: () => effectRows(b, st, el) }[tab]();
 	ed.layout.props.replaceChildren(tabBar(b, tab, availableTabs(el), el.type === "shape"), ...body, ...footRows(b));
 	return (now, target) => {
 		for (const f of b.syncs) f(now, target);
@@ -88,6 +91,15 @@ export function closePalette(ed: EditorInstance): boolean {
 	return true;
 }
 
+/** Writes the colour to the field the palette is open for, and closes the palette. */
+function pickColor(ed: EditorInstance, hex: string): void {
+	const owner = ed.propsState.palette;
+	if (!owner) return;
+	ed.propsState.palette = null;
+	setColor(ed, owner.role, hex, owner.index);
+	drawProps(ed);
+}
+
 function click(ed: EditorInstance, node: HTMLElement): void {
 	const st = ed.propsState;
 	const role = node.dataset.role;
@@ -98,14 +110,21 @@ function click(ed: EditorInstance, node: HTMLElement): void {
 			drawProps(ed);
 		}
 	} else if (isColorRole(role)) {
-		st.palette = st.palette === role ? null : role;
+		const index = Number(node.dataset.index ?? 0);
+		const same = st.palette?.role === role && st.palette.index === index;
+		st.palette = same ? null : { role, index };
 		drawProps(ed);
+	} else if (role === "palette-tab") {
+		if (isPaletteTab(node.dataset.tab) && node.dataset.tab !== st.paletteTab) {
+			st.paletteTab = node.dataset.tab;
+			drawProps(ed);
+		}
 	} else if (role === "palette-swatch") {
-		const owner = st.palette;
-		if (!node.dataset.color || !owner) return;
-		st.palette = null;
-		setColor(ed, owner, node.dataset.color);
-		drawProps(ed);
+		if (node.dataset.color) pickColor(ed, node.dataset.color);
+	} else if (role === "palette-apply") {
+		const code = typedColor(node.closest('[data-role="palette"]') ?? node);
+		if (code) pickColor(ed, code);
+		else ed.services.notify?.(ed.t("請輸入 6 位十六進位色碼"));
 	} else if (role === "dim-unit" && isDimUnit(node.dataset.unit)) {
 		st.dimUnit = node.dataset.unit;
 		drawProps(ed);
@@ -123,6 +142,19 @@ export function attachProps(ed: EditorInstance): void {
 	ed.listen(props, "click", (e) => {
 		const node = control(e);
 		if (node) click(ed, node);
+	});
+	/* The colour picker of the palette's full range page puts its colour into the code field. */
+	ed.listen(props, "input", (e) => {
+		const node = control(e);
+		if (node instanceof ed.win.HTMLInputElement && node.dataset.role === "palette-color-input") syncCode(node);
+	});
+	/* A press anywhere in the editor outside the palette and the colour buttons closes the palette
+	   without writing; the colour buttons decide for themselves (their own press switches or closes). */
+	ed.listen(ed.root, "pointerdown", (e) => {
+		if (!ed.propsState.palette || !(e.target instanceof ed.win.Element)) return;
+		if (e.target.closest('[data-role="palette"]')) return;
+		if (isColorRole(e.target.closest<HTMLElement>("[data-role]")?.dataset.role)) return;
+		closePalette(ed);
 	});
 	ed.listen(props, "change", (e) => {
 		const node = control(e);

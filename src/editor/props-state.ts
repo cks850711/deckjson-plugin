@@ -3,20 +3,29 @@ import type { DimUnit } from "../core/model/layout-props";
 import type { PainterStyle } from "../core/model/painter";
 import type { PanelRun } from "../core/model/runs";
 import type { PageElement } from "../core/model/types";
+import type { PaletteTab } from "./palette";
 import type { Editable } from "./text-edit";
 
 /** The tabs of an element's panel, in the order they are shown. */
 export type PanelTab = "layout" | "content" | "paragraph" | "effects";
 
 /** The colour buttons that open the palette; the picked colour goes to the one that opened it. */
-export type ColorRole = "text-color" | "text-highlight" | "outline-color" | "glow-color" | "shadow-color";
+export type ColorRole = "text-color" | "text-highlight" | "outline-color" | "glow-color" | "shadow-color" | "fill-color" | "line-color" | "grad-stop-color";
+
+/** Which colour button the palette is open for: its role, and for the stops of a gradient the stop. */
+export interface PaletteOwner {
+	readonly role: ColorRole;
+	readonly index: number;
+}
 
 /** Brings the controls up to date with the style at the selection, without building them again. */
 export type PanelSync = (s: PanelRun, el: Editable) => void;
 
 export interface PropsState {
 	/** The colour button whose palette is open. */
-	palette: ColorRole | null;
+	palette: PaletteOwner | null;
+	/** The page the palette opens on: the one chosen last, for every button (K29). */
+	paletteTab: PaletteTab;
 	/** The tab the person chose; null until one is. It is kept when another element is selected, and
 	 *  an element that has no such tab shows its layout tab meanwhile. */
 	tab: PanelTab | null;
@@ -44,6 +53,7 @@ export interface PropsState {
 
 export const newPropsState = (): PropsState => ({
 	palette: null,
+	paletteTab: "designer",
 	tab: null,
 	clicked: false,
 	key: "",

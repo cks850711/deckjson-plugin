@@ -6,11 +6,12 @@
  * when that changes (props.ts keeps the key). */
 import { BULLET_INDENT, VERT_MODES } from "../core/model/constants";
 import { PANEL_TYPES, layoutKind } from "../core/model/layout-props";
+import { isLineEl } from "../core/model/shapes";
 import { NUM_FIELDS } from "../core/model/text-props";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
-import { buildPalette } from "./palette";
-import { button, checkField, colorButton, numberField, row, selectField, textField, unit, type Builder } from "./props-widgets";
+import { buildPalette, seedPalette } from "./palette";
+import { button, checkField, colorButton, numberField, row, selectField, textField, unit, type Builder, type Label } from "./props-widgets";
 import type { ColorRole, PanelTab, PropsState } from "./props-state";
 import type { PanelRun } from "../core/model/runs";
 import { canEditText, formatTarget, type Editable } from "./text-edit";
@@ -36,11 +37,11 @@ export function panelTarget(ed: EditorInstance): Editable | null {
 }
 
 /** The tabs an element has: text boxes and shapes all four, the others only the pages that have
- *  something for them (a table has no link and no shadow). */
+ *  something for them (a table has no link and no shadow; a line has its colour on the content tab). */
 export function availableTabs(el: Editable): readonly PanelTab[] {
 	if (canEditText(el)) return TABS;
 	const k = layoutKind(el);
-	return TABS.filter((t) => t === "layout" || (t === "effects" && (k.link || k.shadow)));
+	return TABS.filter((t) => t === "layout" || (t === "content" && isLineEl(el)) || (t === "effects" && (k.link || k.shadow)));
 }
 
 /** The tab shown now: the one chosen if the element has it, else the layout tab for a press on the
@@ -61,11 +62,22 @@ export function tabBar(b: Builder, shown: PanelTab, tabs: readonly PanelTab[], s
 	return h(b.ed.doc, "div", { cls: "dje-prop-tabs" }, buttons);
 }
 
-/** A colour row; the palette opens right below it when its button was the one pressed. */
-export function colorRow(b: Builder, st: PropsState, role: ColorRole, label: string, title: string, read: (s: PanelRun) => string | undefined, extra: HTMLElement[] = []): HTMLElement[] {
-	const open = st.palette === role;
-	const r = row(b, label, colorButton(b, role, title, open, read), ...extra);
-	return open ? [r, buildPalette(b.ed.doc)] : [r];
+/** A colour row; the palette opens right below it when its button was the one pressed. `index` tells
+ *  apart the rows of one role (the stops of a gradient). The palette starts from the colour the field
+ *  has now: it is put in by the first sync after the build, so what is typed in it stays. */
+export function colorRow(b: Builder, st: PropsState, role: ColorRole, label: Label, title: string, read: (s: PanelRun, el: Editable) => string | undefined, extra: HTMLElement[] = [], index = 0): HTMLElement[] {
+	const open = st.palette?.role === role && st.palette.index === index;
+	const swatch = colorButton(b, role, title, open, read, role === "grad-stop-color" ? { "data-index": String(index) } : {});
+	const r = row(b, label, swatch, ...extra);
+	if (!open) return [r];
+	const pal = buildPalette(b.ed.doc, { tab: st.paletteTab, t: b.ed.t });
+	let seeded = false;
+	b.syncs.push((s, el) => {
+		if (seeded) return;
+		seeded = true;
+		seedPalette(pal, read(s, el));
+	});
+	return [r, pal];
 }
 
 export function fieldRow(b: Builder, label: string, field: HTMLElement, unitText?: string): HTMLElement {

@@ -16,8 +16,12 @@ export interface Builder {
 
 type Read<T> = (s: PanelRun, el: Editable) => T;
 
-export function row(b: Builder, label: string | null, ...kids: HTMLElement[]): HTMLElement {
-	return h(b.ed.doc, "div", { cls: "dje-prop-row" }, [...(label ? [h(b.ed.doc, "label", { text: b.ed.t(label) })] : []), ...kids]);
+/** A label is its source text, or the source text with the values for its `{0}` places. */
+export type Label = string | readonly [string, ...(string | number)[]];
+
+export function row(b: Builder, label: Label | null, ...kids: HTMLElement[]): HTMLElement {
+	const text = label === null ? "" : typeof label === "string" ? b.ed.t(label) : b.ed.t(...label);
+	return h(b.ed.doc, "div", { cls: "dje-prop-row" }, [...(text ? [h(b.ed.doc, "label", { text })] : []), ...kids]);
 }
 
 export const unit = (b: Builder, text: string): HTMLElement => h(b.ed.doc, "span", { cls: "dje-prop-unit", text });
@@ -87,8 +91,8 @@ export function checkField(b: Builder, role: string, label: string, on: Read<boo
 }
 
 /** A colour button: its face is the colour of the text at the selection (a hatch when there is none). */
-export function colorButton(b: Builder, role: string, title: string, open: boolean, read: Read<string | undefined>): HTMLElement {
-	const node = h(b.ed.doc, "button", { cls: "dje-prop-swatch", role, attrs: { type: "button", title: b.ed.t(title), "aria-expanded": String(open) } });
+export function colorButton(b: Builder, role: string, title: string, open: boolean, read: Read<string | undefined>, attrs: Readonly<Record<string, string>> = {}): HTMLElement {
+	const node = h(b.ed.doc, "button", { cls: "dje-prop-swatch", role, attrs: { type: "button", title: b.ed.t(title), "aria-expanded": String(open), ...attrs } });
 	b.syncs.push((s, el) => {
 		const c = read(s, el);
 		/* The colour is the deck's own string; only a plain six-digit code may reach CSS (a value like

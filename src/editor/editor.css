@@ -407,6 +407,7 @@
 }
 /* Property panel (K14). Buttons are compact so the 220 px panel needs no scrolling for them. */
 .deckjson-editor .dje-props {
+  position: relative;
   padding: 8px;
   font-size: 12px;
 }
@@ -498,12 +499,62 @@
   background-image: repeating-conic-gradient(#999 0 25%, #ddd 0 50%);
   background-size: 10px 10px;
 }
+/* The palette is drawn over the rows below its button, as the reference's popup is, so opening and
+   closing it never moves the controls under the pointer. Its top is where it would sit in the flow. */
 .deckjson-editor .dje-palette {
-  margin: 6px 0;
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  z-index: 5;
+  margin: 4px 0;
   padding: 6px;
   background: var(--dje-bg-sunken);
   border: 1px solid var(--dje-line);
   border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+.deckjson-editor .dje-pal-tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+.deckjson-editor .dje-pal-tab {
+  flex: 1;
+  padding: 2px 4px;
+  font-size: 11px;
+  border: 1px solid var(--dje-line);
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.deckjson-editor .dje-pal-tab.dje-on {
+  border-color: var(--dje-accent);
+  color: var(--dje-accent);
+}
+.deckjson-editor .dje-pal-name {
+  flex: 0 0 52px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 22px;
+  color: var(--text-muted, #9aa0aa);
+}
+.deckjson-editor .dje-pal-full {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+}
+.deckjson-editor .dje-pal-color {
+  flex: 0 0 32px;
+  height: 24px;
+  padding: 0;
+}
+.deckjson-editor .dje-pal-hex {
+  flex: 1;
+  min-width: 0;
 }
 .deckjson-editor .dje-pal-row {
   display: flex;
