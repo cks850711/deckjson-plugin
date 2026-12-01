@@ -1,5 +1,6 @@
 /* What the property panel keeps between draws. Lives on the editor instance. */
 import type { DimUnit } from "../core/model/layout-props";
+import type { PainterStyle } from "../core/model/painter";
 import type { PanelRun } from "../core/model/runs";
 import type { PageElement } from "../core/model/types";
 import type { Editable } from "./text-edit";
@@ -37,6 +38,8 @@ export interface PropsState {
 	scaleOrig: PageElement | null;
 	/** The opacity slider has recorded its undo step for this drag. */
 	opacityDirty: boolean;
+	/** The style the format painter holds while it is armed (K28); null when it is not. */
+	painter: PainterStyle | null;
 }
 
 export const newPropsState = (): PropsState => ({
@@ -51,4 +54,5 @@ export const newPropsState = (): PropsState => ({
 	scaleFont: true,
 	scaleOrig: null,
 	opacityDirty: false,
+	painter: null,
 });

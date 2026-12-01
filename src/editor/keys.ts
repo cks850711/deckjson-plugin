@@ -5,6 +5,7 @@ import { nudgeOffset } from "../core/model/selection";
 import { deleteSelected, duplicateSelected } from "./actions";
 import { closeGallery } from "./gallery";
 import type { EditorInstance } from "./instance";
+import { cancelPainter } from "./painter";
 import { closePalette } from "./props";
 import { formatKey } from "./text-edit";
 
@@ -20,6 +21,11 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	if (e.key === "Escape") {
 		/* A menu that is open takes the key and nothing else changes (the selection stays). */
 		if (closeGallery(ed) || closePalette(ed)) {
+			e.preventDefault();
+			return true;
+		}
+		/* An armed format painter is put down first; the selection stays (K28). */
+		if (cancelPainter(ed)) {
 			e.preventDefault();
 			return true;
 		}

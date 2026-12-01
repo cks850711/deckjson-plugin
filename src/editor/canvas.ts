@@ -20,6 +20,7 @@ import { closeGallery } from "./gallery";
 import { handleMove, startAdj, startLineEnd, type HandleDrag } from "./handles";
 import type { EditorInstance } from "./instance";
 import { drawMarquee } from "./overlay";
+import { paintPress } from "./painter";
 import { capturePointer, slidePoint, snapGuides } from "./pointer";
 import { canEditText, startTextEdit } from "./text-edit";
 
@@ -127,6 +128,13 @@ function releaseFocus(ed: EditorInstance): void {
 function onDown(ed: EditorInstance, e: PointerEvent): void {
 	closeGallery(ed);
 	if (ed.editing !== null) return;
+	/* The format painter is armed (K28): the press paints the element under it, or puts the painter down. */
+	if (ed.propsState.painter) {
+		e.preventDefault();
+		releaseFocus(ed);
+		paintPress(ed, hitId(ed, e.target));
+		return;
+	}
 	/* A selection made with the mouse opens the panel on its layout tab (props-state.ts). */
 	ed.propsState.clicked = true;
 	const target = e.target instanceof ed.win.Element ? e.target : null;

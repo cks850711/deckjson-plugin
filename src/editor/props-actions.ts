@@ -9,6 +9,7 @@ import { GLOW_DEFAULT, NUM_FIELDS, OUTLINE_DEFAULT, bulletOf, fieldValue, fontFa
 import { cloneJson, own } from "../core/model/util";
 import type { EditorInstance } from "./instance";
 import { EFFECT_CHANGES, setShadow } from "./props-effects";
+import { armPainter } from "./painter";
 import { LAYOUT_CHANGES, layoutPressed } from "./props-layout";
 import type { ColorRole, PanelTab } from "./props-state";
 import { MAX_SIZE_PT } from "./props-tabs";
@@ -138,6 +139,7 @@ export function pressed(ed: EditorInstance, role: string, node: HTMLElement): bo
 		applyBox(ed, (el) => void (el.valign = v));
 	} else if (role === "bullet-type") setBullet(ed, node.dataset.type);
 	else if (role === "bullet-level") shiftLevel(ed, node.dataset.dir);
+	else if (role === "format-painter") armPainter(ed);
 	else return layoutPressed(ed, role, node);
 	return true;
 }

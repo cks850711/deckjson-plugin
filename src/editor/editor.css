@@ -522,3 +522,13 @@
 .deckjson-editor .dje-pal-sw:hover {
   border-color: var(--dje-accent);
 }
+.deckjson-editor .dje-prop-hint {
+  color: var(--text-muted, #9aa0aa);
+  font-size: 12px;
+}
+.deckjson-editor .dje-prop-hint[hidden] {
+  display: none;
+}
+.deckjson-editor .dje-slide.dje-painting {
+  cursor: copy;
+}

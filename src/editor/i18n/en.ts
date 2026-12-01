@@ -4,6 +4,10 @@ import type { LanguagePack } from "../i18n";
 
 export const EN: LanguagePack = {
 	"工具列": "Toolbar",
+	"動作": "Actions",
+	"格式刷": "Format painter",
+	"複製樣式（格式刷）：武裝後點其他元素套用其字體/顏色/填色/框線": "Copy style (format painter): once armed, click other elements to apply its font/color/fill/border",
+	"格式刷啟用：點元素套用（可連續，Esc 取消）": "Format painter on: click elements to apply (repeatable, Esc to cancel)",
 	"拖曳調整折點（同 PPT 黃點）": "Drag to adjust the bend (like a PowerPoint yellow handle)",
 	"拖曳調整形狀（同 PPT 黃點）": "Drag to adjust the shape (like a PowerPoint yellow handle)",
 	"頁面清單": "Pages",

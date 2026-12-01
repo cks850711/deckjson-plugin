@@ -15,6 +15,7 @@ import { panelRun, type PanelRun } from "../core/model/runs";
 import type { EditorInstance } from "./instance";
 import { CHANGES, isColorRole, isTab, pressed, setColor, setSize } from "./props-actions";
 import { effectRows } from "./props-effects";
+import { footRows } from "./props-foot";
 import { layoutRows } from "./props-layout";
 import { attachRanges } from "./props-range";
 import type { PanelSync, PanelTab } from "./props-state";
@@ -37,7 +38,7 @@ function build(ed: EditorInstance, el: Editable, s: PanelRun, tab: PanelTab): Pa
 	const st = ed.propsState;
 	const b: Builder = { ed, syncs: [] };
 	const body = { layout: () => layoutRows(b, el), content: () => contentRows(b, st), paragraph: () => paragraphRows(b, st, s), effects: () => effectRows(b, st, el) }[tab]();
-	ed.layout.props.replaceChildren(tabBar(b, tab, availableTabs(el), el.type === "shape"), ...body);
+	ed.layout.props.replaceChildren(tabBar(b, tab, availableTabs(el), el.type === "shape"), ...body, ...footRows(b));
 	return (now, target) => {
 		for (const f of b.syncs) f(now, target);
 	};
