@@ -1,68 +1,37 @@
-/* The property panel. For now it has one section, the text controls of a text box or a shape (K14):
- * size, bold, italic, underline and colour. They act on the characters selected while the text is
- * edited in place, and on the whole box otherwise. The other sections (layout, paragraph, effects,
- * the rest of the text properties) come with K15 and the items after it.
+/* The property panel. A text box or a shape with text gets four tabs (layout, text, paragraph,
+ * effects; K14, K15), a picture gets its size (K12). The text controls act on the characters
+ * selected while the text is edited in place, and on the whole box otherwise; what the controls
+ * do is in props-actions.ts, what each tab holds in props-tabs.ts.
  *
  * Focus: the panel's buttons take no focus (mousedown is cancelled), so the text keeps its focus and
- * its selection; the size field does take focus, which the text editor allows (text-edit.ts). The
- * panel is drawn again only when what it shows changes (another element, the palette opened or
- * closed); a moving caret only updates the buttons and fields in place. One listener per event type
- * sits on the panel node and finds the control by its `data-role`. */
-import { h } from "./dom";
+ * its selection; the fields do take focus, which the text editor allows (text-edit.ts). The panel is
+ * built again only when what it shows changes (another element or tab, the palette opened or
+ * closed, an outline or list switched on or off); a moving caret only updates the controls in
+ * place. One listener per event type sits on the panel node and finds the control by its
+ * `data-role`. */
+import type { PanelRun } from "../core/model/runs";
 import type { EditorInstance } from "./instance";
-import { buildPalette } from "./palette";
-import { applySide, buildImagePanel, imageTarget, syncSize, type SizeRefs } from "./props-size";
-import { applyFormat, formatTarget, panelState, toggleFormat } from "./text-edit";
+import { CHANGES, isColorRole, isTab, pressed, setColor, setSize } from "./props-actions";
+import { applySide, buildImagePanel, imageTarget, syncSize } from "./props-size";
+import type { PanelSync } from "./props-state";
+import { contentRows, layoutRows, paragraphRows, tabBar } from "./props-tabs";
+import type { Builder } from "./props-widgets";
+import { formatTarget, panelState, type Editable } from "./text-edit";
 
-/** What the panel keeps between draws. Lives on the editor instance. */
-export interface PropsState {
-	/** The colour palette is open. */
-	palette: boolean;
-	/** What the panel was last built from, so it is rebuilt only when that changes. */
-	key: string;
-	refs: PropRefs | null;
-	/** The width and height fields while one picture is selected (K12). */
-	size: SizeRefs | null;
-}
-
-interface PropRefs {
-	size: HTMLInputElement;
-	bold: HTMLElement;
-	italic: HTMLElement;
-	underline: HTMLElement;
-	color: HTMLElement;
-}
-
-export const newPropsState = (): PropsState => ({ palette: false, key: "", refs: null, size: null });
-
-const MAX_SIZE_PT = 1000;
-
-function toggleButton(ed: EditorInstance, role: string, label: string, text: string): HTMLElement {
-	const title = ed.t(label);
-	return h(ed.doc, "button", { cls: "dje-prop-btn", role, text, attrs: { type: "button", title, "aria-label": title, "aria-pressed": "false" } });
-}
-
-function row(ed: EditorInstance, label: string | null, ...children: HTMLElement[]): HTMLElement {
-	return h(ed.doc, "div", { cls: "dje-prop-row" }, [...(label ? [h(ed.doc, "label", { text: ed.t(label) })] : []), ...children]);
-}
-
-function build(ed: EditorInstance, shape: boolean): void {
+/** What the panel was built from: when this changes the panel is built again. */
+function keyOf(ed: EditorInstance, el: Editable, s: PanelRun): string {
 	const st = ed.propsState;
-	const doc = ed.doc;
-	const tab = h(doc, "button", { cls: "dje-prop-tab dje-on", role: "prop-tab", text: ed.t(shape ? "形狀" : "文字"), attrs: { type: "button", "data-tab": "content" } });
-	const size = h(doc, "input", { cls: "dje-prop-size", role: "font-size", attrs: { type: "number", min: "1", max: String(MAX_SIZE_PT), title: ed.t("字級") } });
-	const bold = toggleButton(ed, "text-bold", "粗體", "B");
-	const italic = toggleButton(ed, "text-italic", "斜體", "I");
-	const underline = toggleButton(ed, "text-underline", "底線", "U");
-	const color = h(doc, "button", { cls: "dje-prop-swatch", role: "text-color", attrs: { type: "button", title: ed.t("文字顏色"), "aria-expanded": String(st.palette) } });
-	st.refs = { size, bold, italic, underline, color };
-	ed.layout.props.replaceChildren(
-		h(doc, "div", { cls: "dje-prop-tabs" }, [tab]),
-		row(ed, "字級", size, h(doc, "span", { cls: "dje-prop-unit", text: "pt" })),
-		row(ed, null, bold, italic, underline),
-		row(ed, "文字", color),
-		...(st.palette ? [buildPalette(doc)] : []),
-	);
+	return JSON.stringify([el.id, el.type, st.tab, st.palette, !!s.outline, !!s.glow, s.bullet?.type ?? ""]);
+}
+
+function build(ed: EditorInstance, el: Editable, s: PanelRun): PanelSync {
+	const st = ed.propsState;
+	const b: Builder = { ed, syncs: [] };
+	const body = { layout: () => layoutRows(b, el), content: () => contentRows(b, st), paragraph: () => paragraphRows(b, st, s), effects: () => [] }[st.tab]();
+	ed.layout.props.replaceChildren(tabBar(b, st, el.type === "shape"), ...body);
+	return (now, target) => {
+		for (const f of b.syncs) f(now, target);
+	};
 }
 
 /** Draws the panel for the current selection. Cheap to call: it rebuilds only when it has to. */
@@ -71,102 +40,91 @@ export function drawProps(ed: EditorInstance): void {
 	const img = imageTarget(ed);
 	const el = img ?? formatTarget(ed);
 	if (!el) {
-		if (st.refs || st.size) ed.layout.props.replaceChildren();
-		st.refs = null;
+		if (st.sync || st.size) ed.layout.props.replaceChildren();
+		st.sync = null;
 		st.size = null;
 		st.key = "";
-		st.palette = false;
+		st.palette = null;
 		return;
 	}
-	const key = JSON.stringify([el.id, el.type, st.palette]);
-	if (key !== st.key || !(img ? st.size : st.refs)) {
-		st.refs = null;
+	const s = img ? null : panelState(ed);
+	const key = img ? JSON.stringify(["picture", el.id]) : keyOf(ed, el, s as PanelRun);
+	if (key !== st.key || !(img ? st.size : st.sync)) {
+		st.sync = null;
 		st.size = null;
 		if (img) st.size = buildImagePanel(ed);
-		else build(ed, el.type === "shape");
+		else st.sync = build(ed, el, s as PanelRun);
 		st.key = key;
 	}
 	if (img && st.size) syncSize(ed, st.size, img);
 	else syncProps(ed);
 }
 
-/** Shows the style at the caret or selection in the buttons and fields, without rebuilding them. */
+/** Follows the caret or selection: shows its style in the controls. Builds the panel again when the
+ *  style brought in or took away rows (an outline, a list), unless a control of the panel has the
+ *  focus (it is being used, and building would take it away). */
 export function syncProps(ed: EditorInstance): void {
-	const refs = ed.propsState.refs;
+	const st = ed.propsState;
+	const el = formatTarget(ed);
 	const s = panelState(ed);
-	if (!refs || !s) return;
-	for (const [node, on] of [[refs.bold, s.bold], [refs.italic, s.italic], [refs.underline, s.underline]] as const) {
-		node.classList.toggle("dje-on", on);
-		node.setAttribute("aria-pressed", String(on));
-	}
-	/* Not while the field is being typed in: the value is the person's until it is entered. */
-	if (ed.doc.activeElement !== refs.size) refs.size.value = String(s.sizePt);
-	/* The colour is the deck's own string; only a plain six-digit code may reach CSS (a value like "000000 url(...)" would make a request). */
-	refs.color.style.background = /^[0-9a-fA-F]{6}$/.test(s.color) ? `#${s.color}` : "";
-}
-
-function setSize(ed: EditorInstance, field: HTMLInputElement): void {
-	const v = Number(field.value);
-	if (!Number.isFinite(v) || v <= 0 || field.value.trim() === "") {
-		syncProps(ed);
+	if (!st.sync || !el || !s) return;
+	const a = ed.doc.activeElement;
+	if (keyOf(ed, el, s) !== st.key && !(a && ed.layout.props.contains(a))) {
+		drawProps(ed);
 		return;
 	}
-	const sizePt = Math.min(MAX_SIZE_PT, v);
-	applyFormat(ed, (r) => {
-		r.sizePt = sizePt;
-	});
-}
-
-function setColor(ed: EditorInstance, color: string): void {
-	ed.propsState.palette = false;
-	applyFormat(ed, (r) => {
-		r.color = color;
-	});
-	drawProps(ed);
+	st.sync(s, el);
 }
 
 /** Closes the colour palette if it is open; false when it was not. */
 export function closePalette(ed: EditorInstance): boolean {
 	if (!ed.propsState.palette) return false;
-	ed.propsState.palette = false;
+	ed.propsState.palette = null;
 	drawProps(ed);
 	return true;
+}
+
+function click(ed: EditorInstance, node: HTMLElement): void {
+	const st = ed.propsState;
+	const role = node.dataset.role;
+	if (role === "prop-tab") {
+		if (isTab(node.dataset.tab) && node.dataset.tab !== st.tab) {
+			st.tab = node.dataset.tab;
+			st.palette = null;
+			drawProps(ed);
+		}
+	} else if (isColorRole(role)) {
+		st.palette = st.palette === role ? null : role;
+		drawProps(ed);
+	} else if (role === "palette-swatch") {
+		const owner = st.palette;
+		if (!node.dataset.color || !owner) return;
+		st.palette = null;
+		setColor(ed, owner, node.dataset.color);
+		drawProps(ed);
+	} else if (role) pressed(ed, role, node);
 }
 
 export function attachProps(ed: EditorInstance): void {
 	const props = ed.layout.props;
 	const control = (e: Event): HTMLElement | null => (e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("[data-role]") : null);
 	ed.listen(props, "mousedown", (e) => {
-		if (e.target instanceof ed.win.Element && e.target.closest("button")) e.preventDefault();
+		/* Buttons and checkboxes act on the text; taking the focus would end its selection. */
+		if (e.target instanceof ed.win.Element && e.target.closest("button, input[type=checkbox]")) e.preventDefault();
 	});
 	ed.listen(props, "click", (e) => {
 		const node = control(e);
-		switch (node?.dataset.role) {
-			case "text-bold":
-				toggleFormat(ed, "bold");
-				break;
-			case "text-italic":
-				toggleFormat(ed, "italic");
-				break;
-			case "text-underline":
-				toggleFormat(ed, "underline");
-				break;
-			case "text-color":
-				ed.propsState.palette = !ed.propsState.palette;
-				drawProps(ed);
-				break;
-			case "palette-swatch":
-				if (node.dataset.color) setColor(ed, node.dataset.color);
-				break;
-		}
+		if (node) click(ed, node);
 	});
 	ed.listen(props, "change", (e) => {
 		const node = control(e);
-		if (!(node instanceof ed.win.HTMLInputElement)) return;
+		if (!(node instanceof ed.win.HTMLInputElement || node instanceof ed.win.HTMLSelectElement)) return;
 		const role = node.dataset.role;
-		if (role === "font-size") setSize(ed, node);
+		if (role === "font-size" && node instanceof ed.win.HTMLInputElement) setSize(ed, node, syncProps);
 		const img = imageTarget(ed);
 		const size = ed.propsState.size;
 		if (img && size && (role === "size-w" || role === "size-h")) applySide(ed, size, img, role === "size-w");
+		const change = role === undefined ? undefined : CHANGES.get(role);
+		if (change) change(ed, node);
 	});
 }

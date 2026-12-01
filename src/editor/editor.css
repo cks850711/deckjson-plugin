@@ -395,6 +395,10 @@
   display: block;
   overflow: visible;
 }
+/* Text that does not fit its box (K15): a red dashed frame on the drawn box, not part of the deck. */
+.deckjson-editor .dje-slide .el.dje-overflow {
+  outline: 1px dashed #e5484d;
+}
 /* In-place text editing (K13): the text block being edited. */
 .deckjson-editor .dje-slide .el [contenteditable] {
   outline: 1.5px solid var(--dje-accent);
@@ -423,15 +427,34 @@
 .deckjson-editor .dje-prop-tab.dje-on {
   border-bottom-color: var(--dje-accent);
 }
+/* The tabs are built text first, shown layout first (as the reference does). */
+.deckjson-editor .dje-prop-tab[data-tab="layout"] {
+  order: -1;
+}
 .deckjson-editor .dje-prop-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin: 6px 0;
 }
-.deckjson-editor .dje-prop-row label {
-  flex: 0 0 36px;
+.deckjson-editor .dje-prop-row > label:not(.dje-prop-check) {
+  flex: 0 0 48px;
   opacity: 0.75;
+}
+.deckjson-editor .dje-prop-check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.deckjson-editor .dje-prop-sub {
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--dje-line);
+  opacity: 0.6;
+}
+.deckjson-editor .dje-prop-wide {
+  width: 110px;
 }
 .deckjson-editor .dje-prop-size {
   width: 64px;
@@ -445,9 +468,9 @@
   opacity: 0.6;
 }
 .deckjson-editor .dje-prop-btn {
-  width: 28px;
+  min-width: 28px;
   height: 26px;
-  padding: 0;
+  padding: 0 6px;
   color: var(--dje-fg);
   background: transparent;
   border: 1px solid var(--dje-line);
@@ -466,6 +489,10 @@
   border: 1px solid var(--dje-line);
   border-radius: 4px;
   cursor: pointer;
+}
+.deckjson-editor .dje-prop-swatch.dje-none {
+  background-image: repeating-conic-gradient(#999 0 25%, #ddd 0 50%);
+  background-size: 10px 10px;
 }
 .deckjson-editor .dje-palette {
   margin: 6px 0;

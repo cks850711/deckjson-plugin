@@ -16,9 +16,11 @@ import { attachImages } from "./images";
 import { handleKey } from "./keys";
 import { applyStage, buildLayout, type Layout } from "./layout";
 import { drawSelection } from "./overlay";
+import { markOverflow } from "./overflow";
 import { thumbsSettled } from "./page-thumbs";
 import { attachPages, destroyPages, drawPages, newPagesState, type PagesState } from "./pages";
-import { attachProps, drawProps, newPropsState, syncProps, type PropsState } from "./props";
+import { attachProps, drawProps, syncProps } from "./props";
+import { newPropsState, type PropsState } from "./props-state";
 import { attachTextEdit, commitTextEdit, openTextEdit, textSelectionChanged, type TextEdit } from "./text-edit";
 import { buildToolbar } from "./toolbar";
 import type { EditorServices, EditorSettings, MountOptions } from "./types";
@@ -237,6 +239,7 @@ export class EditorInstance {
 		}
 		if (this.textEdit) openTextEdit(this);
 		await drawn;
+		markOverflow(this);
 		this.setSelection(this.selIds);
 		drawPages(this);
 	}

@@ -8,7 +8,8 @@
  * The listeners sit on the slide node and act only on events from the text block being edited.
  * Keys still reach the shell's handler afterwards; handleKey() leaves them alone while editing. */
 import { mdOptsOf, mkParas } from "../core/model/text";
-import { applyRange, deleteRange, insertText, mathFold, panelRun, runOpt, setAllRuns, splitParagraph, type PanelRun, type TextPos, type TextSel } from "../core/model/runs";
+import { applyRange, deleteRange, insertText, mathFold, panelRun, setAllRuns, splitParagraph, type PanelRun, type TextPos, type TextSel } from "../core/model/runs";
+import { toggleRun, type ToggleKind } from "../core/model/text-props";
 import { isLineEl } from "../core/model/shapes";
 import { formatShortcut, noBreakChar, pastedText } from "../core/model/text-input";
 import type { Snapshot } from "../core/model/history";
@@ -16,6 +17,7 @@ import type { Paragraph, PageElement, Run } from "../core/model/types";
 import { cloneJson } from "../core/model/util";
 import { editNode, parasFromDom, readTextSel } from "../core/render/text-dom";
 import type { EditorInstance } from "./instance";
+import { markOverflow } from "./overflow";
 
 export interface TextEdit {
 	id: string;
@@ -41,7 +43,8 @@ export interface TextEdit {
  *  person cannot type a character and press Enter within it. */
 const COMPOSE_ENTER_MS = 60;
 
-type Editable = PageElement & { paras?: Paragraph[] | null; valign?: string };
+/** A box or shape that can hold text, with the box-level text settings the property panel changes. */
+export type Editable = PageElement & { paras?: Paragraph[] | null; valign?: string; inset?: number; nowrap?: true; vert?: string; lineSpacing?: number };
 
 export function canEditText(el: PageElement): boolean {
 	return el.type === "text" || (el.type === "shape" && !isLineEl(el));
@@ -130,7 +133,8 @@ function dirty(ed: EditorInstance): void {
 	}
 }
 
-function sync(ed: EditorInstance): void {
+/** Reads the text block back into the element's paragraphs (a no-op when nothing is edited). */
+export function sync(ed: EditorInstance): void {
 	const te = ed.textEdit;
 	const el = editEl(ed);
 	if (te?.root && el) el.paras = parasFromDom(te.root, te.src);
@@ -231,14 +235,26 @@ export function applyFormat(ed: EditorInstance, fn: FormatFn): void {
 	void ed.render();
 }
 
+/** Changes the text box itself (vertical alignment, inset, no-wrap, direction, line spacing) as one
+ *  undo step. While the text is edited, what was typed so far is read back first and the step starts
+ *  from before the editing, as applyFormat does. */
+export function applyBox(ed: EditorInstance, fn: (el: Editable) => void): void {
+	const el = formatTarget(ed);
+	const te = ed.textEdit;
+	if (!el) return;
+	if (te) {
+		sync(ed);
+		ed.commitUndo(te.pushed ? undefined : te.snap);
+		te.pushed = true;
+	} else ed.commitUndo();
+	fn(el);
+	void ed.render();
+}
+
 /** Turns a flag on when the text at the selection does not have it, off when it does. */
-export function toggleFormat(ed: EditorInstance, kind: "bold" | "italic" | "underline"): void {
+export function toggleFormat(ed: EditorInstance, kind: ToggleKind): void {
 	const now = panelState(ed);
-	if (!now) return;
-	const on = !now[kind];
-	applyFormat(ed, kind === "underline" ? runOpt("underline", on || undefined) : (r) => {
-		r[kind] = on;
-	});
+	if (now) applyFormat(ed, toggleRun(kind, !now[kind]));
 }
 
 /** Cmd/Ctrl+B and +I while the text is edited. Both the text block's own keydown and the shell's
@@ -309,6 +325,7 @@ export function attachTextEdit(ed: EditorInstance): void {
 		if (!te || te.composing) return;
 		dirty(ed);
 		sync(ed);
+		markOverflow(ed);
 	});
 	ed.listen(slide, "paste", (e) => {
 		if (!mine(e)) return;
@@ -340,6 +357,7 @@ export function attachTextEdit(ed: EditorInstance): void {
 		te.compEnd = Date.now();
 		dirty(ed);
 		sync(ed);
+		markOverflow(ed);
 	});
 	ed.listen(slide, "focusout", (e) => {
 		const te = mine(e);

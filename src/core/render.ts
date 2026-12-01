@@ -7,9 +7,11 @@
  * then screenshots `width` x `height` pixels from the top-left corner of `host` and compares them
  * with what the reference implementation draws for the same page. The editor and the shell will
  * call the same function, so whatever passes the comparison is what users see. */
+import type { PageElement, TextElement } from "./model/types";
 import { normalizeDeck, type NormalizeDefaults, type NormalizeResult } from "./model/normalize";
 import { el, settle, type MathLoader, type RenderContext, type RenderProblem } from "./render/context";
 import { labelsFor } from "./render/labels";
+import { measureTextBox } from "./render/measure";
 import { defaultMathLoader, runMath } from "./render/math";
 import { isDataImage } from "./render/media";
 import { buildSlide } from "./render/stage";
@@ -115,6 +117,14 @@ function waitBackground(ctx: RenderContext, src: string | undefined): Promise<vo
 async function fontsReady(doc: Document, root: HTMLElement): Promise<void> {
 	void root.offsetHeight; // layout starts the loads of the fonts the slide uses
 	if ("fonts" in doc && doc.fonts) await doc.fonts.ready;
+}
+
+/** The size the text box `el` has to be to hold its text exactly (width for vertical text, else
+ *  height), measured on the slide `slide` that renderPage() drew from `deck`. `el` is an element of
+ *  that deck as the editor holds it (already normalized). Null for anything but a text box.
+ *  Nothing stays behind in `slide`. */
+export async function measureText(deck: unknown, el: PageElement, slide: HTMLElement, options: RenderOptions): Promise<{ w: number; h: number } | null> {
+	return el.type === "text" ? measureTextBox(makeContext(slide, deck, options), el as TextElement, slide) : null;
 }
 
 /** Disposes the charts drawn into `host` and empties it. Call it before dropping a host for good:

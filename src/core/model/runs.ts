@@ -4,7 +4,7 @@
  * (render/text-dom.ts); these functions mirror what that read-back gives for the same edit, so an
  * edit gives the same paragraphs whichever way it was made. Paragraphs are changed in place. */
 import { DEFAULT_SIZE_PT, DEFAULT_TEXT_COLOR, PARA_OPT_KEYS, RUN_OPT_KEYS, mathPara, mathTex, mdMath, runStyle } from "./text";
-import type { MarkdownOptions, Paragraph, Run } from "./types";
+import type { Bullet, Glow, MarkdownOptions, Paragraph, Run, TextOutline } from "./types";
 import { cloneJson } from "./util";
 
 /** A caret: character `o` of paragraph `p` (bullets are not characters). */
@@ -92,12 +92,14 @@ export function setAllRuns(paras: Paragraph[], fn: (run: Run, para: Paragraph) =
  *  deck keeps no empty keys). */
 export function runOpt(key: (typeof RUN_OPT_KEYS)[number], value: unknown): (run: Run) => void {
 	return (r) => {
+		/* An object value (outline, glow) is copied per run, so runs never share one. */
 		if (value === undefined) delete r[key];
-		else Object.assign(r, { [key]: value });
+		else Object.assign(r, { [key]: typeof value === "object" && value !== null ? cloneJson(value) : value });
 	};
 }
 
-/** What the property panel shows for the text: bold, italic, underline, colour, size and alignment. */
+/** What the property panel shows for the text: bold, italic, underline, colour, size and alignment,
+ *  and (only when set) the other run and paragraph options. */
 export interface PanelRun {
 	bold: boolean;
 	italic: boolean;
@@ -105,7 +107,21 @@ export interface PanelRun {
 	color: string;
 	sizePt: number;
 	align: string;
+	strike?: true;
+	sup?: true;
+	sub?: true;
+	highlight?: string;
+	charSpacing?: number;
+	fontFace?: string;
+	outline?: TextOutline;
+	glow?: Glow;
+	bullet?: Bullet;
+	spaceBefore?: number;
+	spaceAfter?: number;
 }
+
+/** The optional run styles the panel shows (the link is not one of them). */
+const PANEL_RUN_KEYS = ["strike", "highlight", "charSpacing", "fontFace", "glow", "outline", "sup", "sub"] as const;
 
 /** The run the panel reflects. With a selection (while editing) it is the run where the selection
  *  starts; a caret shows the character left of it (as Word does), so a caret at the end of a
@@ -126,7 +142,7 @@ export function panelRun(paras: readonly Paragraph[], sel: TextSel | null): Pane
 			acc += len;
 		}
 	}
-	return {
+	const out: PanelRun = {
 		bold: !!r?.bold,
 		italic: !!r?.italic,
 		underline: !!r?.underline,
@@ -134,6 +150,9 @@ export function panelRun(paras: readonly Paragraph[], sel: TextSel | null): Pane
 		sizePt: r?.sizePt || DEFAULT_SIZE_PT,
 		align: p?.align || "left",
 	};
+	for (const k of PANEL_RUN_KEYS) if (r?.[k] !== null && r?.[k] !== undefined) Object.assign(out, { [k]: r[k] });
+	for (const k of PARA_OPT_KEYS) if (p?.[k] !== null && p?.[k] !== undefined) Object.assign(out, { [k]: p[k] });
+	return out;
 }
 
 /** A new paragraph with `p`'s alignment and paragraph options. */
