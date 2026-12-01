@@ -1,0 +1,69 @@
+/* Copy, cut and paste of elements (K22): Mod+C, Mod+X and Mod+V.
+ *
+ * The keys themselves are not handled. The shell's Scope must not claim them (a claimed key is
+ * cancelled, and then the browser never sends the clipboard event), so the browser's own copy, cut
+ * and paste events arrive here, on the editor's root. The root can hold the focus (instance.ts), which
+ * is what makes the browser send them to it. Events from a field, or while text is edited in place,
+ * belong to the text and are left alone: Mod+C in a text block copies text, not the element. */
+import { PASTE_OFFSET, elementsFromClipboard, elementsToClipboard, pastedCopies, pasteClashes } from "../core/model/clipboard";
+import { normalizeForView } from "../core/render";
+import { randomId } from "../core/model/util";
+import { deleteSelected } from "./actions";
+import type { EditorInstance } from "./instance";
+
+/** True when the event is meant for something else: text being edited, or a field. */
+function forText(ed: EditorInstance, e: Event): boolean {
+	if (ed.editing !== null) return true;
+	const target = e.target instanceof ed.win.Element ? e.target : null;
+	return !!target?.closest("input, textarea, select, [contenteditable]");
+}
+
+function copyOut(ed: EditorInstance, e: ClipboardEvent): boolean {
+	const cd = e.clipboardData;
+	const els = ed.selected();
+	if (e.defaultPrevented || !cd || forText(ed, e) || !els.length) return false;
+	cd.setData("text/plain", elementsToClipboard(els));
+	e.preventDefault();
+	return true;
+}
+
+/** Puts the clipboard's elements on the open page, on top, and selects them. The deck as a whole is
+ *  normalized afterwards, as when it was opened; if that fails the paste is taken back and the
+ *  deck, the undo history and the selection are as they were. */
+function pasteElements(ed: EditorInstance, text: string): void {
+	const els = elementsFromClipboard(text);
+	if (!els) return;
+	const before = ed.snapshot();
+	const offset = pasteClashes(ed.elements(), els) ? PASTE_OFFSET : 0;
+	const copies = pastedCopies(els, offset, { newId: () => randomId("e"), newGroupId: () => randomId("g") });
+	ed.elements().push(...copies);
+	let next;
+	try {
+		next = normalizeForView(ed.deck, ed.win, { lang: ed.envLang, defaults: ed.defaults }).deck;
+	} catch (err) {
+		ed.deck = before.deck;
+		ed.selIds = before.selIds;
+		ed.services.notify?.(ed.t("貼上的元素格式不完整：{0}", err instanceof Error ? err.message : String(err)));
+		return;
+	}
+	ed.commitUndo(before);
+	ed.deck = next;
+	ed.setSelection(copies.map((c) => c.id));
+	void ed.render();
+}
+
+export function attachClipboard(ed: EditorInstance): void {
+	ed.listen(ed.root, "copy", (e) => void copyOut(ed, e));
+	ed.listen(ed.root, "cut", (e) => {
+		if (copyOut(ed, e)) deleteSelected(ed);
+	});
+	/* Registered before the picture paste (images.ts), which skips an event that is already taken. */
+	ed.listen(ed.root, "paste", (e) => {
+		const cd = e.clipboardData;
+		if (e.defaultPrevented || !cd || forText(ed, e)) return;
+		const text = cd.getData("text/plain");
+		if (!elementsFromClipboard(text)) return;
+		e.preventDefault();
+		pasteElements(ed, text);
+	});
+}

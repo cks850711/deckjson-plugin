@@ -12,6 +12,7 @@ import type { Deck, Page, PageElement } from "../core/model/types";
 import { attachCanvas, type DragState } from "./canvas";
 import { defaultEaFont } from "./env";
 import { translator, uiLang, type Translate } from "./i18n";
+import { attachClipboard } from "./clipboard";
 import { attachImages } from "./images";
 import { handleKey } from "./keys";
 import { applyStage, buildLayout, type Layout } from "./layout";
@@ -99,6 +100,7 @@ export class EditorInstance {
 		attachCanvas(this);
 		attachTextEdit(this);
 		attachProps(this);
+		attachClipboard(this);
 		attachImages(this);
 		/* A paste goes to the focused node, so the editor has to be able to hold focus itself. */
 		root.tabIndex = -1;

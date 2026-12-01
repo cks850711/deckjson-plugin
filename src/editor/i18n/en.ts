@@ -43,6 +43,7 @@ export const EN: LanguagePack = {
 	"插入圖片": "Insert picture",
 	"只能插入 PNG 或 JPEG 圖片": "Only PNG and JPEG pictures can be inserted.",
 	"這張圖片讀不出來，沒有插入": "This picture could not be read, so it was not inserted.",
+	"貼上的元素格式不完整：{0}": "The pasted elements are incomplete, so nothing was pasted: {0}",
 	"版面": "Layout",
 	"寬": "W",
 	"高": "H",
