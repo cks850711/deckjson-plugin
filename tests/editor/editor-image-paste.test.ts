@@ -171,10 +171,10 @@ describe("K12 the size of a picture in the property panel", () => {
 		expect(els(h.ed)[1]).toMatchObject({ w: 200, h: 100 });
 	});
 
-	it("K12 the panel is empty for a selection that is not one picture, and a text box keeps its text panel", async () => {
+	it("K12 a multiple selection shows the size of the whole group (K17), and a text box keeps its text panel", async () => {
 		const h = await open();
 		h.ed.setSelection(["t1", "im1"]);
-		expect(h.root.querySelector('[data-role="size-w"]')).toBeNull();
+		expect(h.root.querySelector('[data-role="size-w"]')).toBeTruthy();
 		h.ed.setSelection(["t1"]);
 		expect(h.root.querySelector('[data-role="size-w"]')).toBeNull();
 		expect(role(h.root, "font-size")).toBeTruthy();

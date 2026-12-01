@@ -238,12 +238,14 @@ export function applyFormat(ed: EditorInstance, fn: FormatFn): void {
 /** Changes the text box itself (vertical alignment, inset, no-wrap, direction, line spacing) as one
  *  undo step. While the text is edited, what was typed so far is read back first and the step starts
  *  from before the editing, as applyFormat does. */
-export function applyBox(ed: EditorInstance, fn: (el: Editable) => void): void {
+export function applyBox(ed: EditorInstance, fn: (el: Editable) => void, readBack = true): void {
 	const el = formatTarget(ed);
 	const te = ed.textEdit;
 	if (!el) return;
 	if (te) {
-		sync(ed);
+		/* readBack false: the change is not about the text, so the paragraphs are left as they are
+		   (reading them back would write the defaults into every run). */
+		if (readBack) sync(ed);
 		ed.commitUndo(te.pushed ? undefined : te.snap);
 		te.pushed = true;
 	} else ed.commitUndo();

@@ -23,7 +23,8 @@ import { attachRanges } from "./props-range";
 import { attachAdj } from "./props-adj";
 import { shapeKey, shapeRows } from "./props-shape";
 import type { PanelSync, PanelTab } from "./props-state";
-import { availableTabs, contentRows, panelTarget, paragraphRows, shownTab, tabBar } from "./props-tabs";
+import { multiKey, multiRows } from "./props-multi";
+import { availableTabs, contentRows, multiTarget, panelTarget, paragraphRows, shownTab, tabBar } from "./props-tabs";
 import type { Builder } from "./props-widgets";
 import { panelState, type Editable } from "./text-edit";
 
@@ -34,15 +35,29 @@ const runOf = (ed: EditorInstance): PanelRun => panelState(ed) ?? NO_RUN;
 /** What the panel was built from: when this changes the panel is built again. */
 function keyOf(ed: EditorInstance, el: Editable, s: PanelRun): string {
 	const st = ed.propsState;
+	const many = multiTarget(ed);
+	if (many) return JSON.stringify([multiKey(many), st.dimUnit]);
 	const o = el as { shadow?: unknown; link?: unknown };
-	return JSON.stringify([el.id, el.type, shownTab(ed, el), st.palette, st.paletteTab, !!s.outline, !!s.glow, s.bullet?.type ?? "", st.dimUnit, layoutKind(el), !!o.shadow, !!o.link, shapeKey(el)]);
+	return JSON.stringify([el.id, el.type, shownTab(ed, el), st.palette, st.paletteTab, !!s.outline, !!s.glow, s.bullet?.type ?? "", st.dimUnit, layoutKind(el), !!o.shadow, !!o.link, shapeKey(el), !!el.groupId]);
 }
 
 function build(ed: EditorInstance, el: Editable, s: PanelRun, tab: PanelTab): PanelSync {
 	const st = ed.propsState;
 	const b: Builder = { ed, syncs: [] };
 	const body = { layout: () => layoutRows(b, el), content: () => (isLineEl(el) ? shapeRows(b, st, el) : [...contentRows(b, st), ...shapeRows(b, st, el)]), paragraph: () => paragraphRows(b, st, s), effects: () => effectRows(b, st, el) }[tab]();
-	ed.layout.props.replaceChildren(tabBar(b, tab, availableTabs(el), el.type === "shape"), ...body, ...footRows(b));
+	ed.layout.props.replaceChildren(tabBar(b, tab, availableTabs(el), el.type === "shape"), ...body, ...footRows(b, el));
+	return (now, target) => {
+		for (const f of b.syncs) f(now, target);
+	};
+}
+
+/** What the panel is for: the one element, or the first of several (the panel of a selection reads
+ *  the whole selection itself; the element is only handed to the controls' updates). */
+const subject = (ed: EditorInstance): Editable | null => panelTarget(ed) ?? multiTarget(ed)?.[0] ?? null;
+
+function buildMulti(ed: EditorInstance, els: Editable[]): PanelSync {
+	const b: Builder = { ed, syncs: [] };
+	ed.layout.props.replaceChildren(...multiRows(b, els));
 	return (now, target) => {
 		for (const f of b.syncs) f(now, target);
 	};
@@ -51,7 +66,7 @@ function build(ed: EditorInstance, el: Editable, s: PanelRun, tab: PanelTab): Pa
 /** Draws the panel for the current selection. Cheap to call: it rebuilds only when it has to. */
 export function drawProps(ed: EditorInstance): void {
 	const st = ed.propsState;
-	const el = panelTarget(ed);
+	const el = subject(ed);
 	if (!el) {
 		if (st.sync) ed.layout.props.replaceChildren();
 		st.sync = null;
@@ -62,7 +77,9 @@ export function drawProps(ed: EditorInstance): void {
 	const s = runOf(ed);
 	const key = keyOf(ed, el, s);
 	if (key !== st.key || !st.sync) {
-		st.sync = build(ed, el, s, shownTab(ed, el));
+		const many = multiTarget(ed);
+		if (many) st.palette = null;
+		st.sync = many ? buildMulti(ed, many) : build(ed, el, s, shownTab(ed, el));
 		st.key = key;
 	}
 	st.sync(s, el);
@@ -73,7 +90,7 @@ export function drawProps(ed: EditorInstance): void {
  *  focus (it is being used, and building would take it away). */
 export function syncProps(ed: EditorInstance): void {
 	const st = ed.propsState;
-	const el = panelTarget(ed);
+	const el = subject(ed);
 	if (!st.sync || !el) return;
 	const s = runOf(ed);
 	const a = ed.doc.activeElement;

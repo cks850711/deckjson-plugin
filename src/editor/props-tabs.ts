@@ -36,6 +36,14 @@ export function panelTarget(ed: EditorInstance): Editable | null {
 	return only && !rest.length && PANEL_TYPES.includes(String(only.type)) ? only : null;
 }
 
+/** The elements the panel is for when two or more are selected (a group counts as its members), else
+ *  null. Not while text is edited: that is one element. */
+export function multiTarget(ed: EditorInstance): Editable[] | null {
+	if (ed.textEdit) return null;
+	const all = ed.selected();
+	return all.length > 1 ? all : null;
+}
+
 /** The tabs an element has: text boxes and shapes all four, the others only the pages that have
  *  something for them (a table has no link and no shadow; a line has its colour on the content tab). */
 export function availableTabs(el: Editable): readonly PanelTab[] {

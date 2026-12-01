@@ -11,9 +11,10 @@ import type { EditorInstance } from "./instance";
 import { EFFECT_CHANGES, setShadow } from "./props-effects";
 import { armPainter } from "./painter";
 import { LAYOUT_CHANGES, layoutPressed } from "./props-layout";
+import { MULTI_CHANGES, multiLength, multiPressed } from "./props-multi";
 import { SHAPE_CHANGES, setShapeColor, shapePressed } from "./props-shape";
 import type { ColorRole, PanelTab } from "./props-state";
-import { MAX_SIZE_PT } from "./props-tabs";
+import { MAX_SIZE_PT, multiTarget } from "./props-tabs";
 import { applyBox, applyFormat, panelState, toggleFormat } from "./text-edit";
 
 export type Redraw = (ed: EditorInstance) => void;
@@ -80,6 +81,14 @@ const setPara = (ed: EditorInstance, key: "spaceBefore" | "spaceAfter", v: numbe
 
 type Change = (ed: EditorInstance, node: HTMLInputElement | HTMLSelectElement) => void;
 
+/** The four length fields are in the panel of one element and in that of a selection; a field acts
+ *  on whichever is shown. */
+const LENGTHS = ["pos-x", "pos-y", "size-w", "size-h"].map((role): [string, Change] => {
+	const one = LAYOUT_CHANGES.get(role);
+	const many = multiLength(role);
+	return [role, (ed, node) => (multiTarget(ed) ? many(ed, node) : one?.(ed, node))];
+});
+
 /** What a changed field or checkbox does, by role. */
 export const CHANGES: ReadonlyMap<string, Change> = new Map<string, Change>([
 	["line-spacing", (ed, n) => {
@@ -110,6 +119,8 @@ export const CHANGES: ReadonlyMap<string, Change> = new Map<string, Change>([
 	["text-outline", (ed, n) => applyFormat(ed, runOpt("outline", (n as HTMLInputElement).checked ? { ...OUTLINE_DEFAULT } : undefined))],
 	["text-glow", (ed, n) => applyFormat(ed, runOpt("glow", (n as HTMLInputElement).checked ? { ...GLOW_DEFAULT } : undefined))],
 	...LAYOUT_CHANGES,
+	...LENGTHS,
+	...MULTI_CHANGES,
 	...SHAPE_CHANGES,
 	...EFFECT_CHANGES,
 ]);
@@ -149,6 +160,7 @@ export function pressed(ed: EditorInstance, role: string, node: HTMLElement): bo
 	else if (role === "bullet-level") shiftLevel(ed, node.dataset.dir);
 	else if (role === "format-painter") armPainter(ed);
 	else if (shapePressed(ed, role, node)) return true;
+	else if (multiPressed(ed, role, node)) return true;
 	else return layoutPressed(ed, role, node);
 	return true;
 }
