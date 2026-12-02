@@ -8,6 +8,7 @@ import { PARA_OPT_KEYS, paraLen, runStyle } from "../model/text";
 import { mergeRuns, type TextPos, type TextSel } from "../model/runs";
 import type { Paragraph, Run, RunStyle } from "../model/types";
 import { cloneJson } from "../model/util";
+import { styleRun } from "./text";
 
 const TEXT = 3;
 const ELEMENT = 1;
@@ -65,6 +66,25 @@ export function editNode(root: HTMLElement, p: number, o: number): { node: Node;
 		acc += t.data.length;
 	}
 	return { node: pdiv, offset: pdiv.childNodes.length };
+}
+
+/** Gives every paragraph div that holds no text the look of its paragraph's first run: size, color,
+ *  weight and the like, as inline style on the div. An empty paragraph is drawn as a bare placeholder
+ *  <br>, and the browser puts what is typed there straight into the div (there is no span), so
+ *  without this the first characters come out in the page's default size until the text is read
+ *  back and drawn again. After the paragraph is drawn (Enter, opening an empty box) and after an
+ *  input that left one empty (everything deleted), the caller runs this; `src` is the paragraphs the
+ *  block was drawn from, the same source parasFromDom() styles an empty paragraph from. Only the
+ *  editing DOM is touched, never the deck or the resting page. */
+export function styleEmptyParas(root: HTMLElement, src: readonly Paragraph[]): void {
+	for (const div of Array.from(root.querySelectorAll<HTMLElement>("[data-p]"))) {
+		if (textNodes(div, []).some((t) => t.data)) continue;
+		const run = src[Number(div.dataset.p)]?.runs[0];
+		if (!run) continue;
+		/* The div is a block: no highlight over the whole line, no raised or lowered baseline. */
+		const { sup: _sup, sub: _sub, highlight: _hl, ...look } = runStyle(run);
+		styleRun(div, { ...look, text: "" }, 18);
+	}
 }
 
 export interface RangeLike {

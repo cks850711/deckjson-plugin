@@ -15,7 +15,7 @@ import { formatShortcut, noBreakChar, pastedText } from "../core/model/text-inpu
 import type { Snapshot } from "../core/model/history";
 import type { Paragraph, PageElement, Run } from "../core/model/types";
 import { cloneJson } from "../core/model/util";
-import { editNode, parasFromDom, readTextSel } from "../core/render/text-dom";
+import { editNode, parasFromDom, readTextSel, styleEmptyParas } from "../core/render/text-dom";
 import type { EditorInstance } from "./instance";
 import { markOverflow } from "./overflow";
 
@@ -81,6 +81,8 @@ export function openTextEdit(ed: EditorInstance): void {
 	}
 	te.src = cloneJson(el.paras ?? []);
 	te.root = root;
+	/* K43: the caret may land in an empty paragraph (after Enter, or a box without text). */
+	styleEmptyParas(root, te.src);
 	root.contentEditable = "true";
 	root.spellcheck = false;
 	for (const mk of Array.from(root.querySelectorAll<HTMLElement>("[data-mk]"))) mk.contentEditable = "false";
@@ -137,7 +139,10 @@ function dirty(ed: EditorInstance): void {
 export function sync(ed: EditorInstance): void {
 	const te = ed.textEdit;
 	const el = editEl(ed);
-	if (te?.root && el) el.paras = parasFromDom(te.root, te.src);
+	if (!te?.root || !el) return;
+	el.paras = parasFromDom(te.root, te.src);
+	/* K43: a paragraph the browser has just emptied is typed into without a span around the text. */
+	styleEmptyParas(te.root, te.src);
 }
 
 /** Ends editing and keeps the text. `redraw` false when the caller draws anyway. */

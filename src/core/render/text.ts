@@ -14,10 +14,10 @@ export function linkLabel(ctx: RenderContext, l: Link | undefined): string {
 	return l ? l.url || ctx.labels.slideOfDeck(Number(l.slide)) : "";
 }
 
-/** One run as a <span>. `defSizePt` is the size of a run without one: 18 in text boxes, 12 in cells. */
-export function runSpan(ctx: RenderContext, r: Run, defSizePt: number): HTMLSpanElement {
-	const sp = el(ctx, "span");
-	sp.textContent = str(r.text);
+/** The look of a run on an element: size, color, bold, italic, decoration, spacing, font, outline
+ *  and glow. `runSpan()` puts it on a span; an empty paragraph being edited carries it on its div
+ *  (see text-dom.ts). */
+export function styleRun(sp: HTMLElement, r: Run, defSizePt: number): void {
 	sp.style.fontSize = `${pt2px((r.sizePt || defSizePt) * (r.sup || r.sub ? 0.7 : 1))}px`;
 	sp.style.color = `#${r.color || "1A1A1A"}`;
 	if (r.bold) sp.classList.add("isB");
@@ -34,6 +34,13 @@ export function runSpan(ctx: RenderContext, r: Run, defSizePt: number): HTMLSpan
 	if (r.fontFace) sp.style.fontFamily = `"${r.fontFace}"`;
 	if (r.outline) sp.style.webkitTextStroke = `${pt2px(r.outline.size || 0.75)}px #${r.outline.color || "FFFFFF"}`;
 	if (r.glow) sp.style.textShadow = `0 0 ${pt2px(r.glow.size || 8)}px #${r.glow.color || "FFFF00"}`;
+}
+
+/** One run as a <span>. `defSizePt` is the size of a run without one: 18 in text boxes, 12 in cells. */
+export function runSpan(ctx: RenderContext, r: Run, defSizePt: number): HTMLSpanElement {
+	const sp = el(ctx, "span");
+	sp.textContent = str(r.text);
+	styleRun(sp, r, defSizePt);
 	if (r.link) sp.title = ctx.labels.hyperlink(linkLabel(ctx, r.link));
 	return sp;
 }
