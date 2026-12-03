@@ -1,6 +1,7 @@
 /* Which tabs an element's property panel has and what the text ones hold (K15). The tabs follow the
  * reference implementation's: layout (props-layout.ts), text (size, line spacing, styles, colours,
- * alignment, inset, no-wrap, direction), structure (a table's plus buttons, props-table.ts), paragraph (spacing, font, outline, glow, lists, space
+ * alignment, inset, no-wrap, direction), structure (a table's plus buttons, props-table.ts), cells (the style
+ * and borders of a table's highlighted cells, props-cells.ts), paragraph (spacing, font, outline, glow, lists, space
  * before and after) and effects (props-effects.ts). Rows that exist only when a style is on (the
  * outline's colour and width, the list's indent) are part of the build, so the panel is built again
  * when that changes (props.ts keeps the key). */
@@ -26,7 +27,7 @@ const DIRECTIONS: Readonly<Record<string, string>> = {
 };
 
 /** The tabs in the order they are built; layout is shown first through CSS (editor.css). */
-const TABS: readonly PanelTab[] = ["content", "layout", "structure", "paragraph", "effects"];
+const TABS: readonly PanelTab[] = ["content", "layout", "structure", "cells", "paragraph", "effects"];
 
 /** The element the panel is for: the one selected (or being edited), of a kind that has a panel. */
 export function panelTarget(ed: EditorInstance): Editable | null {
@@ -47,9 +48,9 @@ export function multiTarget(ed: EditorInstance): Editable[] | null {
 /** The tabs an element has: text boxes and shapes all four, the others only the pages that have
  *  something for them (a table has no link and no shadow; a line has its colour on the content tab). */
 export function availableTabs(el: Editable): readonly PanelTab[] {
-	if (canEditText(el)) return TABS.filter((t) => t !== "structure");
+	if (canEditText(el)) return TABS.filter((t) => t !== "structure" && t !== "cells");
 	const k = layoutKind(el);
-	return TABS.filter((t) => t === "layout" || (t === "content" && isLineEl(el)) || (t === "structure" && el.type === "table") || (t === "effects" && (k.link || k.shadow)));
+	return TABS.filter((t) => t === "layout" || (t === "content" && isLineEl(el)) || ((t === "structure" || t === "cells") && el.type === "table") || (t === "effects" && (k.link || k.shadow)));
 }
 
 /** The tab shown now: the one chosen if the element has it, else the layout tab for a press on the
@@ -63,7 +64,7 @@ export function shownTab(ed: EditorInstance, el: Editable): PanelTab {
 }
 
 export function tabBar(b: Builder, shown: PanelTab, tabs: readonly PanelTab[], shape: boolean): HTMLElement {
-	const names: Record<PanelTab, string> = { layout: "版面", content: shape ? "形狀" : "文字", structure: "表格", paragraph: "段落", effects: "效果" };
+	const names: Record<PanelTab, string> = { layout: "版面", content: shape ? "形狀" : "文字", structure: "表格", cells: "儲存格", paragraph: "段落", effects: "效果" };
 	const buttons = tabs.map((tab) =>
 		h(b.ed.doc, "button", { cls: `dje-prop-tab${tab === shown ? " dje-on" : ""}`, role: "prop-tab", text: b.ed.t(names[tab]), attrs: { type: "button", "data-tab": tab, "aria-selected": String(tab === shown) } }),
 	);

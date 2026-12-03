@@ -9,7 +9,7 @@ import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 
 /** The rows of the drawn table of `id`, or null when it is not drawn. */
-function drawnRows(ed: EditorInstance, id: string): DrawnRow[] | null {
+export function drawnRows(ed: EditorInstance, id: string): DrawnRow[] | null {
 	const table = ed.boxOf(id)?.querySelector("table");
 	if (!table) return null;
 	return Array.from(table.querySelectorAll("tr")).map((tr) => ({ top: tr.offsetTop, h: tr.offsetHeight }));

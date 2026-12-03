@@ -8,6 +8,7 @@ import { cloneJson } from "../core/model/util";
 import { UndoHistory, restoredPage, takeSnapshot, type Snapshot } from "../core/model/history";
 import type { TextSel } from "../core/model/runs";
 import { liveSelection, modelSize, type SelectableElement } from "../core/model/selection";
+import type { CellSel } from "../core/model/table-cells";
 import type { Deck, Page, PageElement } from "../core/model/types";
 import { attachCanvas, type DragState } from "./canvas";
 import { defaultEaFont } from "./env";
@@ -34,6 +35,8 @@ export interface EditorDebugState {
 	editing: string | null;
 	textSel: TextSel | null;
 	masterEdit: boolean;
+	/** The highlighted cells of the selected table (K20), or null. */
+	cellSel: CellSel | null;
 }
 
 export class EditorInstance {
@@ -62,6 +65,9 @@ export class EditorInstance {
 	/** The last press on an element, for detecting a double-click by hand (canvas.ts). */
 	lastPress: { id: string | null; t: number; x: number; y: number } = { id: null, t: 0, x: 0, y: 0 };
 	masterEdit = false;
+	/** The cells highlighted in the selected table (K20). It lives only while that table is the one thing
+	 *  selected; a change of selection drops it. */
+	cellSel: CellSel | null = null;
 	drag: DragState | null = null;
 	/** Undo and redo (K10). */
 	readonly history = new UndoHistory();
@@ -141,6 +147,7 @@ export class EditorInstance {
 
 	setSelection(ids: readonly string[]): void {
 		this.selIds = liveSelection(ids, this.elements());
+		if (this.cellSel && !(this.selIds.length === 1 && this.selIds[0] === this.cellSel.id)) this.cellSel = null;
 		drawSelection(this);
 		drawProps(this);
 	}
@@ -281,6 +288,7 @@ export class EditorInstance {
 			editing: this.editing,
 			textSel: this.textEdit?.sel ? { ...this.textEdit.sel } : null,
 			masterEdit: this.masterEdit,
+			cellSel: this.cellSel ? { ...this.cellSel } : null,
 		};
 	}
 

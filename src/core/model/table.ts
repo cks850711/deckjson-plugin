@@ -146,3 +146,79 @@ export function cellSide(el: { border: BorderLine | null }, cell: TableCell, sid
 	if (cell.border && side in cell.border) return bSide(cell.border[side]);
 	return bSide(el.border);
 }
+
+/** Where the other half of a shared edge is: the side it is called there and the neighbour's offset. */
+const TWIN: Readonly<Record<Side, readonly [Side, number, number]>> = { t: ["b", -1, 0], b: ["t", 1, 0], l: ["r", 0, -1], r: ["l", 0, 1] };
+
+/** Writes `line` (null: no line) on one side of cell (r, c) and on the facing side of its neighbour.
+ *  A covered cell is never written. Each side gets its own copy of the line. */
+export function setCellSide(el: TableShape, r: number, c: number, side: Side, line: BorderLine | null): void {
+	const cell = cellAt(el, r, c);
+	if (!cell || cell.covered) return;
+	cell.border = { ...cell.border, [side]: bSide(line) };
+	const [twin, dr, dc] = TWIN[side];
+	const next = cellAt(el, r + dr, c + dc);
+	if (next && !next.covered) next.border = { ...next.border, [twin]: bSide(line) };
+}
+
+export type BorderMode = "all" | "outer" | "inner" | "top" | "bottom" | "left" | "right" | "none";
+export const BORDER_MODES: readonly BorderMode[] = ["all", "outer", "inner", "top", "bottom", "left", "right", "none"];
+
+export interface CellRange {
+	r0: number;
+	c0: number;
+	r1: number;
+	c1: number;
+}
+
+/** The pen the border buttons draw with: a line width, a colour and solid or dashed. */
+export interface BorderPen {
+	pt: number;
+	color: string;
+	dash: boolean;
+}
+
+export const DEFAULT_PEN: Readonly<BorderPen> = { pt: 0.75, color: "999999", dash: false };
+
+/** The line a pen draws. */
+export const penLine = (pen: BorderPen): BorderLine => ({ pt: pen.pt, color: pen.color, ...(pen.dash ? { dash: true as const } : {}) });
+
+/** Draws `line` on the cells of `range` (the whole table when null) the way `mode` says; "none"
+ *  clears every line the range owns. With no range, or a range that is the whole table, "all" also
+ *  sets the table's own border and "none" removes it, so columns and rows added later match. */
+export function applyBorder(el: TableShape & { border: BorderLine | null }, range: CellRange | null, mode: BorderMode, line: BorderLine | null): void {
+	const { r0, c0, r1, c1 } = range ?? { r0: 0, c0: 0, r1: el.rowH.length - 1, c1: el.colW.length - 1 };
+	const put = (r: number, c: number, side: Side): void => setCellSide(el, r, c, side, line);
+	const across = (f: (c: number) => void): void => {
+		for (let c = c0; c <= c1; c++) f(c);
+	};
+	const down = (f: (r: number) => void): void => {
+		for (let r = r0; r <= r1; r++) f(r);
+	};
+	const top = (): void => across((c) => put(r0, c, "t"));
+	const bottom = (): void => across((c) => put(r1, c, "b"));
+	const left = (): void => down((r) => put(r, c0, "l"));
+	const right = (): void => down((r) => put(r, c1, "r"));
+	const inner = (): void => {
+		for (let r = r0; r < r1; r++) across((c) => put(r, c, "b"));
+		for (let c = c0; c < c1; c++) down((r) => put(r, c, "r"));
+	};
+	const outer = (): void => {
+		top();
+		bottom();
+		left();
+		right();
+	};
+	if (mode === "all" || mode === "none") {
+		outer();
+		inner();
+	} else if (mode === "outer") outer();
+	else if (mode === "inner") inner();
+	else if (mode === "top") top();
+	else if (mode === "bottom") bottom();
+	else if (mode === "left") left();
+	else right();
+	const whole = r0 === 0 && c0 === 0 && r1 === el.rowH.length - 1 && c1 === el.colW.length - 1;
+	if (whole && mode === "all" && line) el.border = bSide(line);
+	if (whole && mode === "none") el.border = null;
+}

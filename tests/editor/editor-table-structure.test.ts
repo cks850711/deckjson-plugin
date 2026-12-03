@@ -177,10 +177,10 @@ describe("K19 deleting with the grey areas", () => {
 });
 
 describe("K19 the table panel", () => {
-	it("K19 a table has a layout tab and a table tab", async () => {
+	it("K19 a table has a layout tab and a table tab (K20 adds a cells tab)", async () => {
 		const { root } = await open();
 		await pick(root, "tb1");
-		expect(Array.from(root.querySelectorAll<HTMLElement>('[data-role="prop-tab"]')).map((n) => n.dataset.tab)).toEqual(["layout", "structure"]);
+		expect(Array.from(root.querySelectorAll<HTMLElement>('[data-role="prop-tab"]')).map((n) => n.dataset.tab)).toEqual(["layout", "structure", "cells"]);
 	});
 
 	it("K19 plus column and plus row add a column and a row like the last one, each as one undo step", async () => {

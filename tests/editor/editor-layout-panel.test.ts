@@ -54,14 +54,14 @@ describe("K16 the tabs and what the layout tab holds", () => {
 		await pick(root, "s1");
 		expect(shown(root)).toBe("effects");
 		await pick(root, "tb1");
-		expect(tabs(root)).toEqual(["layout", "structure"]);
+		expect(tabs(root)).toEqual(["layout", "structure", "cells"]);
 		expect(shown(root)).toBe("layout");
 		expect(role(root, "pos-x")).not.toBeNull();
 		await pick(root, "im1");
 		expect(shown(root)).toBe("effects");
 	});
 
-	it("K16 a text box and a text shape have four tabs, a picture layout and effects, a line also its content tab, a table layout and structure", async () => {
+	it("K16 a text box and a text shape have four tabs, a picture layout and effects, a line also its content tab, a table layout, structure and cells", async () => {
 		const { ed, root } = await open();
 		ed.setSelection(["t1"]);
 		expect(tabs(root).sort()).toEqual(["content", "effects", "layout", "paragraph"]);
@@ -70,7 +70,7 @@ describe("K16 the tabs and what the layout tab holds", () => {
 		ed.setSelection(["l1"]);
 		expect(tabs(root)).toEqual(["content", "layout", "effects"]);
 		ed.setSelection(["tb1"]);
-		expect(tabs(root)).toEqual(["layout", "structure"]);
+		expect(tabs(root)).toEqual(["layout", "structure", "cells"]);
 	});
 
 	it("K16 ratio lock and font sync are not offered for a picture or a line; angle and flip only for a picture and a shape", async () => {

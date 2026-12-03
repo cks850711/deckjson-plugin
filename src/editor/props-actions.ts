@@ -12,6 +12,7 @@ import { EFFECT_CHANGES, setShadow } from "./props-effects";
 import { armPainter } from "./painter";
 import { LAYOUT_CHANGES, layoutPressed } from "./props-layout";
 import { MULTI_CHANGES, multiLength, multiPressed } from "./props-multi";
+import { cellColor, cellPressed } from "./props-cells";
 import { tablePressed } from "./props-table";
 import { SHAPE_CHANGES, setShapeColor, shapePressed } from "./props-shape";
 import type { ColorRole, PanelTab } from "./props-state";
@@ -29,12 +30,13 @@ const TOGGLES: Readonly<Record<string, ToggleKind>> = {
 	"text-sub": "sub",
 };
 
-const COLORS: readonly ColorRole[] = ["text-color", "text-highlight", "outline-color", "glow-color", "shadow-color", "fill-color", "line-color", "grad-stop-color"];
-const TABS: readonly PanelTab[] = ["layout", "content", "structure", "paragraph", "effects"];
+const COLORS: readonly ColorRole[] = ["text-color", "text-highlight", "outline-color", "glow-color", "shadow-color", "fill-color", "line-color", "grad-stop-color", "table-pen-color"];
+const TABS: readonly PanelTab[] = ["layout", "content", "structure", "cells", "paragraph", "effects"];
 
 /** Sets the colour that the palette opened by `role` stands for (`index`: which stop of a gradient).
  *  `hex` is undefined for "none". */
 export function setColor(ed: EditorInstance, role: ColorRole, hex: string | undefined, index = 0): void {
+	if (cellColor(ed, role, hex)) return;
 	const s = panelState(ed);
 	switch (role) {
 		case "text-color":
@@ -148,6 +150,7 @@ function shiftLevel(ed: EditorInstance, dir: string | undefined): void {
 /** What a pressed button does. Colour buttons and tabs are handled by the panel itself (props.ts),
  *  which owns the palette and the tab; this returns false for them. */
 export function pressed(ed: EditorInstance, role: string, node: HTMLElement): boolean {
+	if (cellPressed(ed, role, node)) return true;
 	const toggle = own(TOGGLES, role);
 	if (toggle) toggleFormat(ed, toggle);
 	else if (role === "text-highlight-none") setColor(ed, "text-highlight", undefined);

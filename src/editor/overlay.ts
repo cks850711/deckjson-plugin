@@ -10,6 +10,7 @@ import { isTableEl } from "../core/model/table-structure";
 import type { PageElement } from "../core/model/types";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
+import { drawCellSelection } from "./table-cells";
 import { drawTableGrips } from "./table-grips";
 
 const MULTI_CLASS = "dje-multisel";
@@ -50,7 +51,10 @@ function singleBox(ed: EditorInstance, box: HTMLElement, el: PageElement, line: 
 			box.appendChild(dot);
 		});
 	}
-	if (isTableEl(el)) drawTableGrips(ed, box, el);
+	if (isTableEl(el)) {
+		drawTableGrips(ed, box, el);
+		drawCellSelection(ed, box, el);
+	}
 }
 
 /** Redraws the selection box for the instance's current selection. */

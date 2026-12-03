@@ -1,5 +1,6 @@
 /* What the property panel keeps between draws. Lives on the editor instance. */
 import type { DimUnit } from "../core/model/layout-props";
+import { DEFAULT_PEN, type BorderPen } from "../core/model/table";
 import type { PainterStyle } from "../core/model/painter";
 import type { PanelRun } from "../core/model/runs";
 import type { PageElement } from "../core/model/types";
@@ -7,10 +8,10 @@ import type { PaletteTab } from "./palette";
 import type { Editable } from "./text-edit";
 
 /** The tabs of an element's panel, in the order they are shown. */
-export type PanelTab = "layout" | "content" | "structure" | "paragraph" | "effects";
+export type PanelTab = "layout" | "content" | "structure" | "cells" | "paragraph" | "effects";
 
 /** The colour buttons that open the palette; the picked colour goes to the one that opened it. */
-export type ColorRole = "text-color" | "text-highlight" | "outline-color" | "glow-color" | "shadow-color" | "fill-color" | "line-color" | "grad-stop-color";
+export type ColorRole = "text-color" | "text-highlight" | "outline-color" | "glow-color" | "shadow-color" | "fill-color" | "line-color" | "grad-stop-color" | "table-pen-color";
 
 /** Which colour button the palette is open for: its role, and for the stops of a gradient the stop. */
 export interface PaletteOwner {
@@ -51,6 +52,8 @@ export interface PropsState {
 	adjDirty: boolean;
 	/** The style the format painter holds while it is armed (K28); null when it is not. */
 	painter: PainterStyle | null;
+	/** The pen the table border buttons draw with (K20); a setting of the panel like the units. */
+	pen: BorderPen;
 }
 
 export const newPropsState = (): PropsState => ({
@@ -68,4 +71,5 @@ export const newPropsState = (): PropsState => ({
 	opacityDirty: false,
 	adjDirty: false,
 	painter: null,
+	pen: { ...DEFAULT_PEN },
 });

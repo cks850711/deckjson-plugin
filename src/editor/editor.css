@@ -224,6 +224,31 @@
   background: rgba(224, 93, 93, 0.85);
   color: #fff;
 }
+/* The frame over the highlighted cells of a table (K20) and the button beside it; copied from the
+   reference implementation's .csel, .cselBtn. The frame lets presses through. */
+.deckjson-editor .dje-csel {
+  position: absolute;
+  background: rgba(77, 157, 224, 0.22);
+  border: 1.5px solid var(--dje-accent);
+  pointer-events: none;
+  z-index: 29;
+}
+.deckjson-editor .dje-cselbtn {
+  position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 32;
+  background: var(--dje-accent);
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.deckjson-editor .dje-cselbtn.dje-unmerge { background: #7a828e; }
 .deckjson-editor .dje-marquee {
   position: absolute;
   border: 1px solid var(--dje-accent);

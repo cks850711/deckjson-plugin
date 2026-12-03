@@ -10,8 +10,10 @@
  * A second press on the same element within 450 ms and 8 px edits its text in place (K13). It is
  * detected by hand: preventDefault() on pointerdown swallows the native dblclick.
  *
+ * A press on a cell of a selected table highlights cells instead (table-cells.ts, K20).
+ *
  * Extension points, filled by later items: double-clicking an image (crop), a chart (data) or a
- * table cell (cell editing); cell selection in a selected table. */
+ * table cell (cell editing). */
 import { groupScale, groupStart, resizeElement, scaleElements, type GroupStart, type ResizableElement } from "../core/model/resize";
 import { BOX_DIRS, groupBBox, marqueeRect, marqueeSelection, pointerDownAction, type Box, type HandleDir } from "../core/model/selection";
 import { moveSelection, type MovedPosition } from "../core/model/snap";
@@ -22,6 +24,7 @@ import type { EditorInstance } from "./instance";
 import { drawMarquee } from "./overlay";
 import { paintPress } from "./painter";
 import { capturePointer, slidePoint, snapGuides } from "./pointer";
+import { attachCellButtons, cellButtonOf, cellSelMove, pressCellButton, startCellSel, type CellDrag } from "./table-cells";
 import { attachTableGrips, DELETE_ROLES, GRIP_ROLES, pressDeleteArea, startTableDrag, tableDragMove, type TableDrag } from "./table-drag";
 import { canEditText, startTextEdit } from "./text-edit";
 
@@ -67,7 +70,8 @@ export type DragState =
 			moved: boolean;
 	  }
 	| HandleDrag
-	| TableDrag;
+	| TableDrag
+	| CellDrag;
 
 /** Id of the page element under the event target, or null for blank space. */
 function hitId(ed: EditorInstance, target: EventTarget | null): string | null {
@@ -150,6 +154,12 @@ function onDown(ed: EditorInstance, e: PointerEvent): void {
 		else if (area) pressDeleteArea(ed, e, area);
 		return;
 	}
+	const cellButton = cellButtonOf(target);
+	if (cellButton) {
+		releaseFocus(ed);
+		pressCellButton(ed, e, cellButton);
+		return;
+	}
 	if (handle || dot) {
 		releaseFocus(ed);
 		if (dot) startAdj(ed, e, dot);
@@ -159,6 +169,7 @@ function onDown(ed: EditorInstance, e: PointerEvent): void {
 	}
 	const hit = hitId(ed, e.target);
 	if (doublePress(ed, e, hit)) return;
+	if (startCellSel(ed, e, hit)) return;
 	const action = pointerDownAction({ hitId: hit, selIds: ed.selIds, elements: ed.elements(), shift: e.shiftKey, meta: e.metaKey, ctrl: e.ctrlKey });
 	if (action.kind === "toggle") {
 		ed.setSelection(action.selection);
@@ -196,6 +207,10 @@ function onMove(ed: EditorInstance, e: PointerEvent): void {
 	}
 	if (d.type === "tcol" || d.type === "trow") {
 		tableDragMove(ed, d, e);
+		return;
+	}
+	if (d.type === "cellsel") {
+		cellSelMove(ed, d, e);
 		return;
 	}
 	const dx = (e.clientX - d.sx) / ed.zoom;
@@ -270,4 +285,5 @@ export function attachCanvas(ed: EditorInstance): void {
 	ed.listen(slide, "pointerup", (e) => onUp(ed, e, true));
 	ed.listen(slide, "pointercancel", (e) => onUp(ed, e, false));
 	attachTableGrips(ed);
+	attachCellButtons(ed);
 }
