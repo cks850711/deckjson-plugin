@@ -90,10 +90,11 @@ export function cellPoint(ed: EditorInstance, id: string, r: number, c: number, 
 	return [left + w * at[0], top + h * at[1]];
 }
 
-export async function open(): Promise<{ ed: EditorInstance; root: HTMLDivElement }> {
+/** Opens an editor on `d` (default: the deck above). */
+export async function open(d: unknown = deck): Promise<{ ed: EditorInstance; root: HTMLDivElement }> {
 	const root = document.createElement("div");
 	document.body.appendChild(root);
-	const ed = await mount(root, { deck: structuredClone(deck), lang: "zh", idPrefix: "t", zoom: 1 });
+	const ed = await mount(root, { deck: structuredClone(d), lang: "zh", idPrefix: "t", zoom: 1 });
 	opened.push(ed);
 	/* happy-dom has no layout: the table boxes get the rectangle their model gives, and the point under
 	   the pointer is the td whose cell block holds it. */
@@ -111,7 +112,7 @@ export async function open(): Promise<{ ed: EditorInstance; root: HTMLDivElement
 	restore.push(() => void Reflect.set(proto, "getBoundingClientRect", rect));
 	const doc = ed.doc as unknown as { elementsFromPoint?: (x: number, y: number) => Element[] };
 	doc.elementsFromPoint = (x, y) => {
-		for (const id of ["ta", "tm"]) {
+		for (const id of ed.elements().filter((e) => e.type === "table").map((e) => e.id)) {
 			const g = geometry(ed, id);
 			const w = g.colW.reduce((s, v) => s + v, 0);
 			const h = g.rowH.reduce((s, v) => s + v, 0);

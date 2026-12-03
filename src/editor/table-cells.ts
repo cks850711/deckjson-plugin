@@ -32,7 +32,7 @@ function nearEdge(box: HTMLElement, x: number, y: number): boolean {
 /** The cell of table `id` under a client position, by the browser's own hit test, so rotation and
  *  zoom need no arithmetic. A cell a merged cell covers has no td: the press lands on the td that
  *  spans it and gives that one's position. */
-function cellAt(ed: EditorInstance, id: string, e: { clientX: number; clientY: number; target: EventTarget | null }): { r: number; c: number } | null {
+export function cellAt(ed: EditorInstance, id: string, e: { clientX: number; clientY: number; target: EventTarget | null }): { r: number; c: number } | null {
 	const box = ed.boxOf(id);
 	/* Without a hit test (a document that does no layout) the element the event went to stands in. */
 	const stack = (ed.doc as Partial<Document>).elementsFromPoint?.(e.clientX, e.clientY) ?? (e.target instanceof ed.win.Element ? [e.target] : []);

@@ -11,7 +11,7 @@ import { commitTextEdit } from "./text-edit";
 /** Arms the painter with the style of the element the panel is showing. */
 export function armPainter(ed: EditorInstance): void {
 	/* Text that is being edited is read back into the deck first, so its style is what is on screen. */
-	if (ed.textEdit) commitTextEdit(ed);
+	if (ed.textEdit || ed.cellEdit) commitTextEdit(ed);
 	const el = panelTarget(ed);
 	if (!el) return;
 	ed.propsState.painter = extractStyle(el);

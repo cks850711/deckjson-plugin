@@ -5,6 +5,7 @@
 import { DIM_UNITS, dimPatch, dimPx, dimStep, dimText, layoutKind, opacityOf, quarterTurn, angleValue, scaleText, SCALE_RANGE, SCALE_STOPS } from "../core/model/layout-props";
 import { centerInStage } from "../core/model/multi-select";
 import { cloneJson } from "../core/model/util";
+import { beforeTableChange } from "./cell-edit";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { fitContent, fitTableRows } from "./fit";
@@ -24,7 +25,9 @@ export function mutate(ed: EditorInstance, fn: (el: Editable) => void, readBack 
 	}
 	const el = panelTarget(ed);
 	if (!el) return;
-	ed.commitUndo();
+	/* A table whose cell is edited: what was typed is read back first (cell-edit.ts). */
+	if (ed.cellEdit) beforeTableChange(ed);
+	else ed.commitUndo();
 	fn(el);
 	void ed.render();
 }

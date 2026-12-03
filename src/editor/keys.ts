@@ -3,6 +3,7 @@
  * to that field and are left alone. */
 import { nudgeOffset } from "../core/model/selection";
 import { deleteSelected, duplicateSelected } from "./actions";
+import { escapeTaken } from "./cell-edit";
 import { closeGallery } from "./gallery";
 import type { EditorInstance } from "./instance";
 import { cancelPainter } from "./painter";
@@ -19,6 +20,8 @@ function inField(ed: EditorInstance): boolean {
 export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	const field = inField(ed);
 	if (e.key === "Escape") {
+		/* The Escape that has just ended the editing of a table cell is that edit's own (the table stays selected). */
+		if (escapeTaken(ed, e)) return true;
 		/* A menu that is open takes the key and nothing else changes (the selection stays). */
 		if (closeGallery(ed) || closePalette(ed)) {
 			e.preventDefault();

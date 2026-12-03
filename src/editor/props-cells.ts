@@ -2,14 +2,17 @@
  * the whole table when nothing is highlighted. Highlighting itself is on the slide (table-cells.ts).
  * Size, bold, italic, colours, alignments and line spacing set the cell's own style; the border
  * buttons draw with the pen (width, colour, dash) on the highlighted range, and the pen alone changes
- * nothing in the deck. The cell tab is for a table that is not being edited in place: the cell
- * editor (K21) brings its own rows for the characters selected inside a cell. */
-import { lineSpacingValue, NUM_FIELDS } from "../core/model/text-props";
+ * nothing in the deck. While one cell is edited in place (K21) the same rows reach that cell, and the
+ * characters selected inside it when there are any (with the rows for superscript, underline,
+ * highlight and clear format, which only exist for characters). */
+import { clearFormat, highlightToggle, probeRun } from "../core/model/cell-text";
+import { lineSpacingValue, NUM_FIELDS, toggleRun, type ToggleKind } from "../core/model/text-props";
 import { mdOptsOf } from "../core/model/text";
 import { BORDER_MODES, applyBorder, penLine, type BorderMode } from "../core/model/table";
-import { anchorCell, scopedCells, setCellStyle, type CellSel } from "../core/model/table-cells";
+import { anchorCell, normalizeCellSel, scopedCells, setCellStyle, type CellSel } from "../core/model/table-cells";
 import { isTableEl } from "../core/model/table-structure";
-import type { TableCell, TableElement } from "../core/model/types";
+import type { Run, TableCell, TableElement } from "../core/model/types";
+import { cellSelection, changeCell, commitCellEdit, formatCellSelection, liveCell } from "./cell-edit";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { mutate } from "./props-layout";
@@ -24,14 +27,42 @@ const tableOf = (ed: EditorInstance): TableElement | null => {
 	return el && isTableEl(el) ? el : null;
 };
 
-/** The highlight of table `el`, or null when nothing in it is highlighted. */
-const selOf = (ed: EditorInstance, el: { id: string }): CellSel | null => (ed.cellSel && ed.cellSel.id === el.id ? ed.cellSel : null);
+/** The cell being edited in place when it is in table `el`, else null. */
+const editedAt = (ed: EditorInstance, el: { id: string }): { r: number; c: number } | null => (ed.cellEdit && ed.cellEdit.id === el.id ? ed.cellEdit : null);
+
+/** The cells the controls reach: the one being edited, else the highlight of table `el` (null: none). */
+const selOf = (ed: EditorInstance, el: Editable): CellSel | null => {
+	const at = editedAt(ed, el);
+	if (at && isTableEl(el)) return normalizeCellSel(el, at.r, at.c, at.r, at.c);
+	return ed.cellSel && ed.cellSel.id === el.id ? ed.cellSel : null;
+};
 
 const firstCell = (ed: EditorInstance, el: Editable): TableCell | undefined => (isTableEl(el) ? anchorCell(el, selOf(ed, el)) : undefined);
 
+/** Whether characters (not just a caret) are selected in the cell being edited. */
+const hasChars = (ed: EditorInstance): boolean => {
+	const s = ed.cellEdit ? cellSelection(ed) : null;
+	return !!s && s.o1 > s.o0;
+};
+
+/** The run of the selected characters while some are selected in the cell being edited, else null. */
+const probeOf = (ed: EditorInstance, el: Editable): Run | null => {
+	const cell = firstCell(ed, el);
+	return cell && editedAt(ed, el) ? probeRun(liveCell(ed, cell), cellSelection(ed)) : null;
+};
+
+/** The size, weight and colour the controls show: of the selected characters, else of the cell. */
+function textStyle(ed: EditorInstance, el: Editable): { sizePt: number; bold: boolean; italic: boolean; color: string } {
+	const src = probeOf(ed, el) ?? firstCell(ed, el);
+	return { sizePt: src?.sizePt || 12, bold: !!src?.bold, italic: !!src?.italic, color: src?.color || "1A1A1A" };
+}
+
 /** What the panel was built from, as far as the cell tab is concerned: the highlight. */
 export function cellKey(ed: EditorInstance, el: Editable): string {
-	return isTableEl(el) && selOf(ed, el) ? JSON.stringify(ed.cellSel) : "";
+	if (!isTableEl(el)) return "";
+	const at = editedAt(ed, el);
+	if (at) return JSON.stringify(["edit", at.r, at.c, hasChars(ed)]);
+	return selOf(ed, el) ? JSON.stringify(ed.cellSel) : "";
 }
 
 const rangeText = (ed: EditorInstance, s: CellSel): string => {
@@ -40,7 +71,7 @@ const rangeText = (ed: EditorInstance, s: CellSel): string => {
 };
 
 /** A line of explanation that says what the highlight is: kept up to date as cells are merged. */
-function scopeNote(b: Builder, role: string, whole: string, some: string): HTMLElement {
+function scopeNote(b: Builder, role: string, whole: string, some: string, edited?: readonly [string, string]): HTMLElement {
 	const note = h(b.ed.doc, "div", { cls: "dje-prop-row" });
 	const text = unit(b, "");
 	text.dataset.role = role;
@@ -48,7 +79,9 @@ function scopeNote(b: Builder, role: string, whole: string, some: string): HTMLE
 	b.syncs.push((_s, el) => {
 		const sel = isTableEl(el) ? selOf(b.ed, el) : null;
 		const n = isTableEl(el) ? scopedCells(el, sel).length : 0;
-		text.textContent = sel ? b.ed.t(some, n, rangeText(b.ed, sel)) : b.ed.t(whole);
+		const at = edited ? editedAt(b.ed, el) : null;
+		if (at && edited) text.textContent = b.ed.t(hasChars(b.ed) ? edited[0] : edited[1], at.r + 1, at.c + 1);
+		else text.textContent = sel ? b.ed.t(some, n, rangeText(b.ed, sel)) : b.ed.t(whole);
 	});
 	return note;
 }
@@ -60,15 +93,15 @@ function pair(b: Builder, role: string, attr: string, items: readonly (readonly 
 function styleRows(b: Builder, st: PropsState): HTMLElement[] {
 	const size = h(b.ed.doc, "input", { cls: "dje-prop-size", role: "font-size", attrs: { type: "number", min: "1", max: String(MAX_SIZE_PT), step: "0.5", title: b.ed.t("字級") } });
 	b.syncs.push((_s, el) => {
-		if (b.ed.doc.activeElement !== size) size.value = String(firstCell(b.ed, el)?.sizePt || 12);
+		if (b.ed.doc.activeElement !== size) size.value = String(textStyle(b.ed, el).sizePt);
 	});
-	const bold = (key: "bold" | "italic", role: string, title: string, text: string): HTMLElement => button(b, { role, title, text, on: (_s, el) => !!firstCell(b.ed, el)?.[key] });
+	const bold = (key: "bold" | "italic", role: string, title: string, text: string): HTMLElement => button(b, { role, title, text, on: (_s, el) => textStyle(b.ed, el)[key] });
 	const none = button(b, { role: "fill-none", title: "無", text: b.ed.t("無"), on: (_s, el) => firstCell(b.ed, el)?.fill == null });
 	return [
 		fieldRow(b, "字級", size, "pt"),
 		fieldRow(b, "行距", numberField(b, "line-spacing", "行距", NUM_FIELDS.lineSpacing, (_s, el) => firstCell(b.ed, el)?.lineSpacing || 1.2), b.ed.t("×字級")),
 		row(b, null, bold("bold", "text-bold", "粗體", "B"), bold("italic", "text-italic", "斜體", "I")),
-		...colorRow(b, st, "text-color", "文字", "文字顏色", (_s, el) => firstCell(b.ed, el)?.color || "1A1A1A"),
+		...colorRow(b, st, "text-color", "文字", "文字顏色", (_s, el) => textStyle(b.ed, el).color),
 		pair(b, "text-align", "data-align", [["left", "左"], ["center", "中"], ["right", "右"]], (c, v) => (c?.align || "left") === v),
 		pair(b, "text-valign", "data-valign", [["top", "上"], ["middle", "中"], ["bottom", "下"]], (c, v) => (c?.valign || "middle") === v),
 		...colorRow(b, st, "fill-color", "底色", "底色", (_s, el) => firstCell(b.ed, el)?.fill ?? undefined, [none]),
@@ -94,12 +127,27 @@ function borderRows(b: Builder, st: PropsState): HTMLElement[] {
 	];
 }
 
+const CHAR_NOTE = "現在改的是格子裡反白的那幾個字（第 {0} 列第 {1} 欄）。字級、粗體、斜體、文字色，還有下面那排「格內文字」，都只套在它們身上；取消反白就回到這一格。";
+const CELL_NOTE = "現在改的是正在編輯的這一格（第 {0} 列第 {1} 欄）。在格子裡反白幾個字，字級、粗體、斜體、文字色就只套那幾個字。";
+
+/** The rows that exist only for characters selected in a cell being edited (K21). */
+function charRows(b: Builder): HTMLElement[] {
+	const on = (key: "sup" | "sub" | "underline" | "strike"): ((s: unknown, el: Editable) => boolean) => (_s, el) => !!probeOf(b.ed, el)?.[key];
+	const tog = (role: string, title: string, text: string, key: "sup" | "sub" | "underline" | "strike"): HTMLElement => button(b, { role, title, text, on: on(key) });
+	return [
+		sub(b, "格內文字（反白處）"),
+		row(b, null, tog("text-sup", "上標", "x²", "sup"), tog("text-sub", "下標", "x₂", "sub"), tog("text-underline", "底線", "U", "underline"), tog("text-strike", "刪除線", "S", "strike")),
+		row(b, null, button(b, { role: "cell-highlight", title: "黃色高亮", text: b.ed.t("高亮"), on: (_s, el) => probeOf(b.ed, el)?.highlight !== undefined }), button(b, { role: "cell-clear-format", title: "把反白處退回整格的樣式", text: b.ed.t("清除格式") })),
+	];
+}
+
 /** The rows of the cell tab. */
-export function cellsRows(b: Builder, st: PropsState, _el: Editable): HTMLElement[] {
+export function cellsRows(b: Builder, st: PropsState, el: Editable): HTMLElement[] {
 	return [
 		sub(b, "儲存格樣式"),
-		scopeNote(b, "cell-scope", "現在改的是整張表。在表格裡拖曳反白幾格，下面的字級、行距、粗斜體、文字色、對齊、底色與框線就只套那幾格。", "現在改的是反白的 {0} 格（{1}）。點畫布別的地方取消反白，就回到整張表。"),
+		scopeNote(b, "cell-scope", "現在改的是整張表。在表格裡拖曳反白幾格，下面的字級、行距、粗斜體、文字色、對齊、底色與框線就只套那幾格。", "現在改的是反白的 {0} 格（{1}）。點畫布別的地方取消反白，就回到整張表。", [CHAR_NOTE, CELL_NOTE]),
 		...styleRows(b, st),
+		...(editedAt(b.ed, el) && hasChars(b.ed) ? charRows(b) : []),
 		...borderRows(b, st),
 		sub(b, "合併"),
 		row(b, null, unit(b, b.ed.t("在表格裡拖曳，反白要合併的那幾格，按反白框旁浮出來的「合併儲存格」。反白單一一個已經合併的格子，那顆鈕會變成「取消合併」。搬動整張表請抓最外圈的邊框。"))),
@@ -108,9 +156,35 @@ export function cellsRows(b: Builder, st: PropsState, _el: Editable): HTMLElemen
 
 /** Changes the cells the style reaches (the highlight, or all) as one undo step and draws again. */
 function onCells(ed: EditorInstance, fn: (cell: TableCell) => void): void {
+	if (ed.cellEdit) {
+		changeCell(ed, (cell) => fn(cell));
+		return;
+	}
 	mutate(ed, (el) => {
 		if (isTableEl(el)) for (const c of scopedCells(el, selOf(ed, el))) fn(c);
 	});
+}
+
+/** Sets a style key on the selected characters while some are selected in the cell being edited, else
+ *  on the cells the controls reach (the edited cell, the highlight, or the table). */
+function setStyle(ed: EditorInstance, key: "bold" | "italic" | "color" | "sizePt", value: boolean | string | number): void {
+	if (ed.cellEdit && formatCellSelection(ed, (r) => void Object.assign(r, { [key]: value }))) return;
+	const md = mdOptsOf(ed.deck);
+	onCells(ed, (c) => setCellStyle(c, key, value, md));
+}
+
+const RUN_TOGGLES: Readonly<Record<string, ToggleKind>> = { "text-underline": "underline", "text-strike": "strike", "text-sup": "sup", "text-sub": "sub" };
+
+/** The buttons that exist only for selected characters. */
+function charPressed(ed: EditorInstance, table: TableElement, role: string): boolean {
+	const probe = probeOf(ed, table);
+	const kind = RUN_TOGGLES[role];
+	if (!kind && role !== "cell-highlight" && role !== "cell-clear-format") return false;
+	if (!probe) return true;
+	if (kind) formatCellSelection(ed, toggleRun(kind, !probe[kind]));
+	else if (role === "cell-highlight") formatCellSelection(ed, highlightToggle(probe.highlight === undefined));
+	else formatCellSelection(ed, clearFormat);
+	return true;
 }
 
 const ALIGNS = ["left", "center", "right"];
@@ -121,12 +195,10 @@ const VALIGNS = ["top", "middle", "bottom"];
 export function cellPressed(ed: EditorInstance, role: string, node: HTMLElement): boolean {
 	const table = tableOf(ed);
 	if (!table) return false;
-	const first = anchorCell(table, selOf(ed, table));
-	const md = mdOptsOf(ed.deck);
+	if (charPressed(ed, table, role)) return true;
 	if (role === "text-bold" || role === "text-italic") {
 		const key = role === "text-bold" ? "bold" : "italic";
-		const v = !first?.[key];
-		onCells(ed, (c) => setCellStyle(c, key, v, md));
+		setStyle(ed, key, !textStyle(ed, table)[key]);
 	} else if (role === "text-align" && ALIGNS.includes(node.dataset.align ?? "")) {
 		const a = node.dataset.align ?? "left";
 		onCells(ed, (c) => void (c.align = a));
@@ -153,9 +225,13 @@ export function cellColor(ed: EditorInstance, role: ColorRole, hex: string | und
 		return true;
 	}
 	if (!tableOf(ed) || (role !== "text-color" && role !== "fill-color")) return false;
-	const md = mdOptsOf(ed.deck);
 	if (role === "fill-color") onCells(ed, (c) => void (c.fill = hex ?? null));
-	else if (hex) onCells(ed, (c) => setCellStyle(c, "color", hex, md));
+	else if (hex) {
+		setStyle(ed, "color", hex);
+		/* The reference ends the edit when a colour is picked (the palette takes the focus for good);
+		   the text boxes keep it (K14). The colour is on the characters before it ends. */
+		if (ed.cellEdit) commitCellEdit(ed, true, false);
+	}
 	return true;
 }
 
@@ -177,11 +253,7 @@ export function cellChange(ed: EditorInstance, node: HTMLInputElement | HTMLSele
 	if (role === "font-size") {
 		const v = Number(node.value);
 		if (!Number.isFinite(v) || v <= 0 || node.value.trim() === "") restore(ed);
-		else {
-			const md = mdOptsOf(ed.deck);
-			const size = Math.min(MAX_SIZE_PT, v);
-			onCells(ed, (c) => setCellStyle(c, "sizePt", size, md));
-		}
+		else setStyle(ed, "sizePt", Math.min(MAX_SIZE_PT, v));
 		return true;
 	}
 	if (role !== "line-spacing") return false;

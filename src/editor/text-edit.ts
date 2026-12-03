@@ -16,6 +16,7 @@ import type { Snapshot } from "../core/model/history";
 import type { Paragraph, PageElement, Run } from "../core/model/types";
 import { cloneJson } from "../core/model/util";
 import { editNode, parasFromDom, readTextSel, styleEmptyParas } from "../core/render/text-dom";
+import { commitCellEdit } from "./cell-edit";
 import type { EditorInstance } from "./instance";
 import { markOverflow } from "./overflow";
 
@@ -147,6 +148,8 @@ export function sync(ed: EditorInstance): void {
 
 /** Ends editing and keeps the text. `redraw` false when the caller draws anyway. */
 export function commitTextEdit(ed: EditorInstance, redraw = true): void {
+	/* A table cell edited in place ends the same way (every caller that ends text editing means it). */
+	if (ed.cellEdit) commitCellEdit(ed, redraw);
 	const te = ed.textEdit;
 	if (!te) return;
 	sync(ed);

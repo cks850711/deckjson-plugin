@@ -12,12 +12,14 @@
  *
  * A press on a cell of a selected table highlights cells instead (table-cells.ts, K20).
  *
- * Extension points, filled by later items: double-clicking an image (crop), a chart (data) or a
- * table cell (cell editing). */
+ * A double-click on a table cell edits its text (cell-edit.ts, K21).
+ *
+ * Extension points, filled by later items: double-clicking an image (crop) or a chart (data). */
 import { groupScale, groupStart, resizeElement, scaleElements, type GroupStart, type ResizableElement } from "../core/model/resize";
 import { BOX_DIRS, groupBBox, marqueeRect, marqueeSelection, pointerDownAction, type Box, type HandleDir } from "../core/model/selection";
 import { moveSelection, type MovedPosition } from "../core/model/snap";
 import { cloneJson } from "../core/model/util";
+import { startCellEditAt } from "./cell-edit";
 import { closeGallery } from "./gallery";
 import { handleMove, startAdj, startLineEnd, type HandleDrag } from "./handles";
 import type { EditorInstance } from "./instance";
@@ -27,6 +29,7 @@ import { capturePointer, slidePoint, snapGuides } from "./pointer";
 import { attachCellButtons, cellButtonOf, cellSelMove, pressCellButton, startCellSel, type CellDrag } from "./table-cells";
 import { attachTableGrips, DELETE_ROLES, GRIP_ROLES, pressDeleteArea, startTableDrag, tableDragMove, type TableDrag } from "./table-drag";
 import { canEditText, startTextEdit } from "./text-edit";
+import { isTableEl } from "../core/model/table-structure";
 
 export { slidePoint };
 
@@ -117,6 +120,7 @@ function doublePress(ed: EditorInstance, e: PointerEvent, id: string | null): bo
 		e.preventDefault();
 		ed.setSelection([el.id]);
 		if (canEditText(el)) startTextEdit(ed, el);
+		else if (isTableEl(el)) startCellEditAt(ed, e, el);
 		return true;
 	}
 	ed.lastPress = { id: el.id, t: e.timeStamp, x: e.clientX, y: e.clientY };

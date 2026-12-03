@@ -11,6 +11,7 @@ import { liveSelection, modelSize, type SelectableElement } from "../core/model/
 import type { CellSel } from "../core/model/table-cells";
 import type { Deck, Page, PageElement } from "../core/model/types";
 import { attachCanvas, type DragState } from "./canvas";
+import { attachCellEdit, cellEditState, cellSelectionChanged, openCellEdit, type CellEdit } from "./cell-edit";
 import { defaultEaFont } from "./env";
 import { translator, uiLang, type Translate } from "./i18n";
 import { attachClipboard } from "./clipboard";
@@ -37,6 +38,8 @@ export interface EditorDebugState {
 	masterEdit: boolean;
 	/** The highlighted cells of the selected table (K20), or null. */
 	cellSel: CellSel | null;
+	/** The table cell being edited in place (K21) and the characters selected in it, or null. */
+	cellEdit: { id: string; r: number; c: number; sel: { o0: number; o1: number } | null } | null;
 }
 
 export class EditorInstance {
@@ -62,6 +65,8 @@ export class EditorInstance {
 	editing: string | null = null;
 	/** State of the in-place text editor while `editing` is set (K13). */
 	textEdit: TextEdit | null = null;
+	/** State of the in-place cell editor while `editing` is a table (K21). */
+	cellEdit: CellEdit | null = null;
 	/** The last press on an element, for detecting a double-click by hand (canvas.ts). */
 	lastPress: { id: string | null; t: number; x: number; y: number } = { id: null, t: 0, x: 0, y: 0 };
 	masterEdit = false;
@@ -105,6 +110,7 @@ export class EditorInstance {
 		attachPages(this);
 		attachCanvas(this);
 		attachTextEdit(this);
+		attachCellEdit(this);
 		attachProps(this);
 		attachClipboard(this);
 		attachImages(this);
@@ -187,6 +193,7 @@ export class EditorInstance {
 		/* The snapshot's deck becomes the live one; the history no longer holds it. */
 		this.editing = null;
 		this.textEdit = null;
+		this.cellEdit = null;
 		this.drag = null;
 		this.deck = s.deck;
 		this.pageId = restoredPage(s);
@@ -247,6 +254,7 @@ export class EditorInstance {
 			if (n.dataset.id !== undefined) this.boxes.set(n.dataset.id, n);
 		}
 		if (this.textEdit) openTextEdit(this);
+		if (this.cellEdit) openCellEdit(this);
 		await drawn;
 		markOverflow(this);
 		this.setSelection(this.selIds);
@@ -277,6 +285,7 @@ export class EditorInstance {
 	 *  in-place text editor (K13) reads the text selection here. */
 	handleSelectionChange(): void {
 		textSelectionChanged(this);
+		cellSelectionChanged(this);
 		syncProps(this);
 	}
 
@@ -289,6 +298,7 @@ export class EditorInstance {
 			textSel: this.textEdit?.sel ? { ...this.textEdit.sel } : null,
 			masterEdit: this.masterEdit,
 			cellSel: this.cellSel ? { ...this.cellSel } : null,
+			cellEdit: cellEditState(this),
 		};
 	}
 
@@ -307,6 +317,7 @@ export class EditorInstance {
 		for (const off of this.cleanup.splice(0)) off();
 		this.drag = null;
 		this.textEdit = null;
+		this.cellEdit = null;
 		this.gallery = null;
 		clearPage(this.layout.host);
 		this.root.removeAttribute("tabindex");
