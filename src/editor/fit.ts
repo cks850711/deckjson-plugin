@@ -2,10 +2,12 @@
  * horizontal text and the width for vertical text. It is measured on a hidden copy drawn on the
  * slide (core render/measure.ts). Pressing it again changes nothing and adds no undo step. */
 import { VERT_MODES } from "../core/model/constants";
+import { fittedRowHeights, isTableEl } from "../core/model/table-structure";
 import { fittedSize } from "../core/model/text-props";
 import { own } from "../core/model/util";
-import { measureText } from "../core/render";
+import { measureTable, measureText } from "../core/render";
 import type { EditorInstance } from "./instance";
+import { panelTarget } from "./props-tabs";
 import { applyBox, formatTarget, sync } from "./text-edit";
 
 const busy = new WeakSet<EditorInstance>();
@@ -27,6 +29,29 @@ export async function fitContent(ed: EditorInstance): Promise<void> {
 			box.w = size.w;
 			box.h = size.h;
 		});
+	} finally {
+		busy.delete(ed);
+	}
+}
+
+/** "Fit rows" of a table (K19): every row gets the height its content needs plus 10 px, so a row can
+ *  get taller or shorter. Rows that already have those heights change nothing: no undo step, no
+ *  redraw. The step is recorded from the state before measuring. */
+export async function fitTableRows(ed: EditorInstance): Promise<void> {
+	const el = panelTarget(ed);
+	const slide = ed.layout.host.firstElementChild;
+	if (!el || !isTableEl(el) || el.locked || !(slide instanceof ed.win.HTMLElement) || busy.has(ed)) return;
+	busy.add(ed);
+	try {
+		const before = ed.snapshot();
+		const opts = { idPrefix: ed.idPrefix, lang: ed.envLang, defaults: ed.defaults };
+		const measured = measureTable(ed.deck, el, slide, opts);
+		if (!measured || ed.isDestroyed() || measured.length !== el.rowH.length) return;
+		const to = fittedRowHeights(measured);
+		if (to.every((h, i) => h === el.rowH[i])) return;
+		ed.commitUndo(before);
+		el.rowH = to;
+		await ed.render();
 	} finally {
 		busy.delete(ed);
 	}

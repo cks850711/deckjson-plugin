@@ -6,9 +6,11 @@
 import { adjDotPoints } from "../core/model/handle-drag";
 import { groupBBox, handleSpec, type Box } from "../core/model/selection";
 import { lineEnds } from "../core/model/shapes";
+import { isTableEl } from "../core/model/table-structure";
 import type { PageElement } from "../core/model/types";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
+import { drawTableGrips } from "./table-grips";
 
 const MULTI_CLASS = "dje-multisel";
 
@@ -48,7 +50,7 @@ function singleBox(ed: EditorInstance, box: HTMLElement, el: PageElement, line: 
 			box.appendChild(dot);
 		});
 	}
-	/* Extension point: column and row handles of tables. */
+	if (isTableEl(el)) drawTableGrips(ed, box, el);
 }
 
 /** Redraws the selection box for the instance's current selection. */

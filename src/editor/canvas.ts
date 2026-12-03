@@ -22,6 +22,7 @@ import type { EditorInstance } from "./instance";
 import { drawMarquee } from "./overlay";
 import { paintPress } from "./painter";
 import { capturePointer, slidePoint, snapGuides } from "./pointer";
+import { attachTableGrips, DELETE_ROLES, GRIP_ROLES, pressDeleteArea, startTableDrag, tableDragMove, type TableDrag } from "./table-drag";
 import { canEditText, startTextEdit } from "./text-edit";
 
 export { slidePoint };
@@ -65,7 +66,8 @@ export type DragState =
 			orig: ResizableElement[];
 			moved: boolean;
 	  }
-	| HandleDrag;
+	| HandleDrag
+	| TableDrag;
 
 /** Id of the page element under the event target, or null for blank space. */
 function hitId(ed: EditorInstance, target: EventTarget | null): string | null {
@@ -140,6 +142,14 @@ function onDown(ed: EditorInstance, e: PointerEvent): void {
 	const target = e.target instanceof ed.win.Element ? e.target : null;
 	const handle = target?.closest<HTMLElement>('[data-role="handle"]');
 	const dot = target?.closest<HTMLElement>('[data-role="adj-handle"]');
+	const grip = target?.closest<HTMLElement>(GRIP_ROLES.map((r) => `[data-role="${r}"]`).join(","));
+	const area = target?.closest<HTMLElement>(DELETE_ROLES.map((r) => `[data-role="${r}"]`).join(","));
+	if (grip || area) {
+		releaseFocus(ed);
+		if (grip) startTableDrag(ed, e, grip);
+		else if (area) pressDeleteArea(ed, e, area);
+		return;
+	}
 	if (handle || dot) {
 		releaseFocus(ed);
 		if (dot) startAdj(ed, e, dot);
@@ -182,6 +192,10 @@ function onMove(ed: EditorInstance, e: PointerEvent): void {
 	}
 	if (d.type === "lineEnd" || d.type === "adj") {
 		handleMove(ed, d, e);
+		return;
+	}
+	if (d.type === "tcol" || d.type === "trow") {
+		tableDragMove(ed, d, e);
 		return;
 	}
 	const dx = (e.clientX - d.sx) / ed.zoom;
@@ -255,4 +269,5 @@ export function attachCanvas(ed: EditorInstance): void {
 	ed.listen(slide, "pointermove", (e) => onMove(ed, e));
 	ed.listen(slide, "pointerup", (e) => onUp(ed, e, true));
 	ed.listen(slide, "pointercancel", (e) => onUp(ed, e, false));
+	attachTableGrips(ed);
 }

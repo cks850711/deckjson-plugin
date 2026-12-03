@@ -12,6 +12,7 @@ import { EFFECT_CHANGES, setShadow } from "./props-effects";
 import { armPainter } from "./painter";
 import { LAYOUT_CHANGES, layoutPressed } from "./props-layout";
 import { MULTI_CHANGES, multiLength, multiPressed } from "./props-multi";
+import { tablePressed } from "./props-table";
 import { SHAPE_CHANGES, setShapeColor, shapePressed } from "./props-shape";
 import type { ColorRole, PanelTab } from "./props-state";
 import { MAX_SIZE_PT, multiTarget } from "./props-tabs";
@@ -29,7 +30,7 @@ const TOGGLES: Readonly<Record<string, ToggleKind>> = {
 };
 
 const COLORS: readonly ColorRole[] = ["text-color", "text-highlight", "outline-color", "glow-color", "shadow-color", "fill-color", "line-color", "grad-stop-color"];
-const TABS: readonly PanelTab[] = ["layout", "content", "paragraph", "effects"];
+const TABS: readonly PanelTab[] = ["layout", "content", "structure", "paragraph", "effects"];
 
 /** Sets the colour that the palette opened by `role` stands for (`index`: which stop of a gradient).
  *  `hex` is undefined for "none". */
@@ -161,6 +162,7 @@ export function pressed(ed: EditorInstance, role: string, node: HTMLElement): bo
 	else if (role === "format-painter") armPainter(ed);
 	else if (shapePressed(ed, role, node)) return true;
 	else if (multiPressed(ed, role, node)) return true;
+	else if (tablePressed(ed, role)) return true;
 	else return layoutPressed(ed, role, node);
 	return true;
 }

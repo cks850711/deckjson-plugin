@@ -7,7 +7,7 @@ import type { PaletteTab } from "./palette";
 import type { Editable } from "./text-edit";
 
 /** The tabs of an element's panel, in the order they are shown. */
-export type PanelTab = "layout" | "content" | "paragraph" | "effects";
+export type PanelTab = "layout" | "content" | "structure" | "paragraph" | "effects";
 
 /** The colour buttons that open the palette; the picked colour goes to the one that opened it. */
 export type ColorRole = "text-color" | "text-highlight" | "outline-color" | "glow-color" | "shadow-color" | "fill-color" | "line-color" | "grad-stop-color";

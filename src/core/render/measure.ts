@@ -1,7 +1,7 @@
 /* Measuring a text box: how big it has to be to hold its text exactly. The box is drawn once more
  * off to the side of the slide, with the measured side left to size itself, and read back. */
 import { VERT_MODES } from "../model/constants";
-import type { TextElement } from "../model/types";
+import type { TableElement, TextElement } from "../model/types";
 import { own } from "../model/util";
 import type { RenderContext } from "./context";
 import { renderEl } from "./element";
@@ -30,6 +30,23 @@ export async function measureTextBox(ctx: RenderContext, e: TextElement, slide: 
 		const w = vertical && txt ? Math.ceil(box.offsetWidth + over(txt.scrollWidth, txt.offsetWidth)) : e.w;
 		const h = !vertical && txt ? Math.ceil(box.offsetHeight + over(txt.scrollHeight, txt.offsetHeight)) : e.h;
 		return { w, h };
+	} finally {
+		box.remove();
+	}
+}
+
+/** What each row of the table `e` needs for its content alone: the table is drawn once more, off to
+ *  the side, with every row set to 1 px (a row is only a minimum, so each grows to its content),
+ *  and the drawn heights are read back. Merged cells count in the row they start in, as drawn.
+ *  Same hidden copy rules as measureTextBox: no `data-id`, hidden, and it is removed again. */
+export function measureTableRows(ctx: RenderContext, e: TableElement, slide: HTMLElement): number[] {
+	const box = renderEl(ctx, { ...e, rowH: e.rowH.map(() => 1) }, "el");
+	box.removeAttribute("data-id");
+	box.classList.add("measuring");
+	box.style.removeProperty("transform"); // a rotated table is measured upright
+	slide.appendChild(box);
+	try {
+		return Array.from(box.querySelectorAll("tr")).map((tr) => tr.offsetHeight);
 	} finally {
 		box.remove();
 	}

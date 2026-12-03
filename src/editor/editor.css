@@ -159,6 +159,71 @@
   box-shadow: 0 0 3px rgba(0, 0, 0, 0.4);
 }
 .deckjson-editor .dje-ah:active { cursor: grabbing; }
+/* The width and height handles of a selected table and the grey delete areas between them (K19);
+   copied from the reference implementation's .tch, .trh, .tcd and .trd. They sit just outside the
+   box's top and left edge. */
+.deckjson-editor .dje-tch {
+  position: absolute;
+  top: -15px;
+  height: 13px;
+  width: 9px;
+  margin-left: -4px;
+  background: rgba(77, 157, 224, 0.35);
+  border-radius: 2px;
+  cursor: col-resize;
+  pointer-events: auto;
+  z-index: 31;
+}
+.deckjson-editor .dje-trh {
+  position: absolute;
+  left: -15px;
+  width: 13px;
+  height: 9px;
+  margin-top: -4px;
+  background: rgba(77, 157, 224, 0.35);
+  border-radius: 2px;
+  cursor: row-resize;
+  pointer-events: auto;
+  z-index: 31;
+}
+.deckjson-editor .dje-tch:hover,
+.deckjson-editor .dje-trh:hover { background: rgba(77, 157, 224, 0.85); }
+.deckjson-editor .dje-tcd {
+  position: absolute;
+  top: -15px;
+  height: 13px;
+  background: rgba(120, 125, 135, 0.15);
+  border-radius: 2px;
+  cursor: pointer;
+  pointer-events: auto;
+  color: transparent;
+  font-size: 9px;
+  line-height: 13px;
+  text-align: center;
+  user-select: none;
+  z-index: 30;
+}
+.deckjson-editor .dje-trd {
+  position: absolute;
+  left: -15px;
+  width: 13px;
+  background: rgba(120, 125, 135, 0.15);
+  border-radius: 2px;
+  cursor: pointer;
+  pointer-events: auto;
+  color: transparent;
+  font-size: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  z-index: 30;
+}
+.deckjson-editor .dje-tcd:hover,
+.deckjson-editor .dje-trd:hover {
+  background: rgba(224, 93, 93, 0.85);
+  color: #fff;
+}
 .deckjson-editor .dje-marquee {
   position: absolute;
   border: 1px solid var(--dje-accent);
