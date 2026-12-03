@@ -55,11 +55,12 @@ export function duplicateSelected(ed: EditorInstance): void {
 /* The page list's changes (K24). Each ends in-place text editing first (the text is part of the state
    to remember), then takes the undo snapshot, then changes the deck. */
 
-/** Adds an empty page at the end and opens it. */
+/** Adds an empty page right after the current page and opens it. */
 export function addNewPage(ed: EditorInstance): void {
 	commitTextEdit(ed, false);
 	ed.commitUndo();
-	ed.openPage(addPage(ed.deck.pages, randomId("p")).id);
+	const at = ed.deck.pages.findIndex((p) => p.id === ed.pageId);
+	ed.openPage(addPage(ed.deck.pages, randomId("p"), at < 0 ? ed.deck.pages.length - 1 : at).id);
 }
 
 /** Copies the page at `index` right after itself and opens the copy. */

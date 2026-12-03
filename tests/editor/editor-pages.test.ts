@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vitest";
 import { mount, type EditorInstance } from "../../src/editor/index";
+import { pageRows } from "../../src/core/model/pages";
 import { installFakeCanvas } from "../core/render-dom";
 
 installFakeCanvas();
@@ -34,6 +35,7 @@ async function open(lang = "zh", d: unknown = deck()): Promise<{ ed: EditorInsta
 const role = (root: Element, r: string) => root.querySelector<HTMLElement>(`[data-role="${r}"]`) as HTMLElement;
 const roles = (root: Element, r: string) => Array.from(root.querySelectorAll<HTMLElement>(`[data-role="${r}"]`));
 const items = (root: Element) => roles(root, "page-item");
+const pageRowsOf = (ed: EditorInstance) => pageRows(ed.deck.pages);
 const order = (ed: EditorInstance) => ed.deck.pages.map((p) => p.id);
 const click = (n: HTMLElement) => n.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -121,19 +123,65 @@ describe("switching pages", () => {
 });
 
 describe("adding, copying and deleting", () => {
-	it("K24 the add button appends an empty page, opens it, and is one undo step", async () => {
+	it("K24 the add button puts an empty page after the current page, opens it, and is one undo step", async () => {
 		const { ed, root } = await open();
 		click(role(root, "add-page"));
 		await tick();
 		expect(ed.deck.pages).toHaveLength(5);
-		const added = ed.deck.pages[4];
+		expect(order(ed).filter((id) => id !== "p1" && id !== "p2" && id !== "p3" && id !== "p4")).toHaveLength(1);
+		const added = ed.deck.pages[1];
+		expect(order(ed)).toEqual(["p1", added?.id, "p2", "p3", "p4"]);
 		expect(added).toMatchObject({ name: "", bg: "FFFFFF", transition: null, elements: [] });
 		expect(ed.debugState().page).toBe(added?.id);
 		expect(items(root)).toHaveLength(5);
 		ed.undo();
 		await tick();
-		expect(ed.deck.pages).toHaveLength(4);
+		expect(order(ed)).toEqual(["p1", "p2", "p3", "p4"]);
 		expect(ed.debugState().page).toBe("p1");
+	});
+
+	it("K24 the add button on a middle page puts the new page right after it", async () => {
+		const { ed, root } = await open();
+		ed.openPage("p3");
+		click(role(root, "add-page"));
+		await tick();
+		const added = ed.deck.pages[3];
+		expect(order(ed)).toEqual(["p1", "p2", "p3", added?.id, "p4"]);
+		expect(ed.debugState().page).toBe(added?.id);
+	});
+
+	it("K24 the add button on the last page puts the new page last", async () => {
+		const { ed, root } = await open();
+		ed.openPage("p4");
+		click(role(root, "add-page"));
+		await tick();
+		const added = ed.deck.pages[4];
+		expect(order(ed)).toEqual(["p1", "p2", "p3", "p4", added?.id]);
+		expect(ed.debugState().page).toBe(added?.id);
+	});
+
+	it("K24 a new page after a section's first page belongs to that section (it has no section of its own)", async () => {
+		const { ed, root } = await open();
+		ed.openPage("p2");
+		click(role(root, "add-page"));
+		await tick();
+		const added = ed.deck.pages[2];
+		expect(added?.section).toBeUndefined();
+		expect(ed.deck.pages[1]?.section).toBe("Part B");
+		const rows = pageRowsOf(ed);
+		expect(rows.map((r) => (r.kind === "section" ? `S:${r.name}` : r.page.id))).toEqual(["p1", "S:Part B", "p2", added?.id, "p3", "S:Part C", "p4"]);
+	});
+
+	it("K24 a new page before a page that starts a section does not become that section's start", async () => {
+		const { ed, root } = await open();
+		ed.openPage("p3");
+		click(role(root, "add-page"));
+		await tick();
+		const added = ed.deck.pages[3];
+		expect(added?.section).toBeUndefined();
+		expect(ed.deck.pages[4]?.section).toBe("Part C");
+		const rows = pageRowsOf(ed);
+		expect(rows.map((r) => (r.kind === "section" ? `S:${r.name}` : r.page.id))).toEqual(["p1", "S:Part B", "p2", "p3", added?.id, "S:Part C", "p4"]);
 	});
 
 	it("K24 the copy button puts a copy right after the page, keeps element ids, and opens the copy", async () => {

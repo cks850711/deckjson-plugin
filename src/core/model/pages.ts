@@ -15,10 +15,11 @@ export function newPage(id: string): Page {
 	return p as unknown as Page;
 }
 
-/** Appends a new empty page and returns it. */
-export function addPage(pages: Page[], id: string): Page {
+/** Puts a new empty page right after the page at `at` (the current page) and returns it. The new page
+ *  has no `section`, so it joins the section of the page before it and never starts one. */
+export function addPage(pages: Page[], id: string, at: number): Page {
 	const page = newPage(id);
-	pages.push(page);
+	pages.splice(at + 1, 0, page);
 	return page;
 }
 

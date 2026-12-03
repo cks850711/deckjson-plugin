@@ -104,8 +104,9 @@ describe("delete, duplicate and the page list actions", () => {
 		const { ed, root } = await open();
 		click(role(root, "add-page"));
 		await tick();
-		expect(ed.deck.pages[2]?.id.startsWith("p")).toBe(true);
-		expect(ed.deck.pages[2]?.id).not.toBe("p");
+		const added = ed.deck.pages.find((p) => p.id === ed.debugState().page);
+		expect(added?.id.startsWith("p")).toBe(true);
+		expect(added?.id).not.toBe("p");
 	});
 
 	it("K24 the page buttons end text editing without a draw of their own", async () => {

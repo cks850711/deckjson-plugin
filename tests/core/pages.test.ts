@@ -13,11 +13,24 @@ describe("K24 new page", () => {
 		expect(newPage("p9")).toEqual({ id: "p9", name: "", bg: "FFFFFF", transition: null, elements: [] });
 	});
 
-	it("K24 adding a page appends it at the end and returns it", () => {
+	it("K24 adding a page puts it right after the given position and returns it", () => {
+		const pages = [page("a"), page("b"), page("c")];
+		const added = addPage(pages, "n", 0);
+		expect(ids(pages)).toEqual(["a", "n", "b", "c"]);
+		expect(pages[1]).toBe(added);
+	});
+
+	it("K24 adding after the last page puts the new page last", () => {
 		const pages = [page("a"), page("b")];
-		const added = addPage(pages, "c");
-		expect(ids(pages)).toEqual(["a", "b", "c"]);
+		const added = addPage(pages, "n", 1);
+		expect(ids(pages)).toEqual(["a", "b", "n"]);
 		expect(pages[2]).toBe(added);
+	});
+
+	it("K24 adding after a position in the middle leaves the others in order", () => {
+		const pages = [page("a"), page("b"), page("c")];
+		addPage(pages, "n", 1);
+		expect(ids(pages)).toEqual(["a", "b", "n", "c"]);
 	});
 });
 
