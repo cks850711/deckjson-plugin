@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { ELLIPSE, cleanUp, els, open, wrap } from "./clipboard-helpers";
 import { file, pasteEvent, useFakeImage, wait } from "./image-helpers";
-import { HTML, HTML_TABLE, PIECES, PLAIN_MARKUP, danger, drop, expectDeckAsBefore, expectNothingRan, hits, json, paste, provoke } from "./paste-html-helpers";
+import { HTML, HTML_TABLE, PIECES, PLAIN_MARKUP, danger, drop, expectDeckAsBefore, expectNothingRan, hits, json, paste, provoke, untilCount } from "./paste-html-helpers";
 import { pick } from "./layout-helpers";
 
 // S03: HTML that arrives on the clipboard from a web page or another program is untrusted. Pasting
@@ -71,26 +71,31 @@ describe("S03 foreign HTML pasted on the slide", () => {
 		await expectNothingRan(marks);
 	});
 
-	it("S03 a table copied from a web page or a spreadsheet is not a native table yet (K23) and is not executed", async () => {
+	it("S03 a table copied from a web page or a spreadsheet becomes a native table (K23) and is not executed", async () => {
 		const h = await open();
-		const before = json(h);
+		const count = els(h.ed).length;
 		const marks = danger();
 		const e = paste(h.root, { "text/html": HTML_TABLE, "text/plain": "A\tB\n1\t2" });
-		await wait(60);
-		expect(e.defaultPrevented).toBe(false);
-		expectDeckAsBefore(h, before, els(h.ed).length);
+		await untilCount(h, count + 1);
+		expect(e.defaultPrevented).toBe(true);
+		expect(els(h.ed)).toHaveLength(count + 1);
+		expect(els(h.ed).at(-1)?.type).toBe("table");
+		expect(json(h)).not.toMatch(/onerror|onload|onclick|<script|<iframe|javascript:|tracker\.example/);
 		await expectNothingRan(marks);
 	});
 
-	it("S03 a table's HTML next to a picture: neither is taken, nothing ran", async () => {
+	it("S03 a table's HTML next to a picture: the table is taken (K23), the picture is not, nothing ran", async () => {
 		const h = await open();
-		const before = json(h);
+		const count = els(h.ed).length;
 		const marks = danger();
 		const e = pasteEvent([file("400x200")], { html: HTML_TABLE, text: "A\tB" });
 		h.root.dispatchEvent(e);
+		await untilCount(h, count + 1);
 		await wait(60);
-		expect(e.defaultPrevented).toBe(false);
-		expectDeckAsBefore(h, before, els(h.ed).length);
+		expect(e.defaultPrevented).toBe(true);
+		expect(els(h.ed)).toHaveLength(count + 1);
+		expect(els(h.ed).at(-1)?.type).toBe("table");
+		expect(json(h)).not.toMatch(/onerror|onload|onclick|<script|<iframe|javascript:|tracker\.example/);
 		await expectNothingRan(marks);
 	});
 

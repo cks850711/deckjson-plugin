@@ -53,9 +53,14 @@ describe("K12 pasting a picture", () => {
 		const h = await open();
 		const e = pasteEvent([file("400x200")], { html: "<table><tr><td>1</td></tr></table>" });
 		h.root.dispatchEvent(e);
+		const start = Date.now();
+		while (els(h.ed).length === 2 && Date.now() - start < 1000) await wait(5);
 		await wait();
-		expect(e.defaultPrevented).toBe(false);
-		expect(els(h.ed)).toHaveLength(2);
+		// Since K23 the table is pasted as a native table; the picture is still not inserted.
+		expect(e.defaultPrevented).toBe(true);
+		expect(els(h.ed)).toHaveLength(3);
+		expect(els(h.ed).at(-1)?.type).toBe("table");
+		expect(els(h.ed).filter((x) => x.type === "image")).toHaveLength(els(h.ed).slice(0, 2).filter((x) => x.type === "image").length);
 	});
 
 	it("K12 pasting into an input field of the panel is left to the field", async () => {

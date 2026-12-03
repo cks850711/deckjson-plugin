@@ -6,12 +6,14 @@
  * is what makes the browser send them to it. Events from a field, or while text is edited in place,
  * belong to the text and are left alone: Mod+C in a text block copies text, not the element. */
 import { PASTE_OFFSET, elementsToClipboard, pastedCopies, pasteClashes, readClipboard } from "../core/model/clipboard";
+import { clipboardHasTable } from "../core/model/image";
 import { stripUnsafeLinks } from "../core/model/link-safety";
 import type { PageElement } from "../core/model/types";
 import { normalizeForView } from "../core/render";
 import { randomId } from "../core/model/util";
 import { deleteSelected } from "./actions";
 import type { EditorInstance } from "./instance";
+import { pasteTableHtml } from "./paste-table";
 
 /** True when the event is meant for something else: text being edited, or a field. */
 function forText(ed: EditorInstance, e: Event): boolean {
@@ -32,14 +34,15 @@ function copyOut(ed: EditorInstance, e: ClipboardEvent): boolean {
 /** Puts the clipboard's elements on the open page, on top, and selects them. The deck as a whole is
  *  normalized afterwards, as when it was opened, and links to scripts, pages and files are taken
  *  off what was pasted; if anything fails the paste is taken back and the deck, the undo history and
- *  the selection are as they were. */
-function pasteElements(ed: EditorInstance, els: PageElement[]): void {
+ *  the selection are as they were. `placed` is for elements that already have their place (a pasted
+ *  table is centred): they are not moved aside for something of the same kind lying there. */
+function pasteElements(ed: EditorInstance, els: PageElement[], placed = false): void {
 	const before = ed.snapshot();
 	const had = ed.elements().length;
 	let copies: PageElement[];
 	let next;
 	try {
-		const offset = pasteClashes(ed.elements(), els) ? PASTE_OFFSET : 0;
+		const offset = !placed && pasteClashes(ed.elements(), els) ? PASTE_OFFSET : 0;
 		copies = pastedCopies(els, offset, { newId: () => randomId("e"), newGroupId: () => randomId("g") });
 		ed.elements().push(...copies);
 		next = normalizeForView(ed.deck, ed.win, { lang: ed.envLang, defaults: ed.defaults }).deck;
@@ -66,7 +69,15 @@ export function attachClipboard(ed: EditorInstance): void {
 		const cd = e.clipboardData;
 		if (e.defaultPrevented || !cd || forText(ed, e)) return;
 		const read = readClipboard(cd.getData("text/plain"));
-		if (read.kind === "none") return;
+		if (read.kind === "none") {
+			/* Elements come first, then a table from html (K23), then a picture (images.ts). The html is taken
+			   as a string now: the clipboard cannot be read once the event is over. */
+			const html = cd.getData("text/html");
+			if (!clipboardHasTable(html)) return;
+			e.preventDefault();
+			void pasteTableHtml(ed, html, (els) => pasteElements(ed, els, true));
+			return;
+		}
 		e.preventDefault();
 		if (read.kind === "refused") ed.services.notify?.(ed.t("貼上的內容太大或層次太深，沒有貼上"));
 		else pasteElements(ed, read.elements);

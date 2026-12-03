@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { ELLIPSE, cleanUp, els, open, role, wrap } from "./clipboard-helpers";
 import type { Harness } from "./clipboard-helpers";
 import { dbl } from "./format-helpers";
-import { HTML, HTML_TABLE, PIECES, PLAIN_MARKUP, danger, drop, expectNothingRan, hits, json, paste, provoke, tickMs } from "./paste-html-helpers";
+import { HTML, HTML_TABLE, PIECES, PLAIN_MARKUP, danger, drop, expectNothingRan, hits, json, paste, provoke, tickMs, untilCount } from "./paste-html-helpers";
 import { enter, pick, tab } from "./layout-helpers";
 import { file, pasteEvent, useFakeImage, wait } from "./image-helpers";
 
@@ -129,18 +129,22 @@ describe("S03 pasting while text is edited in place", () => {
 });
 
 describe("S03 pasting into a table", () => {
-	it("S03 HTML pasted onto a selected table, or into a cell if one can be edited, puts nothing into the deck", async () => {
+	it("S03 HTML pasted onto a selected table adds one new native table (K23), copies nothing that runs, and nothing ran", async () => {
 		const h = await open();
 		await pick(h.root, "tb1");
-		// Cells cannot be edited yet (K19); if a later change makes them editable, the editable node is pasted into too.
-		await dbl(h.root, "tb1");
 		const marks = danger();
-		const before = json(h);
-		const targets: Element[] = [h.root, ...Array.from(h.root.querySelectorAll('.el[data-id="tb1"], .el[data-id="tb1"] td, [contenteditable="true"]'))];
-		for (const at of targets) paste(at, { "text/html": HTML_TABLE + HTML });
+		const before = els(h.ed);
+		const count = before.length;
+		const at = h.root.querySelector('.el[data-id="tb1"] td') ?? h.root;
+		paste(at, { "text/html": HTML_TABLE + HTML });
+		await untilCount(h, count + 1);
 		await tickMs();
-		expect(json(h)).toBe(before);
+		expect(els(h.ed)).toHaveLength(count + 1);
+		expect(els(h.ed).at(-1)?.type).toBe("table");
+		expect(JSON.stringify(els(h.ed).find((x) => x.id === "tb1"))).toBe(JSON.stringify(before.find((x) => x.id === "tb1")));
+		expect(json(h)).not.toMatch(/onerror|onload|onclick|<script|<iframe|javascript:|tracker\.example/);
 		await expectNothingRan(marks);
+		// HTML pasted while a cell is edited (K21) takes only the plain text: tests/editor/editor-cell-edit.test.ts.
 	});
 });
 

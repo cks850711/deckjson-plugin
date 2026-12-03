@@ -261,4 +261,7 @@ export const EN: LanguagePack = {
 	"肘形連接線": "Elbow connector",
 	"肘形箭頭": "Elbow arrow",
 	"肘形雙箭頭": "Elbow double arrow",
+	"這個表格讀不出來，沒有貼上": "This table could not be read and was not pasted",
+	"貼上的表格太大，沒有貼上": "The pasted table is too large and was not pasted",
+	"有 {0} 張格內圖片沒有收進來：只收內嵌在表格裡的圖片，連到網址的圖片不會去下載": "{0} picture(s) in the cells were left out: only pictures embedded in the table are taken; pictures that point to an address are not downloaded",
 };

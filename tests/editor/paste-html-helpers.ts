@@ -58,6 +58,13 @@ export function drop(data: Record<string, string>, type: "dragover" | "drop" = "
 
 export const tickMs = (ms = 30): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
+/** Waits until the deck's page holds `count` elements, or `settle` ms: a pasted table (K23) is measured
+ *  asynchronously before it is inserted. */
+export async function untilCount(h: Harness, count: number, settle = 1000): Promise<void> {
+	const start = Date.now();
+	while (els(h.ed).length !== count && Date.now() - start < settle) await tickMs(5);
+}
+
 /** Everything that must hold after a foreign HTML went by: nothing ran, nothing was asked for, no
  *  node or attribute that can run or load was added, and no event attribute exists anywhere. */
 export async function expectNothingRan(before: string[], provoking = true): Promise<void> {
