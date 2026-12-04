@@ -6,10 +6,11 @@ import { h } from "./dom";
 import { toggleGallery } from "./gallery";
 import { toggleLayers } from "./layers";
 import { openJsonView } from "./json-view";
+import { openSnapshot } from "./snapshot";
 import type { EditorInstance } from "./instance";
 
 export function buildToolbar(ed: EditorInstance): void {
-	const buttons: [role: string, label: string, run: () => void][] = [
+	const buttons: [role: string, label: string, run: () => void, tip?: string][] = [
 		["add-text", "插入文字", () => insertText(ed)],
 		["add-table", "插入表格", () => insertTable(ed)],
 		["add-image", "插入圖片", () => void pickImage(ed)],
@@ -17,10 +18,11 @@ export function buildToolbar(ed: EditorInstance): void {
 		["add-chart", "插入圖表", () => insertChart(ed)],
 		["layers-toggle", "圖層", () => toggleLayers(ed)],
 		["json-open", "JSON", () => openJsonView(ed)],
+		["snap-open", "快照", () => openSnapshot(ed), "快照匯出 PNG／JPG"],
 	];
-	for (const [role, label, run] of buttons) {
-		const title = ed.t(label);
-		const b = h(ed.doc, "button", { cls: "dje-tb", role, text: title, attrs: { title, type: "button" } });
+	for (const [role, label, run, tip] of buttons) {
+		const text = ed.t(label);
+		const b = h(ed.doc, "button", { cls: "dje-tb", role, text, attrs: { title: tip ? ed.t(tip) : text, type: "button" } });
 		ed.listen(b, "click", run);
 		ed.layout.toolbar.appendChild(b);
 	}

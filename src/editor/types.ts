@@ -9,6 +9,9 @@ export interface EditorServices {
 	confirm?(message: string): Promise<boolean>;
 	/** Shows a short message to the user. */
 	notify?(message: string): void;
+	/** Hands a file the editor made (a snapshot picture, a zip of them, K40) to the shell, which decides where
+	 *  it goes (Obsidian writes it into the vault). The editor never starts a browser download itself. */
+	saveFile?(name: string, data: Blob): Promise<void> | void;
 	/** The grid settings changed (K30): the shell keeps them and gives them back as `settings.grid` the next
 	 *  time an editor is mounted. Called with a copy, after every change and never at mount. */
 	saveGrid?(grid: GridSettings): void;

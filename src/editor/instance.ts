@@ -20,6 +20,7 @@ import { attachImages } from "./images";
 import { newJsonState, type JsonState } from "./json-state";
 import { attachJsonView } from "./json-view";
 import { attachPageJson, syncPageJson } from "./page-json";
+import { attachSnapshot } from "./snapshot";
 import { attachTemplates } from "./templates";
 import { attachGrid, drawGrid, gridSnapshot, newGridState, type GridState } from "./grid";
 import { attachLayers, destroyLayers, drawLayers, newLayersState, type LayersState } from "./layers";
@@ -142,6 +143,7 @@ export class EditorInstance {
 		attachPageJson(this);
 		attachJsonView(this);
 		attachTemplates(this);
+		attachSnapshot(this);
 		/* A paste goes to the focused node, so the editor has to be able to hold focus itself. */
 		root.tabIndex = -1;
 	}

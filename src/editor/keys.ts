@@ -9,6 +9,7 @@ import { closeJsonView, jsonViewOpen } from "./json-view";
 import type { EditorInstance } from "./instance";
 import { cancelPainter } from "./painter";
 import { closePalette } from "./props";
+import { closeSnapshot, snapshotOpen } from "./snapshot";
 import { closeTemplates, templatesOpen } from "./templates";
 import { formatKey } from "./text-edit";
 
@@ -21,8 +22,8 @@ function inField(ed: EditorInstance): boolean {
 
 /** What Escape does, first match wins; false when none of it applies and the key is left to the shell. */
 function escapeKey(ed: EditorInstance, e: KeyboardEvent, field: boolean): boolean {
-	/* The whole-deck dialog and the template library are on top of everything else. */
-	if (closeJsonView(ed) || closeTemplates(ed)) {
+	/* The whole-deck dialog, the template library and the snapshot dialog are on top of everything else. */
+	if (closeJsonView(ed) || closeTemplates(ed) || closeSnapshot(ed)) {
 		e.preventDefault();
 		return true;
 	}
@@ -47,8 +48,8 @@ function escapeKey(ed: EditorInstance, e: KeyboardEvent, field: boolean): boolea
 export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	const field = inField(ed);
 	if (e.key === "Escape") return escapeKey(ed, e, field);
-	/* While the whole-deck dialog or the template library is open the slide's keys (delete, arrows) are not the slide's. */
-	if (jsonViewOpen(ed) || templatesOpen(ed)) return false;
+	/* While a dialog is open the slide's keys (delete, arrows) are not the slide's. */
+	if (jsonViewOpen(ed) || templatesOpen(ed) || snapshotOpen(ed)) return false;
 	/* Bold and italic while the text is edited: the shell may deliver the key before the text block
 	 * sees it, so it is taken here too (text-edit.ts applies it once). */
 	if (formatKey(ed, e)) return true;
