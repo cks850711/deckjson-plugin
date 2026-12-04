@@ -10,6 +10,7 @@
 import type { Deck } from "../core/model/types";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
+import { pageJsonButton } from "./page-json";
 import { sub } from "./props-tabs";
 import { button, row, unit, type Builder } from "./props-widgets";
 import { commitTextEdit } from "./text-edit";
@@ -92,5 +93,7 @@ export function masterRows(b: Builder): HTMLElement[] {
 		row(b, null, unit(b, t("正在編輯母版。這裡放的元素會出現在每一頁，一般工具全部照用，點任何一個母版元素就能在這裡改它的屬性。"))),
 		row(b, null, unit(b, t("底色、背景圖、備忘稿、章節這些屬於個別頁面，母版模式下改不到。整份簡報的設定請按工具列的全簡報設定。"))),
 		row(b, null, button(b, { role: "master-panel-done", title: "離開母版編輯", text: t("完成，回到頁面") })),
+		sub(b, "動作"),
+		row(b, null, pageJsonButton(b)),
 	];
 }

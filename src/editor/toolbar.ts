@@ -5,6 +5,7 @@ import { pickImage } from "./images";
 import { h } from "./dom";
 import { toggleGallery } from "./gallery";
 import { toggleLayers } from "./layers";
+import { openJsonView } from "./json-view";
 import type { EditorInstance } from "./instance";
 
 export function buildToolbar(ed: EditorInstance): void {
@@ -15,6 +16,7 @@ export function buildToolbar(ed: EditorInstance): void {
 		["add-shape", "插入形狀", () => toggleGallery(ed)],
 		["add-chart", "插入圖表", () => insertChart(ed)],
 		["layers-toggle", "圖層", () => toggleLayers(ed)],
+		["json-open", "JSON", () => openJsonView(ed)],
 	];
 	for (const [role, label, run] of buttons) {
 		const title = ed.t(label);

@@ -5,6 +5,7 @@ import { nudgeOffset } from "../core/model/selection";
 import { deleteSelected, duplicateSelected } from "./actions";
 import { escapeTaken } from "./cell-edit";
 import { closeGallery } from "./gallery";
+import { closeJsonView, jsonViewOpen } from "./json-view";
 import type { EditorInstance } from "./instance";
 import { cancelPainter } from "./painter";
 import { closePalette } from "./props";
@@ -17,26 +18,36 @@ function inField(ed: EditorInstance): boolean {
 	return /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || (a instanceof ed.win.HTMLElement && a.isContentEditable);
 }
 
-export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
-	const field = inField(ed);
-	if (e.key === "Escape") {
-		/* The Escape that has just ended the editing of a table cell is that edit's own (the table stays selected). */
-		if (escapeTaken(ed, e)) return true;
-		/* A menu that is open takes the key and nothing else changes (the selection stays). */
-		if (closeGallery(ed) || closePalette(ed)) {
-			e.preventDefault();
-			return true;
-		}
-		/* An armed format painter is put down first; the selection stays (K28). */
-		if (cancelPainter(ed)) {
-			e.preventDefault();
-			return true;
-		}
-		if (field || !ed.selIds.length) return false;
+/** What Escape does, first match wins; false when none of it applies and the key is left to the shell. */
+function escapeKey(ed: EditorInstance, e: KeyboardEvent, field: boolean): boolean {
+	/* The whole-deck dialog is on top of everything else. */
+	if (closeJsonView(ed)) {
 		e.preventDefault();
-		ed.setSelection([]);
 		return true;
 	}
+	/* The Escape that has just ended the editing of a table cell is that edit's own (the table stays selected). */
+	if (escapeTaken(ed, e)) return true;
+	/* A menu that is open takes the key and nothing else changes (the selection stays). */
+	if (closeGallery(ed) || closePalette(ed)) {
+		e.preventDefault();
+		return true;
+	}
+	/* An armed format painter is put down first; the selection stays (K28). */
+	if (cancelPainter(ed)) {
+		e.preventDefault();
+		return true;
+	}
+	if (field || !ed.selIds.length) return false;
+	e.preventDefault();
+	ed.setSelection([]);
+	return true;
+}
+
+export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
+	const field = inField(ed);
+	if (e.key === "Escape") return escapeKey(ed, e, field);
+	/* While the whole-deck dialog is open the slide's keys (delete, arrows) are not the slide's. */
+	if (jsonViewOpen(ed)) return false;
 	/* Bold and italic while the text is edited: the shell may deliver the key before the text block
 	 * sees it, so it is taken here too (text-edit.ts applies it once). */
 	if (formatKey(ed, e)) return true;

@@ -41,7 +41,7 @@ const pastable = (x: unknown): x is Rec => isObj(x) && !!own(PASTABLE, x.type);
 
 /** True when `root` has more than `max` levels of arrays and objects. Level by level with no
  *  recursion, so the depth being measured cannot overflow the stack. */
-function tooDeep(root: unknown, max: number): boolean {
+export function tooDeep(root: unknown, max: number): boolean {
 	let level: unknown[] = [root];
 	for (let depth = 1; level.length; depth++) {
 		if (depth > max) return true;

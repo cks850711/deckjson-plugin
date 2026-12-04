@@ -17,6 +17,9 @@ import { defaultEaFont } from "./env";
 import { translator, uiLang, type Translate } from "./i18n";
 import { attachClipboard } from "./clipboard";
 import { attachImages } from "./images";
+import { newJsonState, type JsonState } from "./json-state";
+import { attachJsonView } from "./json-view";
+import { attachPageJson, syncPageJson } from "./page-json";
 import { attachGrid, drawGrid, gridSnapshot, newGridState, type GridState } from "./grid";
 import { attachLayers, destroyLayers, drawLayers, newLayersState, type LayersState } from "./layers";
 import { handleKey } from "./keys";
@@ -91,6 +94,8 @@ export class EditorInstance {
 	readonly pagesState: PagesState = newPagesState();
 	/** What the layer panel keeps between draws (K27). */
 	readonly layersState: LayersState = newLayersState();
+	/** The page JSON panel and the whole-deck dialog (K38). */
+	readonly jsonState: JsonState = newJsonState();
 	/** The zoom and what the view follows (K30). */
 	readonly viewState: ViewState;
 	/** The grid's settings and its panel (K30). */
@@ -133,6 +138,8 @@ export class EditorInstance {
 		attachClipboard(this);
 		attachImages(this);
 		attachLayers(this);
+		attachPageJson(this);
+		attachJsonView(this);
 		/* A paste goes to the focused node, so the editor has to be able to hold focus itself. */
 		root.tabIndex = -1;
 	}
@@ -176,6 +183,7 @@ export class EditorInstance {
 		drawSelection(this);
 		drawProps(this);
 		drawLayers(this);
+		syncPageJson(this);
 	}
 
 	boxOf(id: string): HTMLElement | undefined {

@@ -4,6 +4,7 @@
 import { sub } from "./props-tabs";
 import { button, row, type Builder } from "./props-widgets";
 import { h } from "./dom";
+import { pageJsonButton } from "./page-json";
 import type { Editable } from "./text-edit";
 
 export function footRows(b: Builder, el: Editable): HTMLElement[] {
@@ -14,5 +15,5 @@ export function footRows(b: Builder, el: Editable): HTMLElement[] {
 		hint.hidden = ed.propsState.painter === null;
 	});
 	const dissolve = el.groupId ? [button(b, { role: "ungroup", title: "解散群組", text: ed.t("解散群組") })] : [];
-	return [sub(b, "動作"), row(b, null, brush, ...dissolve), hint];
+	return [sub(b, "動作"), row(b, null, brush, ...dissolve, pageJsonButton(b)), hint];
 }

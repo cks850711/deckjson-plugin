@@ -14,6 +14,7 @@ import { h } from "./dom";
 import { decodeSize, readDataUrl } from "./images";
 import type { EditorInstance } from "./instance";
 import type { PropsState } from "./props-state";
+import { pageJsonButton } from "./page-json";
 import { colorRow, sub } from "./props-tabs";
 import { button, checkField, row, textField, unit, type Builder } from "./props-widgets";
 
@@ -55,8 +56,12 @@ function notesSection(b: Builder): HTMLElement[] {
 	return [sub(b, "備忘稿"), row(b, null, notes)];
 }
 
+function actionSection(b: Builder): HTMLElement[] {
+	return [sub(b, "動作"), row(b, null, pageJsonButton(b))];
+}
+
 /** The sections of the page panel, top to bottom. */
-export const PAGE_SECTIONS: readonly PageSection[] = [styleSection, flagsSection, sectionSection, notesSection];
+export const PAGE_SECTIONS: readonly PageSection[] = [styleSection, flagsSection, sectionSection, notesSection, actionSection];
 
 /** The rows of the page panel for the page that is open. */
 export const pageRows = (b: Builder, st: PropsState): HTMLElement[] => PAGE_SECTIONS.flatMap((s) => s(b, st));
