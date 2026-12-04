@@ -14,6 +14,7 @@ import { layoutKind, isDimUnit } from "../core/model/layout-props";
 import { isLineEl } from "../core/model/shapes";
 import { panelRun, type PanelRun } from "../core/model/runs";
 import type { EditorInstance } from "./instance";
+import { masterRows } from "./master";
 import { isPaletteTab, syncCode, typedColor } from "./palette";
 import { CHANGES, isColorRole, isTab, pressed, setColor, setSize } from "./props-actions";
 import { cellChange, cellKey, cellsRows } from "./props-cells";
@@ -66,14 +67,19 @@ function buildMulti(ed: EditorInstance, els: Editable[]): PanelSync {
 	};
 }
 
-/** The page panel: what nothing selected shows. A master being edited has none. */
+/** The key of the panel a master being edited shows while nothing is selected (K26). */
+const MASTER_KEY = "master";
+
+/** The page panel: what nothing selected shows. A master being edited has the master's own (K26). */
 function drawPage(ed: EditorInstance): void {
 	const st = ed.propsState;
 	if (ed.masterEdit) {
-		if (st.sync) ed.layout.props.replaceChildren();
-		st.sync = null;
-		st.key = "";
 		st.palette = null;
+		if (st.key === MASTER_KEY && st.sync) return;
+		const b: Builder = { ed, syncs: [] };
+		ed.layout.props.replaceChildren(...masterRows(b));
+		st.sync = () => undefined;
+		st.key = MASTER_KEY;
 		return;
 	}
 	if (st.palette && st.palette.role !== "page-bg-color") st.palette = null;

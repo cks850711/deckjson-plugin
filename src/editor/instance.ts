@@ -18,6 +18,7 @@ import { attachClipboard } from "./clipboard";
 import { attachImages } from "./images";
 import { handleKey } from "./keys";
 import { applyStage, buildLayout, type Layout } from "./layout";
+import { attachMaster, drawMaster, masterView } from "./master";
 import { drawSelection } from "./overlay";
 import { markOverflow } from "./overflow";
 import { thumbsSettled } from "./page-thumbs";
@@ -108,6 +109,7 @@ export class EditorInstance {
 		this.layout = buildLayout(root, this.t);
 		buildToolbar(this);
 		attachPages(this);
+		attachMaster(this);
 		attachCanvas(this);
 		attachTextEdit(this);
 		attachCellEdit(this);
@@ -202,10 +204,29 @@ export class EditorInstance {
 		void this.render();
 	}
 
-	/** Opens another page: ends editing the master, clears the selection and text editing. */
+	/** Switches master editing on or off: ends text editing first (the text belongs to the elements being
+	 *  left), makes sure the deck has a master, and clears the selection, the cell highlight and the
+	 *  palette. `draw` false when the caller draws anyway. */
+	setMasterEdit(on: boolean, draw = true): void {
+		commitTextEdit(this, false);
+		this.masterEdit = on;
+		if (on && !this.deck.master) this.deck.master = { on: false, flatten: false, elements: [] };
+		this.drag = null;
+		this.cellSel = null;
+		this.propsState.palette = null;
+		this.selIds = [];
+		if (draw) void this.render();
+	}
+
+	/** Opens another page: ends editing the master, clears the selection and text editing. Opening the
+	 *  page that is already open also ends master editing and shows that page. */
 	openPage(id: string): void {
-		if (this.masterEdit) this.masterEdit = false;
-		if (id === this.pageId || !this.deck.pages.some((p) => p.id === id)) return;
+		const leaving = this.masterEdit;
+		if (leaving) this.setMasterEdit(false, false);
+		if (id === this.pageId || !this.deck.pages.some((p) => p.id === id)) {
+			if (leaving) void this.render();
+			return;
+		}
 		/* Commit first: an equation paragraph must be folded back from its $$source$$ text. */
 		commitTextEdit(this, false);
 		this.pageId = id;
@@ -249,7 +270,8 @@ export class EditorInstance {
 		/* renderPage() builds the slide before its first await (it then waits for fonts, images and
 		   charts), so the new text block is taken over here at once: keys typed while the page
 		   finishes loading must reach the new block, not the replaced one. */
-		const drawn = renderPage(this.deck, this.pageIndex(), this.layout.host, opts);
+		const view = this.masterEdit ? masterView(this.deck, this.pageIndex()) : this.deck;
+		const drawn = renderPage(view, this.pageIndex(), this.layout.host, opts);
 		/* Master elements are drawn under the page's own, not selectable; the mark lets tests and the
 		   layer panel tell them apart. */
 		for (const n of Array.from(this.layout.host.querySelectorAll<HTMLElement>(".mel"))) n.dataset.master = "true";
@@ -263,6 +285,7 @@ export class EditorInstance {
 		markOverflow(this);
 		this.setSelection(this.selIds);
 		drawPages(this);
+		drawMaster(this);
 	}
 
 	/** Moves and sizes the drawn boxes of `els` to their current x, y, w and h without redrawing the

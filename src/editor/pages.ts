@@ -11,6 +11,7 @@ import type { Page } from "../core/model/types";
 import { addNewPage, copyPageAt, deletePageAt } from "./actions";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
+import { buildMasterItem, drawMasterItem } from "./master";
 import { attachPageDrag, endPageDrag, type PageDrag } from "./page-drag";
 import { dropThumb, newThumbQueue, scheduleThumbs, sizeThumb, type ThumbNode, type ThumbQueue } from "./page-thumbs";
 
@@ -30,12 +31,14 @@ export interface PagesState {
 	bars: Map<string, HTMLElement>;
 	queue: ThumbQueue;
 	add: HTMLElement | null;
+	/** The master button under the list (K26). */
+	master: HTMLElement | null;
 	drag: PageDrag | null;
 	/** Set when a drag ended: the click that follows it must not open a page. */
 	swallowClick: boolean;
 }
 
-export const newPagesState = (): PagesState => ({ nodes: new Map(), bars: new Map(), queue: newThumbQueue(), add: null, drag: null, swallowClick: false });
+export const newPagesState = (): PagesState => ({ nodes: new Map(), bars: new Map(), queue: newThumbQueue(), add: null, master: null, drag: null, swallowClick: false });
 
 function buildRow(ed: EditorInstance, page: Page): RowNode {
 	const doc = ed.doc;
@@ -84,6 +87,9 @@ function sectionBar(ed: EditorInstance, name: string, index: number): HTMLElemen
 export function drawPages(ed: EditorInstance): void {
 	const st = ed.pagesState;
 	st.add ??= h(ed.doc, "button", { cls: "dje-add-page", role: "add-page", text: ed.t("＋ 新頁"), attrs: { type: "button" } });
+	const master = (st.master ??= buildMasterItem(ed));
+	if (master.parentElement !== ed.layout.masterSlot) ed.layout.masterSlot.replaceChildren(master);
+	drawMasterItem(ed, master);
 	const live = new Set(ed.deck.pages.map((p) => p.id));
 	for (const [id, row] of st.nodes) {
 		if (live.has(id)) continue;
