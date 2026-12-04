@@ -23,6 +23,11 @@ export function addPage(pages: Page[], id: string, at: number): Page {
 	return page;
 }
 
+/** Puts `list` in order right after the page at `at` (the current page); past the end they go last. */
+export function insertPages(pages: Page[], at: number, list: readonly Page[]): void {
+	pages.splice(at + 1, 0, ...list);
+}
+
 /** Puts a deep copy of the page at `index` right after it, with page id `id`; null when there is no
  *  such page. Everything else is copied, including the section name, the name and the not-shown flag. */
 export function copyPage(pages: Page[], index: number, id: string): Page | null {

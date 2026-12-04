@@ -13,7 +13,7 @@ import type { EditorInstance } from "./instance";
 import { jsonErrorText } from "./json-errors";
 
 /** Ends everything that points into the elements about to be replaced: text editing, a drag, a cell highlight. */
-function resetEditing(ed: EditorInstance): void {
+export function resetEditing(ed: EditorInstance): void {
 	ed.editing = null;
 	ed.textEdit = null;
 	ed.cellEdit = null;
@@ -22,7 +22,7 @@ function resetEditing(ed: EditorInstance): void {
 	ed.selIds = [];
 }
 
-const normalize = (ed: EditorInstance, raw: unknown): Deck => normalizeForView(raw, ed.win, { lang: ed.envLang, defaults: ed.defaults }).deck;
+export const normalize = (ed: EditorInstance, raw: unknown): Deck => normalizeForView(raw, ed.win, { lang: ed.envLang, defaults: ed.defaults }).deck;
 
 const fail = (ed: EditorInstance, prefix: string, err: unknown): false => {
 	ed.services.notify?.(ed.t(prefix, jsonErrorText(ed, err)));

@@ -1055,3 +1055,15 @@
   font-size: 11px;
   opacity: 0.7;
 }
+.deckjson-editor .dje-tpl-box {
+  width: min(480px, 92vw);
+}
+.deckjson-editor .dje-tpl-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0 10px;
+}
+.deckjson-editor .dje-tpl-option {
+  padding: 8px 14px;
+}

@@ -14,9 +14,11 @@ import { h } from "./dom";
 import { decodeSize, readDataUrl } from "./images";
 import type { EditorInstance } from "./instance";
 import type { PropsState } from "./props-state";
+import { mergeDeck } from "./merge";
 import { pageJsonButton } from "./page-json";
 import { colorRow, sub } from "./props-tabs";
 import { button, checkField, row, textField, unit, type Builder } from "./props-widgets";
+import { openTemplates } from "./templates";
 
 type PageSection = (b: Builder, st: PropsState) => HTMLElement[];
 
@@ -56,12 +58,19 @@ function notesSection(b: Builder): HTMLElement[] {
 	return [sub(b, "備忘稿"), row(b, null, notes)];
 }
 
+function templateSection(b: Builder): HTMLElement[] {
+	return [
+		sub(b, "範本與合併"),
+		row(b, null, button(b, { role: "template-open", title: "插入版型頁", text: b.ed.t("套範本") }), button(b, { role: "merge-deck", title: "把另一份 .deck 的頁附加進來", text: b.ed.t("合併簡報") })),
+	];
+}
+
 function actionSection(b: Builder): HTMLElement[] {
 	return [sub(b, "動作"), row(b, null, pageJsonButton(b))];
 }
 
 /** The sections of the page panel, top to bottom. */
-export const PAGE_SECTIONS: readonly PageSection[] = [styleSection, flagsSection, sectionSection, notesSection, actionSection];
+export const PAGE_SECTIONS: readonly PageSection[] = [styleSection, flagsSection, sectionSection, notesSection, templateSection, actionSection];
 
 /** The rows of the page panel for the page that is open. */
 export const pageRows = (b: Builder, st: PropsState): HTMLElement[] => PAGE_SECTIONS.flatMap((s) => s(b, st));
@@ -119,6 +128,8 @@ async function pickBackground(ed: EditorInstance): Promise<void> {
 export function pagePressed(ed: EditorInstance, role: string): boolean {
 	if (role === "page-bg-image") void pickBackground(ed);
 	else if (role === "page-bg-clear") void change(ed, clearPageBgImage);
+	else if (role === "template-open") openTemplates(ed);
+	else if (role === "merge-deck") void mergeDeck(ed);
 	else return false;
 	return true;
 }
