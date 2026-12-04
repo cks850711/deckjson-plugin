@@ -6,6 +6,7 @@
 import { clearPage, normalizeForView, renderPage } from "../core/render";
 import { cloneJson } from "../core/model/util";
 import { UndoHistory, restoredPage, takeSnapshot, type Snapshot } from "../core/model/history";
+import type { GridSettings } from "../core/model/grid";
 import type { TextSel } from "../core/model/runs";
 import { liveSelection, modelSize, type SelectableElement } from "../core/model/selection";
 import type { CellSel } from "../core/model/table-cells";
@@ -16,9 +17,10 @@ import { defaultEaFont } from "./env";
 import { translator, uiLang, type Translate } from "./i18n";
 import { attachClipboard } from "./clipboard";
 import { attachImages } from "./images";
+import { attachGrid, drawGrid, gridSnapshot, newGridState, type GridState } from "./grid";
 import { attachLayers, destroyLayers, drawLayers, newLayersState, type LayersState } from "./layers";
 import { handleKey } from "./keys";
-import { applyStage, buildLayout, type Layout } from "./layout";
+import { buildLayout, type Layout } from "./layout";
 import { attachMaster, drawMaster, masterView } from "./master";
 import { drawSelection } from "./overlay";
 import { markOverflow } from "./overflow";
@@ -28,6 +30,7 @@ import { attachProps, drawProps, syncProps } from "./props";
 import { newPropsState, type PropsState } from "./props-state";
 import { attachTextEdit, commitTextEdit, openTextEdit, textSelectionChanged, type TextEdit } from "./text-edit";
 import { buildToolbar } from "./toolbar";
+import { applyView, attachView, destroyView, newViewState, type ViewState } from "./view";
 import type { EditorServices, EditorSettings, MountOptions } from "./types";
 
 /** What debugState() returns: a JSON-safe snapshot, never the live objects. */
@@ -42,6 +45,8 @@ export interface EditorDebugState {
 	cellSel: CellSel | null;
 	/** The table cell being edited in place (K21) and the characters selected in it, or null. */
 	cellEdit: { id: string; r: number; c: number; sel: { o0: number; o1: number } | null } | null;
+	/** The grid's settings (K30); the zoom is not here, it is measured from the screen. */
+	grid: GridSettings;
 }
 
 export class EditorInstance {
@@ -86,6 +91,10 @@ export class EditorInstance {
 	readonly pagesState: PagesState = newPagesState();
 	/** What the layer panel keeps between draws (K27). */
 	readonly layersState: LayersState = newLayersState();
+	/** The zoom and what the view follows (K30). */
+	readonly viewState: ViewState;
+	/** The grid's settings and its panel (K30). */
+	readonly gridState: GridState;
 	/** Drawn element boxes of the current page by element id, refreshed after every render. */
 	private boxes = new Map<string, HTMLElement>();
 	private readonly cleanup: (() => void)[] = [];
@@ -106,11 +115,15 @@ export class EditorInstance {
 		this.services = options.services ?? {};
 		this.settings = options.settings ?? {};
 		this.zoom = options.zoom && options.zoom > 0 ? options.zoom : 1;
+		this.viewState = newViewState(this.zoom);
+		this.gridState = newGridState(this.settings.grid);
 		this.defaults = { eaFont: defaultEaFont(this.doc) };
 		this.deck = normalizeForView(options.deck, win, { lang: this.envLang, defaults: this.defaults }).deck;
 		this.pageId = this.deck.pages[0]?.id ?? "";
 		this.layout = buildLayout(root, this.t);
 		buildToolbar(this);
+		attachView(this);
+		attachGrid(this);
 		attachPages(this);
 		attachMaster(this);
 		attachCanvas(this);
@@ -131,9 +144,9 @@ export class EditorInstance {
 	}
 
 	/** Adds a listener to `target` (the root or a node inside it) that destroy() removes again. */
-	listen<K extends keyof HTMLElementEventMap>(target: HTMLElement, type: K, fn: (e: HTMLElementEventMap[K]) => void): void {
-		target.addEventListener(type, fn);
-		this.cleanup.push(() => target.removeEventListener(type, fn));
+	listen<K extends keyof HTMLElementEventMap>(target: HTMLElement, type: K, fn: (e: HTMLElementEventMap[K]) => void, options?: boolean | AddEventListenerOptions): void {
+		target.addEventListener(type, fn, options);
+		this.cleanup.push(() => target.removeEventListener(type, fn, options));
 	}
 
 	page(): Page {
@@ -269,12 +282,12 @@ export class EditorInstance {
 
 	private async draw(): Promise<void> {
 		if (this.destroyed) return;
-		const { stage } = this.deck;
-		applyStage(this.layout, stage.w, stage.h, this.zoom);
+		applyView(this);
 		const opts = { idPrefix: this.idPrefix, lang: this.envLang, defaults: this.defaults, ...(this.editing !== null ? { editingId: this.editing } : {}) };
 		/* renderPage() builds the slide before its first await (it then waits for fonts, images and
 		   charts), so the new text block is taken over here at once: keys typed while the page
 		   finishes loading must reach the new block, not the replaced one. */
+		drawGrid(this);
 		const view = this.masterEdit ? masterView(this.deck, this.pageIndex()) : this.deck;
 		const drawn = renderPage(view, this.pageIndex(), this.layout.host, opts);
 		/* Master elements are drawn under the page's own, not selectable; the mark lets tests and the
@@ -331,6 +344,7 @@ export class EditorInstance {
 			masterEdit: this.masterEdit,
 			cellSel: this.cellSel ? { ...this.cellSel } : null,
 			cellEdit: cellEditState(this),
+			grid: gridSnapshot(this),
 		};
 	}
 
@@ -347,6 +361,7 @@ export class EditorInstance {
 		this.destroyed = true;
 		destroyPages(this);
 		destroyLayers(this);
+		destroyView(this);
 		for (const off of this.cleanup.splice(0)) off();
 		this.drag = null;
 		this.textEdit = null;

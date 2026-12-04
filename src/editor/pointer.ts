@@ -1,6 +1,7 @@
 /* Small helpers shared by the pointer code of the canvas (canvas.ts) and of the line-end and
  * yellow-dot handles (handles.ts). */
 import type { SnapGuides } from "../core/model/snap";
+import { gridStepOf } from "./grid";
 import type { EditorInstance } from "./instance";
 
 /** Pointer position in slide pixels. */
@@ -18,8 +19,9 @@ export function capturePointer(ed: EditorInstance, e: PointerEvent): void {
 	}
 }
 
-/** What a dragged element snaps to: the slide's edges and centre lines, and the reserved zones. */
+/** What a dragged element snaps to: the slide's edges and centre lines, and the reserved zones, then the
+ *  lines of the grid while it is drawn and snapping is on (K30; the core lets a guide win). */
 export function snapGuides(ed: EditorInstance): SnapGuides {
 	const { stage, zones } = ed.deck;
-	return { stage: { w: stage.w, h: stage.h }, zones };
+	return { stage: { w: stage.w, h: stage.h }, zones, gridStep: gridStepOf(ed) };
 }

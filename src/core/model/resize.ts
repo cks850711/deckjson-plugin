@@ -73,7 +73,7 @@ const edgesOf = (dir: HandleDir): Edges => ({ e: dir.includes("e"), w: dir.inclu
 /* Snapping puts the moving edge on a guide and turns that back into a drag distance. Only when the
    element is not rotated: a rotated element's edges are not parallel to the guides, and snapping
    them only makes the handle feel off. */
-function snapLocal(d: { x: number; y: number }, box: Box, ed: Edges, guides: SnapGuides, zoom: number, grid: number): { x: number; y: number } {
+function snapLocal(d: { x: number; y: number }, box: Box, ed: Edges, guides: SnapGuides, zoom: number, grid: number | undefined): { x: number; y: number } {
 	let { x, y } = d;
 	if (ed.e) x = snapEdgeX(box.x + box.w + x, guides, zoom, grid) - (box.x + box.w);
 	if (ed.w) x = snapEdgeX(box.x + x, guides, zoom, grid) - box.x;
@@ -140,7 +140,7 @@ function contentPatch(orig: ResizableElement, box: Box, next: { w: number; h: nu
 /** The element after one of its handles was dragged by (dx, dy) slide pixels from where the press
  *  began. `size` is the element's size as drawn then (a table's drawn height, not the sum of its
  *  rows). Minimum size is 16 by 12 (a line may be flat). */
-export function resizeElement(orig: ResizableElement, size: { w: number; h: number }, dir: HandleDir, dx: number, dy: number, guides: SnapGuides, zoom: number, opts: ResizeOptions = {}, gridStep = 0): ElementPatch {
+export function resizeElement(orig: ResizableElement, size: { w: number; h: number }, dir: HandleDir, dx: number, dy: number, guides: SnapGuides, zoom: number, opts: ResizeOptions = {}, gridStep?: number): ElementPatch {
 	const deg = Number(orig.rot) || 0;
 	const frame: Frame = { cos: Math.cos((deg * Math.PI) / 180), sin: Math.sin((deg * Math.PI) / 180), rotated: deg !== 0 };
 	const box: Box = { x: Number(orig.x), y: Number(orig.y), w: size.w, h: size.h };
@@ -181,7 +181,7 @@ export function groupStart(bb: Box, dir: HandleDir): GroupStart {
  *  the two axes cannot both land on a guide; the axis the pointer moved more decides, and that edge
  *  snaps. Dragging past the anchor mirrors the scale (the group does not flip), and it never drops
  *  below 0.05. */
-export function groupScale(start: GroupStart, dx: number, dy: number, guides: SnapGuides, zoom: number, gridStep = 0): number {
+export function groupScale(start: GroupStart, dx: number, dy: number, guides: SnapGuides, zoom: number, gridStep?: number): number {
 	const nx = snapEdgeX(start.ox + dx, guides, zoom, gridStep);
 	const ny = snapEdgeY(start.oy + dy, guides, zoom, gridStep);
 	const sx = Math.abs(nx - start.anchor.x) / (Math.abs(start.ox - start.anchor.x) || 1);

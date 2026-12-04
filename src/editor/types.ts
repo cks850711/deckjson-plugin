@@ -1,4 +1,5 @@
 /* What the shell (or a test page standing in for it) hands to DeckJsonEditor.mount(). */
+import type { GridSettings } from "../core/model/grid";
 
 /** Things only the shell can do. Every one is optional until an item needs it. */
 export interface EditorServices {
@@ -8,10 +9,14 @@ export interface EditorServices {
 	confirm?(message: string): Promise<boolean>;
 	/** Shows a short message to the user. */
 	notify?(message: string): void;
+	/** The grid settings changed (K30): the shell keeps them and gives them back as `settings.grid` the next
+	 *  time an editor is mounted. Called with a copy, after every change and never at mount. */
+	saveGrid?(grid: GridSettings): void;
 }
 
 /** User preferences that are not part of the deck (grid, paste options, ...). The shell stores them;
- *  the editor only reads them. Filled in by the items that add each preference. */
+ *  the editor only reads them. Filled in by the items that add each preference. `grid` (K30) is the
+ *  grid's settings as `services.saveGrid` last reported them. */
 export type EditorSettings = Readonly<Record<string, unknown>>;
 
 export interface MountOptions {

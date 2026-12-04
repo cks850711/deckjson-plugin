@@ -852,3 +852,97 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* View bar and grid (K30). The scroll area sits in a column of its own with the view bar docked under it,
+   like the status strip under DJA's canvas: the bar never covers the slide, and the area that fit height
+   measures is the same height as in DJA. The grid panel opens above the bar. */
+.deckjson-editor .dje-stagecol {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.deckjson-editor .dje-stagecol > .dje-stage-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+}
+/* A slide that has been zoomed or fitted is placed by margins inside the scroll content (view.ts), so the
+   content has no margin of its own. */
+.deckjson-editor .dje-stage-outer.dje-stage-free {
+  margin: 0;
+}
+.deckjson-editor .dje-viewbar {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  background: var(--dje-panel);
+  border-top: 1px solid var(--dje-line);
+}
+.deckjson-editor .dje-vb {
+  min-width: 26px;
+  height: 22px;
+  padding: 0 6px;
+  color: var(--dje-fg);
+  background: transparent;
+  border: 1px solid var(--dje-line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.deckjson-editor .dje-vb.dje-on {
+  color: #fff;
+  background: var(--dje-accent);
+  border-color: var(--dje-accent);
+}
+.deckjson-editor .dje-vb:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.deckjson-editor .dje-vb-zoom {
+  width: 52px;
+  height: 22px;
+  padding: 0 4px;
+  color: var(--dje-fg);
+  background: var(--dje-bg-sunken);
+  border: 1px solid var(--dje-line);
+  border-radius: 4px;
+}
+.deckjson-editor .dje-vb-unit {
+  opacity: 0.6;
+}
+.deckjson-editor .dje-gridpop[hidden] {
+  display: none;
+}
+.deckjson-editor .dje-gridpop {
+  position: absolute;
+  right: 14px;
+  bottom: 36px;
+  z-index: 40;
+  width: 280px;
+  padding: 8px 10px;
+  font-size: 12px;
+  background: var(--dje-panel);
+  border: 1px solid var(--dje-line);
+  border-radius: 8px;
+  box-shadow: 0 6px 28px rgba(0, 0, 0, 0.5);
+}
+.deckjson-editor .dje-gridpop .dje-palette {
+  position: static;
+  margin: 4px 0;
+}
+.deckjson-editor .dje-gridpop .dje-prop-check.dje-off {
+  opacity: 0.45;
+}
+.deckjson-editor .dje-grid-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  pointer-events: none;
+}

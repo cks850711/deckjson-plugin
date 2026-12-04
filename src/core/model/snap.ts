@@ -9,6 +9,8 @@ import type { Box } from "./selection";
 export interface SnapGuides {
 	stage: { w: number; h: number };
 	zones: readonly Box[];
+	/** Distance between the lines of the grid the drag also snaps to (K30); left out or 0 for none. */
+	gridStep?: number;
 }
 
 /** Snap range in screen pixels. */
@@ -42,16 +44,18 @@ export function snapPick(v: number, cands: readonly number[], tol: number, gridS
 	return v;
 }
 
-/** Where the top-left corner of a `size` box proposed at `pos` ends up. The candidates are where
+/** Where the top-left corner of a `size` box proposed at `pos` ends up. The grid step is the call's,
+ *  else the guides'. The candidates are where
  *  the corner has to be for the box to be centred, to sit on an edge, or to touch a zone's outer
  *  edge. The grid only catches the left and top edge: with all four edges the box of a width that
  *  is not a multiple of the grid would be pulled back and forth between two sets of grid lines. */
-export function snapMove(pos: { x: number; y: number }, size: { w: number; h: number }, guides: SnapGuides, zoom: number, gridStep = 0): { x: number; y: number } {
+export function snapMove(pos: { x: number; y: number }, size: { w: number; h: number }, guides: SnapGuides, zoom: number, gridStep?: number): { x: number; y: number } {
 	const { stage, zones } = guides;
 	const tol = snapTolerance(zoom);
+	const step = gridStep ?? guides.gridStep ?? 0;
 	return {
-		x: snapPick(pos.x, [(stage.w - size.w) / 2, 0, stage.w - size.w, ...zones.flatMap((z) => [z.x - size.w, z.x + z.w])], tol, gridStep),
-		y: snapPick(pos.y, [(stage.h - size.h) / 2, 0, stage.h - size.h, ...zones.flatMap((z) => [z.y - size.h, z.y + z.h])], tol, gridStep),
+		x: snapPick(pos.x, [(stage.w - size.w) / 2, 0, stage.w - size.w, ...zones.flatMap((z) => [z.x - size.w, z.x + z.w])], tol, step),
+		y: snapPick(pos.y, [(stage.h - size.h) / 2, 0, stage.h - size.h, ...zones.flatMap((z) => [z.y - size.h, z.y + z.h])], tol, step),
 	};
 }
 
@@ -59,15 +63,15 @@ export function snapMove(pos: { x: number; y: number }, size: { w: number; h: nu
  *  right edge, or to either vertical edge of a reserved zone. Unlike snapMove this snaps the edge
  *  itself, not the top-left corner, and all four edges may snap: a handle moves only one or two of
  *  them, so they never pull against each other. */
-export function snapEdgeX(x: number, guides: SnapGuides, zoom: number, gridStep = 0): number {
+export function snapEdgeX(x: number, guides: SnapGuides, zoom: number, gridStep?: number): number {
 	const { stage, zones } = guides;
-	return snapPick(x, [0, stage.w / 2, stage.w, ...zones.flatMap((z) => [z.x, z.x + z.w])], snapTolerance(zoom), gridStep);
+	return snapPick(x, [0, stage.w / 2, stage.w, ...zones.flatMap((z) => [z.x, z.x + z.w])], snapTolerance(zoom), gridStep ?? guides.gridStep ?? 0);
 }
 
 /** Same as snapEdgeX for a horizontal edge at `y`. */
-export function snapEdgeY(y: number, guides: SnapGuides, zoom: number, gridStep = 0): number {
+export function snapEdgeY(y: number, guides: SnapGuides, zoom: number, gridStep?: number): number {
 	const { stage, zones } = guides;
-	return snapPick(y, [0, stage.h / 2, stage.h, ...zones.flatMap((z) => [z.y, z.y + z.h])], snapTolerance(zoom), gridStep);
+	return snapPick(y, [0, stage.h / 2, stage.h, ...zones.flatMap((z) => [z.y, z.y + z.h])], snapTolerance(zoom), gridStep ?? guides.gridStep ?? 0);
 }
 
 export interface MovedPosition {
@@ -80,7 +84,7 @@ export interface MovedPosition {
  *  re-measured, or it would drift as the elements move) goes where the pointer took it, is snapped
  *  as one, and every member shifts by the same correction so the group keeps its shape. Positions
  *  are whole slide pixels. */
-export function moveSelection(orig: readonly MovedPosition[], bb: Box, dx: number, dy: number, guides: SnapGuides, zoom: number, gridStep = 0): MovedPosition[] {
+export function moveSelection(orig: readonly MovedPosition[], bb: Box, dx: number, dy: number, guides: SnapGuides, zoom: number, gridStep?: number): MovedPosition[] {
 	const p = snapMove({ x: bb.x + dx, y: bb.y + dy }, bb, guides, zoom, gridStep);
 	const ax = p.x - bb.x;
 	const ay = p.y - bb.y;
