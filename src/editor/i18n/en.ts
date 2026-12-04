@@ -291,4 +291,10 @@ export const EN: LanguagePack = {
 	"啟用母版並開始編輯：把 Logo／頁尾等每頁都要的東西放在一份「信紙」上，改一次全部頁面跟著變": "Switch the master on and start editing it: put what every slide needs (a logo, a footer) on one shared sheet, and change it once for all slides",
 	"正在編輯母版。這裡放的元素會出現在每一頁，一般工具全部照用，點任何一個母版元素就能在這裡改它的屬性。": "Editing the master. Elements placed here appear on every slide, all the usual tools work, and clicking any master element lets you change its properties here.",
 	"底色、背景圖、備忘稿、章節這些屬於個別頁面，母版模式下改不到。整份簡報的設定請按工具列的全簡報設定。": "Background, background image, notes and sections belong to individual slides and cannot be changed while editing the master. For the settings of the whole deck use the deck settings in the toolbar.",
+	"圖層": "Layers",
+	"顯示／隱藏": "Show / hide",
+	"鎖定（畫布不可選拖）": "Lock (cannot be selected or dragged on the slide)",
+	"圖片": "Image",
+	"圖表": "Chart",
+	"影片": "Video",
 };

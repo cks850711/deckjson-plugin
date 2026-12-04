@@ -16,6 +16,7 @@ import { defaultEaFont } from "./env";
 import { translator, uiLang, type Translate } from "./i18n";
 import { attachClipboard } from "./clipboard";
 import { attachImages } from "./images";
+import { attachLayers, destroyLayers, drawLayers, newLayersState, type LayersState } from "./layers";
 import { handleKey } from "./keys";
 import { applyStage, buildLayout, type Layout } from "./layout";
 import { attachMaster, drawMaster, masterView } from "./master";
@@ -83,6 +84,8 @@ export class EditorInstance {
 	gallery: HTMLElement | null = null;
 	/** What the page list keeps between draws (K24). */
 	readonly pagesState: PagesState = newPagesState();
+	/** What the layer panel keeps between draws (K27). */
+	readonly layersState: LayersState = newLayersState();
 	/** Drawn element boxes of the current page by element id, refreshed after every render. */
 	private boxes = new Map<string, HTMLElement>();
 	private readonly cleanup: (() => void)[] = [];
@@ -116,6 +119,7 @@ export class EditorInstance {
 		attachProps(this);
 		attachClipboard(this);
 		attachImages(this);
+		attachLayers(this);
 		/* A paste goes to the focused node, so the editor has to be able to hold focus itself. */
 		root.tabIndex = -1;
 	}
@@ -158,6 +162,7 @@ export class EditorInstance {
 		if (this.cellSel && !(this.selIds.length === 1 && this.selIds[0] === this.cellSel.id)) this.cellSel = null;
 		drawSelection(this);
 		drawProps(this);
+		drawLayers(this);
 	}
 
 	boxOf(id: string): HTMLElement | undefined {
@@ -341,6 +346,7 @@ export class EditorInstance {
 	destroy(): void {
 		this.destroyed = true;
 		destroyPages(this);
+		destroyLayers(this);
 		for (const off of this.cleanup.splice(0)) off();
 		this.drag = null;
 		this.textEdit = null;

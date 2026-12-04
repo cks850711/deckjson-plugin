@@ -4,6 +4,7 @@ import { insertChart, insertTable, insertText } from "./actions";
 import { pickImage } from "./images";
 import { h } from "./dom";
 import { toggleGallery } from "./gallery";
+import { toggleLayers } from "./layers";
 import type { EditorInstance } from "./instance";
 
 export function buildToolbar(ed: EditorInstance): void {
@@ -13,6 +14,7 @@ export function buildToolbar(ed: EditorInstance): void {
 		["add-image", "插入圖片", () => void pickImage(ed)],
 		["add-shape", "插入形狀", () => toggleGallery(ed)],
 		["add-chart", "插入圖表", () => insertChart(ed)],
+		["layers-toggle", "圖層", () => toggleLayers(ed)],
 	];
 	for (const [role, label, run] of buttons) {
 		const title = ed.t(label);
