@@ -209,6 +209,7 @@ export class EditorInstance {
 		/* Commit first: an equation paragraph must be folded back from its $$source$$ text. */
 		commitTextEdit(this, false);
 		this.pageId = id;
+		this.propsState.palette = null;
 		this.selIds = [];
 		this.editing = null;
 		void this.render();
@@ -249,6 +250,9 @@ export class EditorInstance {
 		   charts), so the new text block is taken over here at once: keys typed while the page
 		   finishes loading must reach the new block, not the replaced one. */
 		const drawn = renderPage(this.deck, this.pageIndex(), this.layout.host, opts);
+		/* Master elements are drawn under the page's own, not selectable; the mark lets tests and the
+		   layer panel tell them apart. */
+		for (const n of Array.from(this.layout.host.querySelectorAll<HTMLElement>(".mel"))) n.dataset.master = "true";
 		this.boxes = new Map();
 		for (const n of Array.from(this.layout.host.querySelectorAll<HTMLElement>(".el[data-id]"))) {
 			if (n.dataset.id !== undefined) this.boxes.set(n.dataset.id, n);

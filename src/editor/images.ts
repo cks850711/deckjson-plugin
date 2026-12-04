@@ -12,7 +12,7 @@ import { add } from "./actions";
 import type { EditorInstance } from "./instance";
 import { slidePoint } from "./pointer";
 
-function readDataUrl(ed: EditorInstance, file: File): Promise<string | null> {
+export function readDataUrl(ed: EditorInstance, file: File): Promise<string | null> {
 	return new Promise((resolve) => {
 		const reader = new ed.win.FileReader();
 		reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
@@ -22,7 +22,7 @@ function readDataUrl(ed: EditorInstance, file: File): Promise<string | null> {
 }
 
 /** The picture's own pixel size, or null when it cannot be decoded. */
-function decodeSize(ed: EditorInstance, dataUrl: string): Promise<{ w: number; h: number } | null> {
+export function decodeSize(ed: EditorInstance, dataUrl: string): Promise<{ w: number; h: number } | null> {
 	return new Promise((resolve) => {
 		const img = new ed.win.Image();
 		img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });

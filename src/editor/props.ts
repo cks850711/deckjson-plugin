@@ -18,6 +18,7 @@ import { isPaletteTab, syncCode, typedColor } from "./palette";
 import { CHANGES, isColorRole, isTab, pressed, setColor, setSize } from "./props-actions";
 import { cellChange, cellKey, cellsRows } from "./props-cells";
 import { effectRows } from "./props-effects";
+import { pageChange, pageKey, pageRows } from "./props-page";
 import { footRows } from "./props-foot";
 import { layoutRows } from "./props-layout";
 import { attachRanges } from "./props-range";
@@ -65,17 +66,38 @@ function buildMulti(ed: EditorInstance, els: Editable[]): PanelSync {
 	};
 }
 
-/** Draws the panel for the current selection. Cheap to call: it rebuilds only when it has to. */
-export function drawProps(ed: EditorInstance): void {
+/** The page panel: what nothing selected shows. A master being edited has none. */
+function drawPage(ed: EditorInstance): void {
 	const st = ed.propsState;
-	const el = subject(ed);
-	if (!el) {
+	if (ed.masterEdit) {
 		if (st.sync) ed.layout.props.replaceChildren();
 		st.sync = null;
 		st.key = "";
 		st.palette = null;
 		return;
 	}
+	if (st.palette && st.palette.role !== "page-bg-color") st.palette = null;
+	const key = pageKey(ed);
+	if (key !== st.key || !st.sync) {
+		const b: Builder = { ed, syncs: [] };
+		ed.layout.props.replaceChildren(...pageRows(b, st));
+		st.sync = (s, el) => {
+			for (const f of b.syncs) f(s, el);
+		};
+		st.key = key;
+	}
+	st.sync(NO_RUN, ed.page() as unknown as Editable);
+}
+
+/** Draws the panel for the current selection. Cheap to call: it rebuilds only when it has to. */
+export function drawProps(ed: EditorInstance): void {
+	const st = ed.propsState;
+	const el = subject(ed);
+	if (!el) {
+		drawPage(ed);
+		return;
+	}
+	if (st.palette?.role === "page-bg-color") st.palette = null;
 	const s = runOf(ed);
 	const key = keyOf(ed, el, s);
 	if (key !== st.key || !st.sync) {
@@ -179,7 +201,9 @@ export function attachProps(ed: EditorInstance): void {
 	});
 	ed.listen(props, "change", (e) => {
 		const node = control(e);
-		if (!(node instanceof ed.win.HTMLInputElement || node instanceof ed.win.HTMLSelectElement)) return;
+		if (!(node instanceof ed.win.HTMLInputElement || node instanceof ed.win.HTMLSelectElement || node instanceof ed.win.HTMLTextAreaElement)) return;
+		if (pageChange(ed, node)) return;
+		if (node instanceof ed.win.HTMLTextAreaElement) return;
 		const role = node.dataset.role;
 		if (cellChange(ed, node, syncProps)) return;
 		if (role === "font-size" && node instanceof ed.win.HTMLInputElement) setSize(ed, node, syncProps);

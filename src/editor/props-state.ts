@@ -11,7 +11,7 @@ import type { Editable } from "./text-edit";
 export type PanelTab = "layout" | "content" | "structure" | "cells" | "paragraph" | "effects";
 
 /** The colour buttons that open the palette; the picked colour goes to the one that opened it. */
-export type ColorRole = "text-color" | "text-highlight" | "outline-color" | "glow-color" | "shadow-color" | "fill-color" | "line-color" | "grad-stop-color" | "table-pen-color";
+export type ColorRole = "text-color" | "text-highlight" | "outline-color" | "glow-color" | "shadow-color" | "page-bg-color" | "fill-color" | "line-color" | "grad-stop-color" | "table-pen-color";
 
 /** Which colour button the palette is open for: its role, and for the stops of a gradient the stop. */
 export interface PaletteOwner {
