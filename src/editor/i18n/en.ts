@@ -1,6 +1,7 @@
 /* English interface strings, keyed by the Chinese source text (see ../i18n.ts). Entries are copied
  * from the reference implementation's English pack when one exists there. */
 import type { LanguagePack } from "../i18n";
+import { EN_HELP } from "./en-help";
 import { EN_HINTS } from "./en-hints";
 
 export const EN: LanguagePack = {
@@ -394,4 +395,5 @@ export const EN: LanguagePack = {
 	"目前的環境不能存檔，沒有輸出快照": "This environment cannot save files, so no snapshot was made",
 	"快照輸出失敗：{0}": "Snapshot failed: {0}",
 	...EN_HINTS,
+	...EN_HELP,
 };

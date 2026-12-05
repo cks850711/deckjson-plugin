@@ -5,6 +5,7 @@ import { pickImage } from "./images";
 import { h } from "./dom";
 import { toggleGallery } from "./gallery";
 import { toggleLayers } from "./layers";
+import { openHelp } from "./help/panel";
 import { openJsonView } from "./json-view";
 import { openSnapshot } from "./snapshot";
 import type { EditorInstance } from "./instance";
@@ -19,6 +20,7 @@ export function buildToolbar(ed: EditorInstance): void {
 		["layers-toggle", "圖層", () => toggleLayers(ed)],
 		["json-open", "JSON", () => openJsonView(ed)],
 		["snap-open", "快照", () => openSnapshot(ed), "快照匯出 PNG／JPG"],
+		["help-open", "說明", () => openHelp(ed), "使用說明"],
 	];
 	for (const [role, label, run, tip] of buttons) {
 		const text = ed.t(label);

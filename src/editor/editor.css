@@ -1117,3 +1117,147 @@
 .deckjson-editor .dje-tpl-option {
   padding: 8px 14px;
 }
+
+/* Help panel (K41). */
+.deckjson-editor .dje-help-box {
+  width: min(900px, 94vw);
+  height: 85vh;
+}
+.deckjson-editor .dje-help-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px 8px;
+  overflow-y: auto;
+  user-select: text;
+}
+.deckjson-editor .dje-help-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 6px 0;
+  background: var(--dje-panel);
+  border-bottom: 1px solid var(--dje-line);
+}
+.deckjson-editor .dje-help-tab {
+  flex: none;
+  padding: 3px 12px;
+  font-size: 12px;
+  color: var(--dje-fg);
+  opacity: 0.7;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  cursor: pointer;
+}
+.deckjson-editor .dje-help-tab:hover {
+  opacity: 1;
+}
+.deckjson-editor .dje-help-tab.on {
+  opacity: 1;
+  border-bottom-color: var(--dje-accent);
+}
+.deckjson-editor .dje-help-pane[hidden] {
+  display: none;
+}
+.deckjson-editor .dje-help-pane > h4:first-child {
+  margin-top: 8px;
+}
+.deckjson-editor .dje-help-pane h4 {
+  margin: 14px 0 4px;
+  color: var(--dje-accent);
+}
+.deckjson-editor .dje-help-pane p,
+.deckjson-editor .dje-help-pane li {
+  max-width: 76ch;
+  margin: 2px 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.deckjson-editor .dje-help-pane ul {
+  margin: 2px 0;
+  padding-left: 20px;
+}
+.deckjson-editor .dje-help-pane .dim {
+  opacity: 0.7;
+}
+.deckjson-editor .dje-help-pane code,
+.deckjson-editor .dje-help-pane kbd {
+  padding: 1px 5px;
+  font-size: 12px;
+  background: rgba(127, 127, 127, 0.18);
+  border-radius: 4px;
+}
+.deckjson-editor .dje-help-pane kbd {
+  display: inline-block;
+  min-width: 1.1em;
+  margin: 0 2px;
+  border: 1px solid var(--dje-line);
+}
+.deckjson-editor .dje-help-pane .hWhere {
+  padding: 6px 10px;
+  margin: -4px 0 8px;
+  border-left: 2px solid var(--dje-accent);
+}
+.deckjson-editor .dje-help-pane .tblWrap {
+  margin: 8px 0 12px;
+  overflow-x: auto;
+}
+.deckjson-editor .dje-help-pane table {
+  font-size: 12px;
+  border-collapse: collapse;
+}
+.deckjson-editor .dje-help-pane th,
+.deckjson-editor .dje-help-pane td {
+  padding: 5px 10px;
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: top;
+  border: 1px solid var(--dje-line);
+}
+.deckjson-editor .dje-help-pane details.hAdv {
+  padding-left: 10px;
+  margin: 6px 0 10px;
+  border-left: 2px solid var(--dje-line);
+}
+.deckjson-editor .dje-help-pane details.hAdv > summary {
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0.7;
+  list-style: none;
+}
+.deckjson-editor .dje-help-pane details.hAdv > summary::-webkit-details-marker {
+  display: none;
+}
+.deckjson-editor .dje-help-pane details.hAdv > summary::before {
+  content: "▸ ";
+}
+.deckjson-editor .dje-help-pane details.hAdv[open] > summary::before {
+  content: "▾ ";
+}
+.deckjson-editor .dje-help-figwrap {
+  margin: 6px 0 10px;
+}
+.deckjson-editor .dje-help-fig {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--dje-line);
+}
+.deckjson-editor .dje-help-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.deckjson-editor .dje-help-stage .el {
+  outline: none;
+}
+.deckjson-editor .dje-help-cap {
+  margin-top: 4px;
+  font-size: 12px;
+  opacity: 0.7;
+}
