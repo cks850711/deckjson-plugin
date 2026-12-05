@@ -1,0 +1,117 @@
+/* Two notes in the bar under the canvas (K31). They only inform; nothing here edits the deck.
+ *
+ *  - How many writings a line break can split ("2 GHz", "F-42%", "2–18", "x > 5", rules in
+ *    core/model/break-lint.ts). Pressing the note goes to the next element that has one: it opens the
+ *    page (or the master), selects the element and lists the fragments.
+ *  - Which of the deck's fonts this computer lacks. The canvas then draws with a substitute and lines
+ *    may break elsewhere than in PowerPoint; the export still writes the original font name.
+ *
+ * Counting scans the whole deck, so it waits until the changes stop (each draw restarts the wait)
+ * instead of running on every drag step or key. State is per editor instance, in a WeakMap. */
+import { breakScan, type BreakSpot } from "../core/model/break-lint";
+import { h } from "./dom";
+import { fontAvailable } from "./env";
+import type { EditorInstance } from "./instance";
+import { layerLabel } from "./layers";
+
+const PAUSE_MS = 300;
+const SHOWN_FRAGMENTS = 3;
+
+interface HintState {
+	hint: HTMLButtonElement;
+	font: HTMLElement;
+	list: BreakSpot[];
+	/** Where the last press went; kept while that element still has such writing. */
+	curId: string | null;
+	curPage: string | null;
+	cur: number;
+	timer: number;
+}
+
+const states = new WeakMap<EditorInstance, HintState>();
+
+function where(ed: EditorInstance, it: BreakSpot): string {
+	if (it.page === "master") return ed.t("母版");
+	return ed.t("第 {0} 頁", ed.deck.pages.findIndex((p) => p.id === it.page) + 1);
+}
+
+function nameOf(ed: EditorInstance, it: BreakSpot): string {
+	const els = it.page === "master" ? (ed.deck.master?.elements ?? []) : (ed.deck.pages.find((p) => p.id === it.page)?.elements ?? []);
+	const el = els.find((e) => e.id === it.id);
+	return el ? layerLabel(ed, el) : it.id;
+}
+
+function hintText(ed: EditorInstance, st: HintState): string {
+	const n = st.list.reduce((a, it) => a + it.hits.length, 0);
+	if (!n) return "";
+	let txt = ed.t("ℹ {0} 處可能被換行拆開", n);
+	const it = st.list[st.cur];
+	if (it) {
+		const frags = it.hits.slice(0, SHOWN_FRAGMENTS).map((f) => ed.t("「{0}」", f)).join("") + (it.hits.length > SHOWN_FRAGMENTS ? ed.t("…等 {0} 處", it.hits.length) : "");
+		txt += ed.t("　▸ {0}／{1}：{2}　（{3}/{4}）", where(ed, it), nameOf(ed, it), frags, st.cur + 1, st.list.length);
+	}
+	return txt;
+}
+
+function showFonts(ed: EditorInstance, st: HintState): void {
+	const f = ed.deck.fonts;
+	const names = [...new Set([f.ea, f.latin, f.tableLatin])];
+	const missing = names.filter((n) => !fontAvailable(ed.doc, n));
+	st.font.textContent = missing.length ? ed.t("⚠ 本機未安裝 {0}：畫布以替代字體預覽（折行位置可能不同），匯出仍寫原字體名", missing.join(ed.t("、"))) : "";
+	st.font.title = missing.length ? ed.t("安裝該字體、或在「全簡報設定 → 字體」改成本機已有的字體，預覽就會與輸出一致") : "";
+	st.font.hidden = !missing.length;
+}
+
+/** Counts again now. */
+export function updateBreakHint(ed: EditorInstance): void {
+	const st = states.get(ed);
+	if (!st || ed.isDestroyed()) return;
+	st.list = breakScan(ed.deck);
+	/* The element just visited is dropped once it is fixed; while it still has such writing it stays. */
+	st.cur = st.list.findIndex((it) => it.id === st.curId && it.page === st.curPage);
+	const txt = hintText(ed, st);
+	st.hint.textContent = txt;
+	st.hint.hidden = !txt;
+	showFonts(ed, st);
+}
+
+/** Counts after the changes stop; every call restarts the wait. */
+export function scheduleBreakHint(ed: EditorInstance): void {
+	const st = states.get(ed);
+	if (!st) return;
+	ed.win.clearTimeout(st.timer);
+	st.timer = ed.win.setTimeout(() => updateBreakHint(ed), PAUSE_MS);
+}
+
+async function nextBreakHint(ed: EditorInstance, st: HintState): Promise<void> {
+	if (!st.list.length) return;
+	const it = st.list[(st.cur + 1) % st.list.length];
+	if (!it) return;
+	st.curId = it.id;
+	st.curPage = it.page;
+	if (it.page === "master") {
+		if (!ed.masterEdit) ed.setMasterEdit(true, false);
+	} else {
+		ed.openPage(it.page);
+	}
+	ed.selIds = [it.id];
+	await ed.render();
+	updateBreakHint(ed);
+}
+
+export function attachBreakHint(ed: EditorInstance): void {
+	const font = h(ed.doc, "span", { cls: "dje-font-warn", role: "font-warn", attrs: { hidden: "" } });
+	const tip = ed.t("數字與單位、數字範圍、字母接數字、比較符號之間若是一般空白、dash 或連字號，換行時可能被拆到兩行，PowerPoint 裡也一樣。按一下跳到下一個元素。要黏住就把它換成不斷行字元：Cmd/Ctrl+Shift+空白（不斷行空白）、Cmd/Ctrl+Shift+連字號（不斷行連字號）；範圍改寫成「2 至 18」並在「至」兩側用不斷行空白。只是提醒，不改也能匯出。");
+	const hint = h(ed.doc, "button", { cls: "dje-break-hint", role: "break-hint", attrs: { type: "button", hidden: "", title: tip } });
+	ed.layout.viewbar.prepend(font, hint);
+	const st: HintState = { hint, font, list: [], curId: null, curPage: null, cur: -1, timer: 0 };
+	states.set(ed, st);
+	ed.listen(hint, "click", () => void nextBreakHint(ed, st));
+	scheduleBreakHint(ed);
+}
+
+export function destroyBreakHint(ed: EditorInstance): void {
+	const st = states.get(ed);
+	if (st) ed.win.clearTimeout(st.timer);
+	states.delete(ed);
+}

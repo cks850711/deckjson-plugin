@@ -1,6 +1,7 @@
 /* English interface strings, keyed by the Chinese source text (see ../i18n.ts). Entries are copied
  * from the reference implementation's English pack when one exists there. */
 import type { LanguagePack } from "../i18n";
+import { EN_HINTS } from "./en-hints";
 
 export const EN: LanguagePack = {
 	"工具列": "Toolbar",
@@ -392,4 +393,5 @@ export const EN: LanguagePack = {
 	"把投影片輸出成圖片（不含輔助線與把手）。全部輸出打包成 zip。JPG 沒有透明背景。": "Draws the slides as pictures (no guides or handles). Exporting all packs them into a zip. JPG has no transparent background.",
 	"目前的環境不能存檔，沒有輸出快照": "This environment cannot save files, so no snapshot was made",
 	"快照輸出失敗：{0}": "Snapshot failed: {0}",
+	...EN_HINTS,
 };

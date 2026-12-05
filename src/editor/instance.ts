@@ -15,6 +15,7 @@ import { attachCanvas, type DragState } from "./canvas";
 import { attachCellEdit, cellEditState, cellSelectionChanged, openCellEdit, type CellEdit } from "./cell-edit";
 import { defaultEaFont } from "./env";
 import { translator, uiLang, type Translate } from "./i18n";
+import { attachBreakHint, destroyBreakHint, scheduleBreakHint } from "./break-hint";
 import { attachClipboard } from "./clipboard";
 import { attachImages } from "./images";
 import { newJsonState, type JsonState } from "./json-state";
@@ -144,6 +145,7 @@ export class EditorInstance {
 		attachJsonView(this);
 		attachTemplates(this);
 		attachSnapshot(this);
+		attachBreakHint(this);
 		/* A paste goes to the focused node, so the editor has to be able to hold focus itself. */
 		root.tabIndex = -1;
 	}
@@ -316,6 +318,7 @@ export class EditorInstance {
 		this.setSelection(this.selIds);
 		drawPages(this);
 		drawMaster(this);
+		scheduleBreakHint(this);
 	}
 
 	/** Moves and sizes the drawn boxes of `els` to their current x, y, w and h without redrawing the
@@ -374,6 +377,7 @@ export class EditorInstance {
 		destroyPages(this);
 		destroyLayers(this);
 		destroyView(this);
+		destroyBreakHint(this);
 		for (const off of this.cleanup.splice(0)) off();
 		this.drag = null;
 		this.textEdit = null;

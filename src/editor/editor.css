@@ -885,6 +885,35 @@
   background: var(--dje-panel);
   border-top: 1px solid var(--dje-line);
 }
+.deckjson-editor .dje-break-hint,
+.deckjson-editor .dje-font-warn {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.deckjson-editor .dje-break-hint {
+  flex: 1 1 0;
+  padding: 0;
+  color: var(--dje-dim, var(--dje-fg));
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.deckjson-editor .dje-break-hint:hover {
+  color: var(--dje-fg);
+  text-decoration: underline;
+}
+.deckjson-editor .dje-font-warn {
+  flex: 0 1 auto;
+  color: #e0b34d;
+}
+.deckjson-editor .dje-break-hint[hidden],
+.deckjson-editor .dje-font-warn[hidden] {
+  display: none;
+}
 .deckjson-editor .dje-vb {
   min-width: 26px;
   height: 22px;
