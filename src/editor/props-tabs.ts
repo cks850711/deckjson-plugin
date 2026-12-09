@@ -28,6 +28,8 @@ const DIRECTIONS: Readonly<Record<string, string>> = {
 
 /** The tabs in the order they are built; layout is shown first through CSS (editor.css). */
 const TABS: readonly PanelTab[] = ["content", "layout", "structure", "cells", "paragraph", "effects"];
+/** A picture's tabs, built layout first (what it opens on; it has no text to be taken first by K14's tests). */
+const IMAGE_TABS: readonly PanelTab[] = ["layout", "content", "effects"];
 
 /** The element the panel is for: the one selected (or being edited), of a kind that has a panel. */
 export function panelTarget(ed: EditorInstance): Editable | null {
@@ -50,7 +52,7 @@ export function multiTarget(ed: EditorInstance): Editable[] | null {
 export function availableTabs(el: Editable): readonly PanelTab[] {
 	if (canEditText(el)) return TABS.filter((t) => t !== "structure" && t !== "cells");
 	const k = layoutKind(el);
-	return TABS.filter((t) => t === "layout" || (t === "content" && isLineEl(el)) || ((t === "structure" || t === "cells") && el.type === "table") || (t === "effects" && (k.link || k.shadow)));
+	return (el.type === "image" ? IMAGE_TABS : TABS).filter((t) => t === "layout" || (t === "content" && (isLineEl(el) || el.type === "image")) || ((t === "structure" || t === "cells") && el.type === "table") || (t === "effects" && (k.link || k.shadow)));
 }
 
 /** The tab shown now: the one chosen if the element has it, else the layout tab for a press on the
@@ -59,12 +61,13 @@ export function shownTab(ed: EditorInstance, el: Editable): PanelTab {
 	const st = ed.propsState;
 	const tabs = availableTabs(el);
 	if (st.tab && tabs.includes(st.tab)) return st.tab;
-	if (!tabs.includes("content")) return "layout";
+	/* A picture opens on its layout tab as it does in the reference; its picture tab is for crop and the like. */
+	if (!tabs.includes("content") || el.type === "image") return "layout";
 	return st.clicked && !ed.textEdit ? "layout" : "content";
 }
 
-export function tabBar(b: Builder, shown: PanelTab, tabs: readonly PanelTab[], shape: boolean): HTMLElement {
-	const names: Record<PanelTab, string> = { layout: "版面", content: shape ? "形狀" : "文字", structure: "表格", cells: "儲存格", paragraph: "段落", effects: "效果" };
+export function tabBar(b: Builder, shown: PanelTab, tabs: readonly PanelTab[], kind: string): HTMLElement {
+	const names: Record<PanelTab, string> = { layout: "版面", content: kind === "shape" ? "形狀" : kind === "image" ? "圖片" : "文字", structure: "表格", cells: "儲存格", paragraph: "段落", effects: "效果" };
 	const buttons = tabs.map((tab) =>
 		h(b.ed.doc, "button", { cls: `dje-prop-tab${tab === shown ? " dje-on" : ""}`, role: "prop-tab", text: b.ed.t(names[tab]), attrs: { type: "button", "data-tab": tab, "aria-selected": String(tab === shown) } }),
 	);

@@ -9,6 +9,7 @@ import { GLOW_DEFAULT, NUM_FIELDS, OUTLINE_DEFAULT, bulletOf, fieldValue, fontFa
 import { cloneJson, own } from "../core/model/util";
 import type { EditorInstance } from "./instance";
 import { EFFECT_CHANGES, setShadow } from "./props-effects";
+import { IMAGE_CHANGES, imagePressed } from "./props-image";
 import { masterPressed } from "./master";
 import { pageJsonPressed } from "./page-json";
 import { armPainter } from "./painter";
@@ -131,6 +132,7 @@ export const CHANGES: ReadonlyMap<string, Change> = new Map<string, Change>([
 	...LENGTHS,
 	...MULTI_CHANGES,
 	...SHAPE_CHANGES,
+	...IMAGE_CHANGES,
 	...EFFECT_CHANGES,
 ]);
 
@@ -160,6 +162,7 @@ export function pressed(ed: EditorInstance, role: string, node: HTMLElement): bo
 	if (pagePressed(ed, role)) return true;
 	if (masterPressed(ed, role)) return true;
 	if (pageJsonPressed(ed, role)) return true;
+	if (imagePressed(ed, role)) return true;
 	const toggle = own(TOGGLES, role);
 	if (toggle) toggleFormat(ed, toggle);
 	else if (role === "text-highlight-none") setColor(ed, "text-highlight", undefined);

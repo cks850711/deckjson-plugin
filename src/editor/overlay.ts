@@ -8,6 +8,7 @@ import { groupBBox, handleSpec, type Box } from "../core/model/selection";
 import { lineEnds } from "../core/model/shapes";
 import { isTableEl } from "../core/model/table-structure";
 import type { PageElement } from "../core/model/types";
+import { drawCrop } from "./crop";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { drawCellSelection } from "./table-cells";
@@ -60,6 +61,7 @@ function singleBox(ed: EditorInstance, box: HTMLElement, el: PageElement, line: 
 /** Redraws the selection box for the instance's current selection. */
 export function drawSelection(ed: EditorInstance): void {
 	const overlay = ed.layout.overlay;
+	drawCrop(ed);
 	for (const n of Array.from(ed.layout.host.querySelectorAll(`.${MULTI_CLASS}`))) n.classList.remove(MULTI_CLASS);
 	overlay.querySelector('[data-role="selection-box"]')?.remove();
 	const sel = ed.selected();

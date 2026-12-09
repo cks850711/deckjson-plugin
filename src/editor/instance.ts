@@ -12,6 +12,7 @@ import { liveSelection, modelSize, type SelectableElement } from "../core/model/
 import type { CellSel } from "../core/model/table-cells";
 import type { Deck, Page, PageElement } from "../core/model/types";
 import { attachCanvas, type DragState } from "./canvas";
+import { cropId } from "./crop";
 import { attachCellEdit, cellEditState, cellSelectionChanged, openCellEdit, type CellEdit } from "./cell-edit";
 import { defaultEaFont } from "./env";
 import { translator, uiLang, type Translate } from "./i18n";
@@ -56,6 +57,8 @@ export interface EditorDebugState {
 	grid: GridSettings;
 	/** The shape editor (K32): `{ open: false }` when closed. */
 	geom: ReturnType<typeof geomDebug>;
+	/** Id of the picture in crop mode (K34), or null. */
+	cropping: string | null;
 }
 
 export class EditorInstance {
@@ -364,6 +367,7 @@ export class EditorInstance {
 			cellEdit: cellEditState(this),
 			grid: gridSnapshot(this),
 			geom: geomDebug(this),
+			cropping: cropId(this),
 		};
 	}
 

@@ -1405,3 +1405,40 @@
   width: 1px;
   height: 1px;
 }
+/* Crop mode of a picture (K34): the whole picture shows faded past the frame, a bright copy sits in a
+   window the size of the frame (only that takes the pointer, to pan), with a frame and thirds on it. */
+.deckjson-editor .dje-slide .el.dje-cropping {
+  outline: 1.5px solid var(--dje-accent);
+}
+.deckjson-editor .dje-slide .el.dje-cropping .imgc {
+  overflow: visible;
+  pointer-events: none;
+}
+.deckjson-editor .dje-slide .el.dje-cropping .imgc img {
+  opacity: 0.35;
+}
+.deckjson-editor .dje-slide .el.dje-cropping .dje-cropwin {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: auto;
+  cursor: move;
+}
+.deckjson-editor .dje-slide .el.dje-cropping .dje-cropwin img {
+  position: absolute;
+  opacity: 1;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+}
+.deckjson-editor .dje-slide .el.dje-cropping .dje-cropfrm {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  background:
+    linear-gradient(to right, transparent calc(33.33% - 0.5px), rgba(255, 255, 255, 0.45) calc(33.33% - 0.5px), rgba(255, 255, 255, 0.45) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255, 255, 255, 0.45) calc(66.66% - 0.5px), rgba(255, 255, 255, 0.45) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(33.33% - 0.5px), rgba(255, 255, 255, 0.45) calc(33.33% - 0.5px), rgba(255, 255, 255, 0.45) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255, 255, 255, 0.45) calc(66.66% - 0.5px), rgba(255, 255, 255, 0.45) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px));
+}

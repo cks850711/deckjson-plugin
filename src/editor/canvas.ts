@@ -14,12 +14,16 @@
  *
  * A double-click on a table cell edits its text (cell-edit.ts, K21).
  *
- * Extension points, filled by later items: double-clicking an image (crop) or a chart (data). */
+ * A double-click on a picture starts crop mode, whose presses are taken first (crop.ts, K34).
+ *
+ * Extension point, filled by a later item: double-clicking a chart (data). */
 import { groupScale, groupStart, resizeElement, scaleElements, type GroupStart, type ResizableElement } from "../core/model/resize";
 import { BOX_DIRS, groupBBox, marqueeRect, marqueeSelection, pointerDownAction, type Box, type HandleDir } from "../core/model/selection";
+import type { ImageFix } from "../core/model/crop";
 import { moveSelection, type MovedPosition } from "../core/model/snap";
 import { cloneJson } from "../core/model/util";
 import { startCellEditAt } from "./cell-edit";
+import { attachCrop, cropFix, cropFrameMoved, cropMove, cropPress, startCrop, type CropDrag } from "./crop";
 import { closeGallery } from "./gallery";
 import { handleMove, startAdj, startLineEnd, type HandleDrag } from "./handles";
 import type { EditorInstance } from "./instance";
@@ -59,8 +63,10 @@ export type DragState =
 			/** The element and its size as drawn, both as they were when the press began. */
 			orig: ResizableElement;
 			size: { w: number; h: number };
-			/** Alt held at the press: an image may change its aspect ratio. */
+			/** Alt held at the press, or the picture is in crop mode: it may change its aspect ratio. */
 			free: boolean;
+			/** In crop mode: where the whole picture lies, which the frame's pull leaves alone (K34). */
+			fix: ImageFix | null;
 			moved: boolean;
 	  }
 	| {
@@ -73,6 +79,7 @@ export type DragState =
 			moved: boolean;
 	  }
 	| HandleDrag
+	| CropDrag
 	| TableDrag
 	| CellDrag;
 
@@ -101,7 +108,8 @@ function startResize(ed: EditorInstance, e: PointerEvent, handle: HTMLElement): 
 	if (handle.dataset.group && sel.length > 1) {
 		ed.drag = { ...base, type: "gresize", start: groupStart(groupBBox(sel, ed.sizeOf), dir), orig: cloneJson(sel) };
 	} else if (sel.length === 1) {
-		ed.drag = { ...base, type: "resize", dir, orig: cloneJson(first), size: ed.sizeOf(first), free: e.altKey };
+		const fix = cropFix(ed, first);
+		ed.drag = { ...base, type: "resize", dir, orig: cloneJson(first), size: ed.sizeOf(first), free: e.altKey || fix !== null, fix };
 	} else {
 		return;
 	}
@@ -121,6 +129,7 @@ function doublePress(ed: EditorInstance, e: PointerEvent, id: string | null): bo
 		ed.setSelection([el.id]);
 		if (canEditText(el)) startTextEdit(ed, el);
 		else if (isTableEl(el)) startCellEditAt(ed, e, el);
+		else if (el.type === "image") startCrop(ed, el);
 		return true;
 	}
 	ed.lastPress = { id: el.id, t: e.timeStamp, x: e.clientX, y: e.clientY };
@@ -135,6 +144,36 @@ function releaseFocus(ed: EditorInstance): void {
 	ed.focusEditor();
 }
 
+/** A press on one of the editing aids drawn over the slide (table grips, the cell buttons, resize handles,
+ *  yellow dots, line ends): starts what the aid does and returns true. */
+function pressAid(ed: EditorInstance, e: PointerEvent): boolean {
+	const target = e.target instanceof ed.win.Element ? e.target : null;
+	const handle = target?.closest<HTMLElement>('[data-role="handle"]');
+	const dot = target?.closest<HTMLElement>('[data-role="adj-handle"]');
+	const grip = target?.closest<HTMLElement>(GRIP_ROLES.map((r) => `[data-role="${r}"]`).join(","));
+	const area = target?.closest<HTMLElement>(DELETE_ROLES.map((r) => `[data-role="${r}"]`).join(","));
+	if (grip || area) {
+		releaseFocus(ed);
+		if (grip) startTableDrag(ed, e, grip);
+		else if (area) pressDeleteArea(ed, e, area);
+		return true;
+	}
+	const cellButton = cellButtonOf(target);
+	if (cellButton) {
+		releaseFocus(ed);
+		pressCellButton(ed, e, cellButton);
+		return true;
+	}
+	if (handle || dot) {
+		releaseFocus(ed);
+		if (dot) startAdj(ed, e, dot);
+		else if (handle?.dataset.end) startLineEnd(ed, e, handle);
+		else if (handle) startResize(ed, e, handle);
+		return true;
+	}
+	return false;
+}
+
 function onDown(ed: EditorInstance, e: PointerEvent): void {
 	closeGallery(ed);
 	if (ed.editing !== null) return;
@@ -145,32 +184,11 @@ function onDown(ed: EditorInstance, e: PointerEvent): void {
 		paintPress(ed, hitId(ed, e.target));
 		return;
 	}
+	/* A picture in crop mode takes the press inside it (a pan); a press elsewhere ends the mode first (K34). */
+	if (cropPress(ed, e, hitId(ed, e.target))) return;
 	/* A selection made with the mouse opens the panel on its layout tab (props-state.ts). */
 	ed.propsState.clicked = true;
-	const target = e.target instanceof ed.win.Element ? e.target : null;
-	const handle = target?.closest<HTMLElement>('[data-role="handle"]');
-	const dot = target?.closest<HTMLElement>('[data-role="adj-handle"]');
-	const grip = target?.closest<HTMLElement>(GRIP_ROLES.map((r) => `[data-role="${r}"]`).join(","));
-	const area = target?.closest<HTMLElement>(DELETE_ROLES.map((r) => `[data-role="${r}"]`).join(","));
-	if (grip || area) {
-		releaseFocus(ed);
-		if (grip) startTableDrag(ed, e, grip);
-		else if (area) pressDeleteArea(ed, e, area);
-		return;
-	}
-	const cellButton = cellButtonOf(target);
-	if (cellButton) {
-		releaseFocus(ed);
-		pressCellButton(ed, e, cellButton);
-		return;
-	}
-	if (handle || dot) {
-		releaseFocus(ed);
-		if (dot) startAdj(ed, e, dot);
-		else if (handle?.dataset.end) startLineEnd(ed, e, handle);
-		else if (handle) startResize(ed, e, handle);
-		return;
-	}
+	if (pressAid(ed, e)) return;
 	const hit = hitId(ed, e.target);
 	if (doublePress(ed, e, hit)) return;
 	if (startCellSel(ed, e, hit)) return;
@@ -207,6 +225,10 @@ function onMove(ed: EditorInstance, e: PointerEvent): void {
 	}
 	if (d.type === "lineEnd" || d.type === "adj") {
 		handleMove(ed, d, e);
+		return;
+	}
+	if (d.type === "crop") {
+		cropMove(ed, d, e);
 		return;
 	}
 	if (d.type === "tcol" || d.type === "trow") {
@@ -258,6 +280,7 @@ function resizeMove(ed: EditorInstance, d: Extract<DragState, { type: "resize" |
 		const el = els.find((x) => x.id === id);
 		if (!el) continue;
 		Object.assign(el, patch);
+		if (d.type === "resize" && d.fix) cropFrameMoved(el, d.fix);
 		touched.push(el);
 	}
 	d.moved = true;
@@ -290,4 +313,5 @@ export function attachCanvas(ed: EditorInstance): void {
 	ed.listen(slide, "pointercancel", (e) => onUp(ed, e, false));
 	attachTableGrips(ed);
 	attachCellButtons(ed);
+	attachCrop(ed);
 }

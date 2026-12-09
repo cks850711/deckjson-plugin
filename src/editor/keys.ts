@@ -4,6 +4,7 @@
 import { nudgeOffset } from "../core/model/selection";
 import { deleteSelected, duplicateSelected } from "./actions";
 import { escapeTaken } from "./cell-edit";
+import { cropKey } from "./crop";
 import { geomKey } from "./geom-session";
 import { geomOpen } from "./geom-state";
 import { closeGallery } from "./gallery";
@@ -52,6 +53,8 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	/* The shape editor, while open, takes the keys it uses and lets the slide have none (K32). */
 	if (geomOpen(ed)) return geomKey(ed, e);
 	const field = inField(ed);
+	/* Enter and Escape end the crop of a picture, and nothing else happens (K34). */
+	if (!field && cropKey(ed, e)) return true;
 	if (e.key === "Escape") return escapeKey(ed, e, field);
 	/* While a dialog is open the slide's keys (delete, arrows) are not the slide's. */
 	if (jsonViewOpen(ed) || templatesOpen(ed) || snapshotOpen(ed) || helpOpen(ed)) return false;

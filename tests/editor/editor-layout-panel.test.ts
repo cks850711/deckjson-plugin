@@ -61,12 +61,12 @@ describe("K16 the tabs and what the layout tab holds", () => {
 		expect(shown(root)).toBe("effects");
 	});
 
-	it("K16 a text box and a text shape have four tabs, a picture layout and effects, a line also its content tab, a table layout, structure and cells", async () => {
+	it("K16 a text box and a text shape have four tabs, a picture layout, content and effects, a line also its content tab, a table layout, structure and cells", async () => {
 		const { ed, root } = await open();
 		ed.setSelection(["t1"]);
 		expect(tabs(root).sort()).toEqual(["content", "effects", "layout", "paragraph"]);
 		ed.setSelection(["im1"]);
-		expect(tabs(root)).toEqual(["layout", "effects"]);
+		expect(tabs(root)).toEqual(["layout", "content", "effects"]);
 		ed.setSelection(["l1"]);
 		expect(tabs(root)).toEqual(["content", "layout", "effects"]);
 		ed.setSelection(["tb1"]);
