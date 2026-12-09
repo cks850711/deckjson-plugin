@@ -42,6 +42,12 @@ export interface Profile {
 
 const LANG_RE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 
+/** Whether `v` is a language tag the deck accepts (zh-TW, en-US, zh-Hant-TW). */
+export const isLangTag = (v: string): boolean => LANG_RE.test(v);
+
+/** Zones a deck or profile keeps. */
+export const MAX_ZONES = 12;
+
 export function defaultProfile(env: Readonly<ProfileDefaults>): Profile {
 	return {
 		format: "deckjson-profile",
@@ -58,7 +64,7 @@ export function defaultProfile(env: Readonly<ProfileDefaults>): Profile {
 export function normZones(v: unknown, zoneName: string): Zone[] {
 	if (!Array.isArray(v)) return [];
 	const out: Zone[] = [];
-	for (const z of (v as unknown[]).slice(0, 12)) {
+	for (const z of (v as unknown[]).slice(0, MAX_ZONES)) {
 		if (!isObj(z)) continue;
 		const x = Math.round(num(z.x)) || 0;
 		const y = Math.round(num(z.y)) || 0;

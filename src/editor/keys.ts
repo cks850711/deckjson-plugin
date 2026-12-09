@@ -5,6 +5,7 @@ import { nudgeOffset } from "../core/model/selection";
 import { deleteSelected, duplicateSelected } from "./actions";
 import { escapeTaken } from "./cell-edit";
 import { cropKey } from "./crop";
+import { closeDeckSettings, deckSettingsOpen } from "./deck-settings";
 import { geomKey } from "./geom-session";
 import { geomOpen } from "./geom-state";
 import { closeGallery } from "./gallery";
@@ -28,7 +29,7 @@ function inField(ed: EditorInstance): boolean {
 /** What Escape does, first match wins; false when none of it applies and the key is left to the shell. */
 function escapeKey(ed: EditorInstance, e: KeyboardEvent, field: boolean): boolean {
 	/* The whole-deck dialog, the template library, the snapshot and video dialogs are on top of everything else. */
-	if (closeJsonView(ed) || closeTemplates(ed) || closeSnapshot(ed) || closeVideo(ed) || closeHelp(ed)) {
+	if (closeJsonView(ed) || closeTemplates(ed) || closeSnapshot(ed) || closeVideo(ed) || closeHelp(ed) || closeDeckSettings(ed)) {
 		e.preventDefault();
 		return true;
 	}
@@ -58,7 +59,7 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	if (!field && cropKey(ed, e)) return true;
 	if (e.key === "Escape") return escapeKey(ed, e, field);
 	/* While a dialog is open the slide's keys (delete, arrows) are not the slide's. */
-	if (jsonViewOpen(ed) || templatesOpen(ed) || snapshotOpen(ed) || videoOpen(ed) || helpOpen(ed)) return false;
+	if (jsonViewOpen(ed) || templatesOpen(ed) || snapshotOpen(ed) || videoOpen(ed) || helpOpen(ed) || deckSettingsOpen(ed)) return false;
 	/* Bold and italic while the text is edited: the shell may deliver the key before the text block
 	 * sees it, so it is taken here too (text-edit.ts applies it once). */
 	if (formatKey(ed, e)) return true;

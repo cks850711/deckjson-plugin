@@ -3,6 +3,7 @@
 import { insertChart, insertTable, insertText } from "./actions";
 import { pickImage } from "./images";
 import { h } from "./dom";
+import { openDeckSettings } from "./deck-settings";
 import { toggleGallery } from "./gallery";
 import { toggleLayers } from "./layers";
 import { openHelp } from "./help/panel";
@@ -19,6 +20,7 @@ export function buildToolbar(ed: EditorInstance): void {
 		["add-shape", "插入形狀", () => toggleGallery(ed)],
 		["add-chart", "插入圖表", () => insertChart(ed)],
 		["add-video", "插入影片", () => openVideo(ed), "插入影片：YouTube 連結（匯出為 PPT 原生線上影片）或本機影片（只取一張封面，匯出後在 PPT 換成真影片）"],
+		["deck-open", "全簡報設定", () => openDeckSettings(ed), "全簡報設定：投影片尺寸、字體、語言、頁碼與日期、預留區、母版與環境設定檔"],
 		["layers-toggle", "圖層", () => toggleLayers(ed)],
 		["json-open", "JSON", () => openJsonView(ed)],
 		["snap-open", "快照", () => openSnapshot(ed), "快照匯出 PNG／JPG"],
