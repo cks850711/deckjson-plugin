@@ -1,5 +1,6 @@
 /* What the shell (or a test page standing in for it) hands to DeckJsonEditor.mount(). */
 import type { GridSettings } from "../core/model/grid";
+import type { Profile } from "../core/model/profile";
 
 /** Things only the shell can do. Every one is optional until an item needs it. */
 export interface EditorServices {
@@ -15,6 +16,10 @@ export interface EditorServices {
 	/** The grid settings changed (K30): the shell keeps them and gives them back as `settings.grid` the next
 	 *  time an editor is mounted. Called with a copy, after every change and never at mount. */
 	saveGrid?(grid: GridSettings): void;
+	/** Keeps `profile` as the settings a new deck starts from (K37), or forgets them when null. The shell stores
+	 *  it with the plugin's settings and gives it back as `settings.profile`. Returns false when it could not
+	 *  be kept; the editor then says so. */
+	rememberProfile?(profile: Profile | null): boolean | Promise<boolean>;
 }
 
 /** User preferences that are not part of the deck (grid, paste options, ...). The shell stores them;

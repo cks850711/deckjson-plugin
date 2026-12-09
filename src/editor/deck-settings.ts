@@ -10,7 +10,10 @@
  * the colour palette away when one is open. */
 import { mdOptsOf } from "../core/model/text";
 import { footerOf } from "../core/model/deck-settings";
-import { deckChange, deckClick, type DeckUi } from "./deck-actions";
+import { deckChange, deckClick } from "./deck-actions";
+import type { DeckUi } from "./deck-edit";
+import { masterSection } from "./deck-master";
+import { profileSection } from "./deck-profile";
 import { footerSection, fontSection, infoSection, markdownSection, modeSection, sizeSection, zoneSection } from "./deck-sections";
 import type { Ctx } from "./deck-widgets";
 import { h } from "./dom";
@@ -49,6 +52,7 @@ function drawBody(ed: EditorInstance, ui: DeckUi): void {
 	const c: Ctx = { ed, d: ed.doc, t: ed.t, deck: ed.deck };
 	const scroll = ui.body.scrollTop;
 	ui.body.replaceChildren(
+		masterSection(c),
 		modeSection(c),
 		footerSection(c, "pageNum"),
 		footerSection(c, "date"),
@@ -57,6 +61,7 @@ function drawBody(ed: EditorInstance, ui: DeckUi): void {
 		sizeSection(c),
 		fontSection(c),
 		zoneSection(c),
+		profileSection(c, ui.remembered),
 	);
 	placePalette(ed, ui);
 	ui.body.scrollTop = scroll;

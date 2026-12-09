@@ -44,7 +44,8 @@ export interface NormalizeResult {
 	readonly report: NormalizeReport;
 }
 
-function normFooters(d: Rec): void {
+/** Page number and date settings: clamps or repairs each, drops what is not an object. Also used on a loaded profile. */
+export function normFooters(d: Rec): void {
 	for (const [key, def] of [["pageNum", PAGENUM_DEF], ["date", DATE_DEF]] as const) {
 		const p = d[key];
 		if (!isObj(p)) {

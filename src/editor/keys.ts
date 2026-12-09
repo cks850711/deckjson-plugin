@@ -58,13 +58,15 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	/* Enter and Escape end the crop of a picture, and nothing else happens (K34). */
 	if (!field && cropKey(ed, e)) return true;
 	if (e.key === "Escape") return escapeKey(ed, e, field);
-	/* While a dialog is open the slide's keys (delete, arrows) are not the slide's. */
-	if (jsonViewOpen(ed) || templatesOpen(ed) || snapshotOpen(ed) || videoOpen(ed) || helpOpen(ed) || deckSettingsOpen(ed)) return false;
+	const mod = e.metaKey || e.ctrlKey;
+	const letter = e.key.toLowerCase();
+	/* While a dialog is open the slide's keys (delete, arrows) are not the slide's. The whole-deck dialog
+	 * still undoes: each of its changes is an undo step and the dialog follows (K37). */
+	if (jsonViewOpen(ed) || templatesOpen(ed) || snapshotOpen(ed) || videoOpen(ed) || helpOpen(ed)) return false;
+	if (deckSettingsOpen(ed) && !(mod && letter === "z" && !field)) return false;
 	/* Bold and italic while the text is edited: the shell may deliver the key before the text block
 	 * sees it, so it is taken here too (text-edit.ts applies it once). */
 	if (formatKey(ed, e)) return true;
-	const mod = e.metaKey || e.ctrlKey;
-	const letter = e.key.toLowerCase();
 	if (mod && letter === "z") {
 		if (field) return false;
 		e.preventDefault();

@@ -5,43 +5,16 @@
 import { dateText } from "../core/model/constants";
 import {
 	addZone, deleteZone, renameZone, setDateFmt, setDateText, setFont, setFontMode, setFooterColor, setFooterOn, setFooterPos, setFooterSize, setFooterSkip, setInfo, setLang, setMdHighlight, setMdSyntax,
-	setStageHeight, setStagePreset, setStageWidth, setZoneField, typedNumber, type FooterKey, type InfoKey, type ZoneField,
+	setMasterFlatten, setMasterOn, setStageHeight, setStagePreset, setStageWidth, setZoneField, typedNumber, type FooterKey, type InfoKey, type ZoneField,
 } from "../core/model/deck-settings";
-import type { Deck, FooterPos, Fonts, MarkdownSyntax } from "../core/model/types";
+import type { FooterPos, Fonts, MarkdownSyntax } from "../core/model/types";
+import { clearDefault, exportProfile, loadProfile, rememberDefault } from "./deck-profile";
+import { edit, type DeckUi } from "./deck-edit";
 import type { EditorInstance } from "./instance";
 import { isPaletteTab, typedColor } from "./palette";
 
-/** What the dialog keeps between draws: the palette open under a colour box, and how to draw it all again. */
-export interface DeckUi {
-	modal: HTMLElement;
-	body: HTMLElement;
-	/** The settings the body was last drawn from; a change that did not come from the dialog (undo) shows as a different key. */
-	key: string;
-	palette: { role: string; key: string } | null;
-	/** Whether a profile is remembered for new decks (K37 profile section). */
-	remembered: boolean;
-	redraw(): void;
-	/** The deck changed and the body already shows it: only notes the settings, so the next draw does not rebuild the body. */
-	mark(): void;
-	close(): void;
-}
-
-type Node1 = HTMLElement;
-type Click = (ed: EditorInstance, ui: DeckUi, node: Node1) => void;
+type Click = (ed: EditorInstance, ui: DeckUi, node: HTMLElement) => void;
 type Change = (ed: EditorInstance, ui: DeckUi, node: HTMLInputElement | HTMLSelectElement) => void;
-
-/** Records an undo step and applies `fn` to the deck; `fn` returns false to refuse the change. */
-export function edit(ed: EditorInstance, ui: DeckUi, fn: (deck: Deck) => boolean | void, rebuild = true): void {
-	const before = ed.snapshot();
-	if (fn(ed.deck) === false) {
-		ui.redraw();
-		return;
-	}
-	ed.commitUndo(before);
-	if (rebuild) ui.redraw();
-	else ui.mark();
-	void ed.render();
-}
 
 const footerKey = (v: string | undefined): FooterKey => (v === "date" ? "date" : "pageNum");
 const num = (n: HTMLInputElement | HTMLSelectElement): number => typedNumber(n.value);
@@ -77,6 +50,10 @@ const CLICKS = new Map<string, Click>([
 	["deck-zone-delete", (ed, ui, n) => edit(ed, ui, (d) => void deleteZone(d, index(n)))],
 	["deck-hf-color", (_ed, ui, n) => togglePalette(ui, "deck-hf-color", n.dataset.hf ?? "")],
 	["deck-md-highlight", (_ed, ui) => togglePalette(ui, "deck-md-highlight", "")],
+	["deck-profile-export", (ed) => void exportProfile(ed)],
+	["deck-profile-load", (ed, ui) => void loadProfile(ed, ui)],
+	["deck-profile-default", (ed, ui) => void rememberDefault(ed, ui)],
+	["deck-profile-clear", (ed, ui) => void clearDefault(ed, ui)],
 	["palette-tab", (ed, ui, n) => {
 		if (isPaletteTab(n.dataset.tab)) ed.propsState.paletteTab = n.dataset.tab;
 		ui.redraw();
@@ -92,6 +69,8 @@ const CLICKS = new Map<string, Click>([
 ]);
 
 const CHANGES = new Map<string, Change>([
+	["deck-master-on", (ed, ui, n) => edit(ed, ui, (d) => void setMasterOn(d, (n as HTMLInputElement).checked))],
+	["deck-master-export", (ed, ui, n) => edit(ed, ui, (d) => void setMasterFlatten(d, n.value === "flat"))],
 	["deck-font-mode", (ed, ui, n) => edit(ed, ui, (d) => void setFontMode(d, n.value))],
 	["deck-stage-w", (ed, ui, n) => edit(ed, ui, (d) => void setStageWidth(d, num(n)))],
 	["deck-stage-h", (ed, ui, n) => edit(ed, ui, (d) => void setStageHeight(d, num(n)))],
