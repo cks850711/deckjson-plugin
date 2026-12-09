@@ -68,13 +68,13 @@ describe("Mod+B and Mod+I in the text editor", () => {
 		expect(pick(runs(ed, "t1"), "italic")).toEqual([[{ text: "Hello ", italic: false }, { text: "world", italic: true }]]);
 	});
 
-	it("K01 with a caret only, Mod+B bolds the whole box like the panel button", async () => {
+	it("K01 with a caret only, Mod+B changes nothing until text is typed (K42)", async () => {
 		const { ed, root } = await open();
 		const r = await dbl(root, "t2");
 		select(ed, r, 0, 3);
 		key(r, "b", { code: "KeyB", metaKey: true });
 		await tick();
-		expect(pick(runs(ed, "t2"), "bold").flat().map((x) => x.bold)).toEqual([true, true, true, true]);
+		expect(pick(runs(ed, "t2"), "bold").flat().map((x) => x.bold)).toEqual([undefined, undefined, true, undefined]);
 	});
 
 	it("K01 other combinations, and keys during input method composition, are left alone", async () => {
@@ -92,9 +92,8 @@ describe("Mod+B and Mod+I in the text editor", () => {
 		expect(pick(runs(ed, "t1"), "bold")).toEqual([[{ text: "Hello world", bold: undefined }]]);
 	});
 
-	it("K01 outside text editing Mod+B is not taken", async () => {
+	it("K01 with no box selected Mod+B is not taken", async () => {
 		const { ed } = await open();
-		ed.setSelection(["t1"]);
 		const e = new KeyboardEvent("keydown", { key: "b", code: "KeyB", metaKey: true, cancelable: true });
 		expect(ed.handleKey(e)).toBe(false);
 		expect(e.defaultPrevented).toBe(false);

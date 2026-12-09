@@ -217,7 +217,7 @@ describe("undo and the whole element", () => {
 		expect(ed.history.canUndo()).toBe(false);
 	});
 
-	it("K14 with no text selected, or a caret only, a format applies to the whole box", async () => {
+	it("K14 with no text selected a format applies to the whole box, and with a caret only it waits for typing (K42)", async () => {
 		const { ed, root } = await open();
 		ed.setSelection(["t2"]);
 		await press("text-italic", root);
@@ -228,7 +228,7 @@ describe("undo and the whole element", () => {
 		const r = await dbl(root, "t2");
 		select(ed, r, 1, 4);
 		await press("text-underline", root);
-		expect(runs(ed, "t2").flat().map((x) => x.underline)).toEqual([true, true, true, true]);
+		expect(runs(ed, "t2").flat().map((x) => x.underline)).toEqual([undefined, undefined, undefined, undefined]);
 		expect(ed.debugState().textSel).toEqual({ p0: 1, o0: 4, p1: 1, o1: 4 });
 	});
 

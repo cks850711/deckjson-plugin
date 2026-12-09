@@ -18,7 +18,7 @@ import { closePalette } from "./props";
 import { closeSnapshot, snapshotOpen } from "./snapshot";
 import { closeVideo, videoOpen } from "./video";
 import { closeTemplates, templatesOpen } from "./templates";
-import { formatKey } from "./text-edit";
+import { formatKey } from "./format";
 
 function inField(ed: EditorInstance): boolean {
 	if (ed.editing !== null) return true;
@@ -70,9 +70,9 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	 * still undoes: each of its changes is an undo step and the dialog follows (K37). */
 	if (jsonViewOpen(ed) || templatesOpen(ed) || snapshotOpen(ed) || videoOpen(ed) || helpOpen(ed)) return false;
 	if (deckSettingsOpen(ed) && !(mod && letter === "z" && !field)) return false;
-	/* Bold and italic while the text is edited: the shell may deliver the key before the text block
-	 * sees it, so it is taken here too (text-edit.ts applies it once). */
-	if (formatKey(ed, e)) return true;
+	/* Bold and italic while the text is edited (the shell may deliver the key before the text block
+	 * sees it, so it is taken here too; format.ts applies it once), and on the selected box (K42). */
+	if (formatKey(ed, e, !field)) return true;
 	if (mod && letter === "z") {
 		/* A field of the chart window whose text has been entered leaves Ctrl+Z to the deck (C02). */
 		if (field && !chartUndoOk(ed)) return false;

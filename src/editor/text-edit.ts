@@ -8,15 +8,16 @@
  * The listeners sit on the slide node and act only on events from the text block being edited.
  * Keys still reach the shell's handler afterwards; handleKey() leaves them alone while editing. */
 import { mdOptsOf, mkParas } from "../core/model/text";
-import { applyRange, deleteRange, insertText, mathFold, panelRun, setAllRuns, splitParagraph, type PanelRun, type TextPos, type TextSel } from "../core/model/runs";
-import { toggleRun, type ToggleKind } from "../core/model/text-props";
+import { deleteRange, insertText, mathFold, splitParagraph, type TextPos, type TextSel } from "../core/model/runs";
+import type { Carry } from "../core/model/carry";
 import { isLineEl } from "../core/model/shapes";
-import { formatShortcut, noBreakChar, pastedText } from "../core/model/text-input";
+import { noBreakChar, pastedText } from "../core/model/text-input";
 import type { Snapshot } from "../core/model/history";
-import type { Paragraph, PageElement, Run } from "../core/model/types";
+import type { Paragraph, PageElement } from "../core/model/types";
 import { cloneJson } from "../core/model/util";
 import { editNode, parasFromDom, readTextSel, styleEmptyParas } from "../core/render/text-dom";
 import { commitCellEdit } from "./cell-edit";
+import { carryMoved, formatKey, settleCarry } from "./format";
 import type { EditorInstance } from "./instance";
 import { markOverflow } from "./overflow";
 
@@ -37,6 +38,8 @@ export interface TextEdit {
 	/** The last format shortcut taken, so the same key event is applied once even when it reaches
 	 *  both the text block and the shell's handler. */
 	formatKeyEvent: Event | null;
+	/** Formats chosen with only a caret, waiting for what is typed there (K42, format.ts). */
+	carry: Carry | null;
 }
 
 /** After a commit with Enter, some engines send compositionend before the keydown, which then no
@@ -51,7 +54,7 @@ export function canEditText(el: PageElement): boolean {
 	return el.type === "text" || (el.type === "shape" && !isLineEl(el));
 }
 
-function editEl(ed: EditorInstance): Editable | null {
+export function editEl(ed: EditorInstance): Editable | null {
 	const id = ed.textEdit?.id;
 	const el = id === undefined ? undefined : ed.elements().find((e) => e.id === id);
 	return el ?? null;
@@ -66,7 +69,7 @@ export function startTextEdit(ed: EditorInstance, el: PageElement): void {
 		e.valign = "middle";
 	}
 	ed.editing = el.id;
-	ed.textEdit = { id: el.id, sel: null, root: null, src: [], pushed: false, snap: ed.snapshot(), composing: false, compEnd: 0, formatKeyEvent: null };
+	ed.textEdit = { id: el.id, sel: null, root: null, src: [], pushed: false, snap: ed.snapshot(), composing: false, compEnd: 0, formatKeyEvent: null, carry: null };
 	void ed.render();
 }
 
@@ -95,14 +98,14 @@ export function openTextEdit(ed: EditorInstance): void {
 	}
 }
 
-function readSel(ed: EditorInstance): TextSel | null {
+export function readSel(ed: EditorInstance): TextSel | null {
 	const root = ed.textEdit?.root;
 	const s = ed.doc.getSelection();
 	if (!root || !s || !s.rangeCount) return null;
 	return readTextSel(root, s.getRangeAt(0));
 }
 
-function setTextSel(ed: EditorInstance, sel: TextSel): void {
+export function setTextSel(ed: EditorInstance, sel: TextSel): void {
 	const te = ed.textEdit;
 	if (!te?.root) return;
 	const a = editNode(te.root, sel.p0, sel.o0);
@@ -126,6 +129,7 @@ export function textSelectionChanged(ed: EditorInstance): void {
 	if (!ed.textEdit?.root) return;
 	const s = readSel(ed);
 	if (s) ed.textEdit.sel = s;
+	if (s) carryMoved(ed, s);
 }
 
 function dirty(ed: EditorInstance): void {
@@ -189,97 +193,11 @@ function modelEdit(ed: EditorInstance, fn: (paras: Paragraph[], sel: TextSel) =>
 	void ed.render();
 }
 
-const collapsed = (s: TextSel): boolean => s.p0 === s.p1 && s.o0 === s.o1;
+export const collapsed = (s: TextSel): boolean => s.p0 === s.p1 && s.o0 === s.o1;
 const clear = (paras: Paragraph[], s: TextSel): TextPos => (collapsed(s) ? { p: s.p0, o: s.o0 } : deleteRange(paras, s));
 
 function insert(ed: EditorInstance, text: string): void {
 	modelEdit(ed, (ps, s) => insertText(ps, clear(ps, s), text));
-}
-
-/** A format change for a run (and its paragraph). */
-export type FormatFn = (run: Run, para: Paragraph) => void;
-
-/** The element the property panel and the format shortcuts act on: the one being edited, else the
- *  single selected box or shape that can hold text. */
-export function formatTarget(ed: EditorInstance): Editable | null {
-	if (ed.textEdit) return editEl(ed);
-	const [only, ...rest] = ed.selected();
-	return only && !rest.length && canEditText(only) ? only : null;
-}
-
-/** The selection a format applies to: the live one in the text, else the last known one (focus may
- *  be in the property panel, where the text selection is not the document's). */
-function formatSel(ed: EditorInstance): TextSel | null {
-	return readSel(ed) ?? ed.textEdit?.sel ?? null;
-}
-
-/** What the panel shows: the style at the selection while editing, else of the box's first run. */
-export function panelState(ed: EditorInstance): PanelRun | null {
-	const el = formatTarget(ed);
-	return el ? panelRun(el.paras ?? [], ed.textEdit ? formatSel(ed) : null) : null;
-}
-
-/** Changes the style of the selected characters while editing (the whole box when nothing is
- *  selected but a caret, or when the text is not being edited). It is one undo step: the state from
- *  before is recorded first, with what was typed so far read back. The draw that follows hands the
- *  text block back to openTextEdit(), which puts the selection back. */
-export function applyFormat(ed: EditorInstance, fn: FormatFn): void {
-	const el = formatTarget(ed);
-	const te = ed.textEdit;
-	if (!el?.paras?.length) return;
-	if (!te) {
-		ed.commitUndo();
-		setAllRuns(el.paras, fn);
-		void ed.render();
-		return;
-	}
-	const sel = formatSel(ed);
-	sync(ed);
-	ed.commitUndo(te.pushed ? undefined : te.snap);
-	te.pushed = true;
-	const paras = el.paras;
-	if (sel && !collapsed(sel)) applyRange(paras, sel, fn);
-	else setAllRuns(paras, fn);
-	void ed.render();
-}
-
-/** Changes the text box itself (vertical alignment, inset, no-wrap, direction, line spacing) as one
- *  undo step. While the text is edited, what was typed so far is read back first and the step starts
- *  from before the editing, as applyFormat does. */
-export function applyBox(ed: EditorInstance, fn: (el: Editable) => void, readBack = true): void {
-	const el = formatTarget(ed);
-	const te = ed.textEdit;
-	if (!el) return;
-	if (te) {
-		/* readBack false: the change is not about the text, so the paragraphs are left as they are
-		   (reading them back would write the defaults into every run). */
-		if (readBack) sync(ed);
-		ed.commitUndo(te.pushed ? undefined : te.snap);
-		te.pushed = true;
-	} else ed.commitUndo();
-	fn(el);
-	void ed.render();
-}
-
-/** Turns a flag on when the text at the selection does not have it, off when it does. */
-export function toggleFormat(ed: EditorInstance, kind: ToggleKind): void {
-	const now = panelState(ed);
-	if (now) applyFormat(ed, toggleRun(kind, !now[kind]));
-}
-
-/** Cmd/Ctrl+B and +I while the text is edited. Both the text block's own keydown and the shell's
- *  handler (which may see the key first or alone) call this: the key is applied once, whichever
- *  comes first. Returns whether the key was taken. */
-export function formatKey(ed: EditorInstance, e: KeyboardEvent): boolean {
-	const kind = formatShortcut(e);
-	const te = ed.textEdit;
-	if (!kind || !te || e.isComposing || e.key === "Process") return false;
-	if (te.formatKeyEvent !== e) {
-		te.formatKeyEvent = e;
-		e.preventDefault();
-		toggleFormat(ed, kind);
-	}
-	return true;
 }
 
 function onKey(ed: EditorInstance, te: TextEdit, e: KeyboardEvent): void {
@@ -335,6 +253,7 @@ export function attachTextEdit(ed: EditorInstance): void {
 		if (!te || te.composing) return;
 		dirty(ed);
 		sync(ed);
+		settleCarry(ed);
 		markOverflow(ed);
 	});
 	ed.listen(slide, "paste", (e) => {
@@ -367,6 +286,7 @@ export function attachTextEdit(ed: EditorInstance): void {
 		te.compEnd = Date.now();
 		dirty(ed);
 		sync(ed);
+		settleCarry(ed);
 		markOverflow(ed);
 	});
 	ed.listen(slide, "focusout", (e) => {
@@ -374,3 +294,5 @@ export function attachTextEdit(ed: EditorInstance): void {
 		if (te?.root) onFocusOut(ed, te.root);
 	});
 }
+
+export { applyBox, applyCharFormat, applyFormat, formatKey, formatTarget, panelState, toggleFormat, type FormatFn } from "./format";

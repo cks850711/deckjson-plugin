@@ -23,7 +23,7 @@ import { tablePressed } from "./props-table";
 import { SHAPE_CHANGES, setShapeColor, shapePressed } from "./props-shape";
 import type { ColorRole, PanelTab } from "./props-state";
 import { MAX_SIZE_PT, multiTarget } from "./props-tabs";
-import { applyBox, applyFormat, panelState, toggleFormat } from "./text-edit";
+import { applyBox, applyCharFormat, applyFormat, panelState, toggleFormat } from "./text-edit";
 
 export type Redraw = (ed: EditorInstance) => void;
 
@@ -46,7 +46,7 @@ export function setColor(ed: EditorInstance, role: ColorRole, hex: string | unde
 	const s = panelState(ed);
 	switch (role) {
 		case "text-color":
-			if (hex) applyFormat(ed, (r) => void (r.color = hex));
+			if (hex) applyCharFormat(ed, (r) => void (r.color = hex));
 			break;
 		case "text-highlight":
 			applyFormat(ed, runOpt("highlight", hex));
@@ -79,7 +79,7 @@ export function setSize(ed: EditorInstance, field: HTMLInputElement, restore: Re
 		return;
 	}
 	const sizePt = Math.min(MAX_SIZE_PT, v);
-	applyFormat(ed, (r) => void (r.sizePt = sizePt));
+	applyCharFormat(ed, (r) => void (r.sizePt = sizePt));
 }
 
 /** A numeric field: what is typed is limited as the field's spec says, then handed on. */
