@@ -1,12 +1,12 @@
 /* The geometry rows of a shape's content tab that reach the shape editor (K32): "Open shape editor" for a
  * custom geometry, "Convert to editable points" for a built-in shape (a line, a text box and a
- * selection of several have neither). The conversion itself is K33: the button is here so the rows are
- * complete, and `convertPressed` is where K33 attaches. */
+ * selection of several have neither). The conversion itself is in geom-convert.ts (K33). */
 import { PRESET_GEOM } from "../core/model/preset-geom";
 import { isLineEl } from "../core/model/shapes";
 import type { ShapeElement } from "../core/model/types";
 import { own } from "../core/model/util";
 import type { EditorInstance } from "./instance";
+import { convertToCust, isShape } from "./geom-convert";
 import { openGeomEditor } from "./geom-session";
 import { row, button, type Builder } from "./props-widgets";
 import { sub } from "./props-tabs";
@@ -41,5 +41,6 @@ export function geomPressed(ed: EditorInstance, role: string): boolean {
 	if (role !== "geom-open" && role !== "geom-convert") return false;
 	const el = ed.selected()[0];
 	if (role === "geom-open" && el?.type === "shape" && el.shape === "custGeom") void openGeomEditor(ed, el);
+	if (role === "geom-convert" && isShape(el) && canConvert(el)) void convertToCust(ed, el);
 	return true;
 }

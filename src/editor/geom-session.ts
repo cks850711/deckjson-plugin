@@ -22,7 +22,8 @@ function findShape(ed: EditorInstance, id: string): ShapeElement | null {
 	return isCust(el) ? el : null;
 }
 
-async function ask(ed: EditorInstance, message: string): Promise<boolean> {
+/** Asks through the shell's confirm; without one the answer is no. */
+export async function ask(ed: EditorInstance, message: string): Promise<boolean> {
 	return ed.services.confirm ? await ed.services.confirm(message) : false;
 }
 

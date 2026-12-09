@@ -1396,3 +1396,12 @@
   stroke-dasharray: 4 3;
   pointer-events: none;
 }
+
+/* An off-screen svg the conversion borrows to measure how a path is filled (K33). */
+.deckjson-editor .dje-ghost-svg {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+}

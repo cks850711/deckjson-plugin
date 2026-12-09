@@ -1,7 +1,8 @@
 /* The English packs kept apart from en.ts, gathered in one place so en.ts stays under the line limit. */
 import type { LanguagePack } from "../i18n";
+import { EN_CONVERT } from "./en-convert";
 import { EN_GEOM } from "./en-geom";
 import { EN_HELP } from "./en-help";
 import { EN_HINTS } from "./en-hints";
 
-export const EN_MORE: LanguagePack = { ...EN_HINTS, ...EN_HELP, ...EN_GEOM };
+export const EN_MORE: LanguagePack = { ...EN_HINTS, ...EN_HELP, ...EN_GEOM, ...EN_CONVERT };
