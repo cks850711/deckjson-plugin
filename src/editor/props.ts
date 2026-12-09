@@ -35,6 +35,7 @@ import { multiKey, multiRows } from "./props-multi";
 import { availableTabs, contentRows, multiTarget, panelTarget, paragraphRows, shownTab, tabBar } from "./props-tabs";
 import type { Builder } from "./props-widgets";
 import { panelState, type Editable } from "./text-edit";
+import { isElement, isInput, isSelect, isTextArea } from "./realm";
 
 /** What the style controls show for an element without text: the defaults. */
 const NO_RUN = panelRun([], null);
@@ -127,7 +128,7 @@ export function syncProps(ed: EditorInstance): void {
 	const el = subject(ed);
 	if (!st.sync || !el) return;
 	const s = runOf(ed);
-	const a = ed.doc.activeElement;
+	const a = ed.viewDoc.activeElement;
 	if (keyOf(ed, el, s) !== st.key && !(a && ed.layout.props.contains(a))) {
 		drawProps(ed);
 		return;
@@ -189,10 +190,10 @@ export function attachProps(ed: EditorInstance): void {
 	const props = ed.layout.props;
 	attachRanges(ed);
 	attachAdj(ed);
-	const control = (e: Event): HTMLElement | null => (e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("[data-role]") : null);
+	const control = (e: Event): HTMLElement | null => (isElement(e.target) ? e.target.closest<HTMLElement>("[data-role]") : null);
 	ed.listen(props, "mousedown", (e) => {
 		/* Buttons and checkboxes act on the text; taking the focus would end its selection. */
-		if (e.target instanceof ed.win.Element && e.target.closest("button, input[type=checkbox]")) e.preventDefault();
+		if (isElement(e.target) && e.target.closest("button, input[type=checkbox]")) e.preventDefault();
 	});
 	ed.listen(props, "click", (e) => {
 		const node = control(e);
@@ -201,24 +202,24 @@ export function attachProps(ed: EditorInstance): void {
 	/* The colour picker of the palette's full range page puts its colour into the code field. */
 	ed.listen(props, "input", (e) => {
 		const node = control(e);
-		if (node instanceof ed.win.HTMLInputElement && node.dataset.role === "palette-color-input") syncCode(node);
+		if (isInput(node) && node.dataset.role === "palette-color-input") syncCode(node);
 	});
 	/* A press anywhere in the editor outside the palette and the colour buttons closes the palette
 	   without writing; the colour buttons decide for themselves (their own press switches or closes). */
 	ed.listen(ed.root, "pointerdown", (e) => {
-		if (!ed.propsState.palette || !(e.target instanceof ed.win.Element)) return;
+		if (!ed.propsState.palette || !(isElement(e.target))) return;
 		if (e.target.closest('[data-role="palette"]')) return;
 		if (isColorRole(e.target.closest<HTMLElement>("[data-role]")?.dataset.role)) return;
 		closePalette(ed);
 	});
 	ed.listen(props, "change", (e) => {
 		const node = control(e);
-		if (!(node instanceof ed.win.HTMLInputElement || node instanceof ed.win.HTMLSelectElement || node instanceof ed.win.HTMLTextAreaElement)) return;
+		if (!(isInput(node) || isSelect(node) || isTextArea(node))) return;
 		if (pageChange(ed, node)) return;
-		if (node instanceof ed.win.HTMLTextAreaElement) return;
+		if (isTextArea(node)) return;
 		const role = node.dataset.role;
 		if (cellChange(ed, node, syncProps)) return;
-		if (role === "font-size" && node instanceof ed.win.HTMLInputElement) setSize(ed, node, syncProps);
+		if (role === "font-size" && isInput(node)) setSize(ed, node, syncProps);
 		const change = role === undefined ? undefined : CHANGES.get(role);
 		if (change) change(ed, node);
 	});

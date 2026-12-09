@@ -143,7 +143,7 @@ function wireButtons(ed: EditorInstance, ui: GeomUi): void {
 export function geomKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	const g = geomSession(ed);
 	if (!g) return false;
-	const a = ed.doc.activeElement;
+	const a = ed.viewDoc.activeElement;
 	if (e.key !== "Escape" && a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return false;
 	const use = (): true => {
 		e.preventDefault();

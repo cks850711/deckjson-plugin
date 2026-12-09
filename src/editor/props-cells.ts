@@ -20,6 +20,7 @@ import type { ColorRole, PropsState } from "./props-state";
 import { MAX_SIZE_PT, colorRow, fieldRow, panelTarget, sub } from "./props-tabs";
 import { button, checkField, numberField, row, unit, type Builder } from "./props-widgets";
 import type { Editable } from "./text-edit";
+import { isInput } from "./realm";
 
 /** The table the panel is for, or null. */
 const tableOf = (ed: EditorInstance): TableElement | null => {
@@ -93,7 +94,7 @@ function pair(b: Builder, role: string, attr: string, items: readonly (readonly 
 function styleRows(b: Builder, st: PropsState): HTMLElement[] {
 	const size = h(b.ed.doc, "input", { cls: "dje-prop-size", role: "font-size", attrs: { type: "number", min: "1", max: String(MAX_SIZE_PT), step: "0.5", title: b.ed.t("字級") } });
 	b.syncs.push((_s, el) => {
-		if (b.ed.doc.activeElement !== size) size.value = String(textStyle(b.ed, el).sizePt);
+		if (b.ed.viewDoc.activeElement !== size) size.value = String(textStyle(b.ed, el).sizePt);
 	});
 	const bold = (key: "bold" | "italic", role: string, title: string, text: string): HTMLElement => button(b, { role, title, text, on: (_s, el) => textStyle(b.ed, el)[key] });
 	const none = button(b, { role: "fill-none", title: "無", text: b.ed.t("無"), on: (_s, el) => firstCell(b.ed, el)?.fill == null });
@@ -246,7 +247,7 @@ export function cellChange(ed: EditorInstance, node: HTMLInputElement | HTMLSele
 		return true;
 	}
 	if (role === "table-pen-dash") {
-		pen.dash = node instanceof ed.win.HTMLInputElement && node.checked;
+		pen.dash = isInput(node) && node.checked;
 		return true;
 	}
 	if (!tableOf(ed)) return false;

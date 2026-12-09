@@ -15,6 +15,7 @@ import { closeChart } from "./chart-modal";
 import { buildMasterItem, drawMasterItem } from "./master";
 import { attachPageDrag, endPageDrag, type PageDrag } from "./page-drag";
 import { dropThumb, newThumbQueue, scheduleThumbs, sizeThumb, type ThumbNode, type ThumbQueue } from "./page-thumbs";
+import { isElement } from "./realm";
 
 interface RowNode {
 	item: HTMLElement;
@@ -127,7 +128,7 @@ export function drawPages(ed: EditorInstance): void {
 export function attachPages(ed: EditorInstance): void {
 	const list = ed.layout.pages;
 	const control = (e: Event): { role: string; node: HTMLElement } | null => {
-		const node = e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("[data-role]") : null;
+		const node = isElement(e.target) ? e.target.closest<HTMLElement>("[data-role]") : null;
 		return node && list.contains(node) && node.dataset.role ? { role: node.dataset.role, node } : null;
 	};
 	const pageOf = (node: HTMLElement): { id: string; index: number } | null => {

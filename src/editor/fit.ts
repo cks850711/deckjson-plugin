@@ -9,6 +9,7 @@ import { measureTable, measureText } from "../core/render";
 import type { EditorInstance } from "./instance";
 import { panelTarget } from "./props-tabs";
 import { applyBox, formatTarget, sync } from "./text-edit";
+import { isHtml } from "./realm";
 
 const busy = new WeakSet<EditorInstance>();
 
@@ -16,7 +17,7 @@ const busy = new WeakSet<EditorInstance>();
 export async function fitContent(ed: EditorInstance): Promise<void> {
 	const el = formatTarget(ed);
 	const slide = ed.layout.host.firstElementChild;
-	if (!el || el.type !== "text" || el.locked || !(slide instanceof ed.win.HTMLElement) || busy.has(ed)) return;
+	if (!el || el.type !== "text" || el.locked || !(isHtml(slide)) || busy.has(ed)) return;
 	busy.add(ed);
 	try {
 		sync(ed); // what was typed in the open text block counts
@@ -40,7 +41,7 @@ export async function fitContent(ed: EditorInstance): Promise<void> {
 export async function fitTableRows(ed: EditorInstance): Promise<void> {
 	const el = panelTarget(ed);
 	const slide = ed.layout.host.firstElementChild;
-	if (!el || !isTableEl(el) || el.locked || !(slide instanceof ed.win.HTMLElement) || busy.has(ed)) return;
+	if (!el || !isTableEl(el) || el.locked || !(isHtml(slide)) || busy.has(ed)) return;
 	busy.add(ed);
 	try {
 		const before = ed.snapshot();

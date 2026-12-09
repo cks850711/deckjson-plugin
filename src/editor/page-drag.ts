@@ -6,6 +6,7 @@
 import { dropSlot, movePage } from "../core/model/pages";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
+import { isElement } from "./realm";
 
 /** How far the pointer must travel before a press becomes a drag. */
 const DRAG_START_PX = 4;
@@ -89,7 +90,7 @@ export function attachPageDrag(ed: EditorInstance): void {
 	const list = ed.layout.pages;
 	ed.listen(list, "pointerdown", (e) => {
 		if (e.button !== 0 || ed.pagesState.drag) return;
-		const target = e.target instanceof ed.win.Element ? e.target : null;
+		const target = isElement(e.target) ? e.target : null;
 		if (target?.closest(".dje-page-btn")) return;
 		const id = target?.closest<HTMLElement>('[data-role="page-item"]')?.dataset.pageId;
 		if (id === undefined) return;

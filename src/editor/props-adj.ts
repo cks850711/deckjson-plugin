@@ -10,6 +10,7 @@ import type { EditorInstance } from "./instance";
 import { panelTarget, sub } from "./props-tabs";
 import { row, unit, type Builder, type Label } from "./props-widgets";
 import type { Editable } from "./text-edit";
+import { isInput } from "./realm";
 
 /* Names the reference gives the adjust values of the shapes it knows; any other is "Adjust N". */
 const ADJ_NAMES: Readonly<Record<string, readonly string[]>> = {
@@ -55,7 +56,7 @@ export function adjRows(b: Builder, el: Editable): HTMLElement[] {
 }
 
 const sliderOf = (ed: EditorInstance, e: Event): HTMLInputElement | null => {
-	const n = e.target instanceof ed.win.HTMLInputElement ? e.target : null;
+	const n = isInput(e.target) ? e.target : null;
 	return n?.dataset.role === "adj-slider" ? n : null;
 };
 

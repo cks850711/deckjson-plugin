@@ -32,18 +32,52 @@ function editorRoot(contentEl: HTMLElement): HTMLElement {
 	return root;
 }
 
-/* selectionchange only fires on the document, so the view listens there (the document of its own
-   window: a pop-out window has one of its own) and passes it on while it is the active tab. */
-function watchSelection(view: Component, doc: Document, onChange: () => void): Document {
-	view.registerDomEvent(doc, "selectionchange", onChange);
-	return doc;
+/* Obsidian adds onWindowMigrated to every node; a host without it (a test DOM) just never tells the view. */
+function onMigrated(el: HTMLElement, fn: () => void): () => void {
+	const node: Partial<Pick<HTMLElement, "onWindowMigrated">> = el;
+	return node.onWindowMigrated?.call(el, fn) ?? (() => undefined);
+}
+
+/* selectionchange only fires on the document the selection is in, so the view listens on the document
+   its content is in now. A tab dragged into a pop-out window brings its DOM over to that window's
+   document (Obsidian then calls onWindowMigrated): the listener for the new document is added then. The
+   one on the old document stays but ignores the event, since a listener registered with registerDomEvent
+   can only be taken off when the view unloads. One listener per document, however often it is told. */
+class SelectionWatch {
+	private readonly docs = new Set<Document>();
+	private stopMigration: (() => void) | null = null;
+
+	constructor(
+		private readonly view: Component,
+		private readonly content: () => HTMLElement,
+		private readonly onChange: () => void,
+	) {}
+
+	start(): void {
+		this.follow();
+		this.stopMigration ??= onMigrated(this.content(), () => this.follow());
+	}
+
+	stop(): void {
+		this.stopMigration?.();
+		this.stopMigration = null;
+	}
+
+	private follow(): void {
+		const doc = this.content().ownerDocument;
+		if (this.docs.has(doc)) return;
+		this.docs.add(doc);
+		this.view.registerDomEvent(doc, "selectionchange", () => {
+			if (this.content().ownerDocument === doc) this.onChange();
+		});
+	}
 }
 
 export function createDeckViewClass(api: ObsidianApi) {
 	return class DeckEditorView extends api.FileView {
 		private tab: EditorTab | null = null;
 		private readonly idPrefix = `deckjson-v${LOAD_TAG}-${String(++viewsMade)}`;
-		private watching: Document | null = null;
+		private readonly selection = new SelectionWatch(this, () => this.contentEl, () => this.tab?.handleSelectionChange());
 
 		constructor(leaf: WorkspaceLeaf) {
 			super(leaf);
@@ -67,7 +101,7 @@ export function createDeckViewClass(api: ObsidianApi) {
 		override async onLoadFile(file: TFile): Promise<void> {
 			await super.onLoadFile(file);
 			this.contentEl.classList.add("deckjson-view");
-			if (this.watching !== this.contentEl.ownerDocument) this.watching = watchSelection(this, this.contentEl.ownerDocument, () => this.tab?.handleSelectionChange());
+			this.selection.start();
 			const tab = this.tab ?? (this.tab = new EditorTab(editorRoot(this.contentEl), {
 				lang: api.getLanguage(),
 				idPrefix: this.idPrefix,
@@ -83,6 +117,7 @@ export function createDeckViewClass(api: ObsidianApi) {
 		}
 
 		override async onClose(): Promise<void> {
+			this.selection.stop();
 			this.tab?.close();
 			this.tab = null;
 			this.contentEl.replaceChildren();

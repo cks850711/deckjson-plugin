@@ -11,6 +11,7 @@ import { randomId } from "../core/model/util";
 import { add } from "./actions";
 import type { EditorInstance } from "./instance";
 import { slidePoint } from "./pointer";
+import { isElement } from "./realm";
 
 export function readDataUrl(ed: EditorInstance, file: File): Promise<string | null> {
 	return new Promise((resolve) => {
@@ -95,7 +96,7 @@ export function attachImages(ed: EditorInstance): void {
 	ed.listen(ed.root, "paste", (e) => {
 		const cd = e.clipboardData;
 		if (e.defaultPrevented || ed.editing !== null || !cd) return;
-		const target = e.target instanceof ed.win.Element ? e.target : null;
+		const target = isElement(e.target) ? e.target : null;
 		if (target?.closest("input, textarea, select, [contenteditable]")) return;
 		/* A table (from a spreadsheet or a web page) is for the table paste; such programs put a picture of it on the clipboard too. */
 		if (clipboardHasTable(cd.getData("text/html"))) return;

@@ -18,6 +18,7 @@ import type { EditorInstance } from "./instance";
 import { applyPageText } from "./json-apply";
 import { copyWithFlash } from "./json-copy";
 import { button, type Builder } from "./props-widgets";
+import { isElement } from "./realm";
 
 const sourceNow = (ed: EditorInstance): JsonSource => (ed.masterEdit ? { kind: "master" } : { kind: "page", id: ed.page().id });
 const dataNow = (ed: EditorInstance): unknown => (ed.masterEdit ? { elements: ed.deck.master?.elements ?? [] } : ed.page());
@@ -138,7 +139,7 @@ export function attachPageJson(ed: EditorInstance): void {
 	ed.root.appendChild(panel);
 	ed.listen(area, "input", () => void (ed.jsonState.dirty = true));
 	ed.listen(panel, "click", (e) => {
-		const node = e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("button[data-role]") : null;
+		const node = isElement(e.target) ? e.target.closest<HTMLElement>("button[data-role]") : null;
 		if (node) void press(ed, node);
 	});
 }

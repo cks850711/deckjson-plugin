@@ -19,12 +19,13 @@ import { closeSnapshot, snapshotOpen } from "./snapshot";
 import { closeVideo, videoOpen } from "./video";
 import { closeTemplates, templatesOpen } from "./templates";
 import { formatKey } from "./format";
+import { isHtml } from "./realm";
 
 function inField(ed: EditorInstance): boolean {
 	if (ed.editing !== null) return true;
-	const a = ed.doc.activeElement;
+	const a = ed.viewDoc.activeElement;
 	if (!a) return false;
-	return /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || (a instanceof ed.win.HTMLElement && a.isContentEditable);
+	return /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || (isHtml(a) && a.isContentEditable);
 }
 
 /** What Escape does, first match wins; false when none of it applies and the key is left to the shell. */

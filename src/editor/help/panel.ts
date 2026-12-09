@@ -7,6 +7,7 @@ import { h } from "../dom";
 import type { EditorInstance } from "../instance";
 import { groupTabs, helpContent } from "./content";
 import { helpFigure } from "./figure";
+import { isElement } from "../realm";
 
 interface HelpState {
 	readonly modal: HTMLElement;
@@ -72,7 +73,7 @@ function build(ed: EditorInstance): HelpState {
 			closeHelp(ed);
 			return;
 		}
-		const node = e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("button[data-role]") : null;
+		const node = isElement(e.target) ? e.target.closest<HTMLElement>("button[data-role]") : null;
 		if (node?.dataset.role === "help-close" || node?.dataset.role === "help-ok") closeHelp(ed);
 	});
 	return { modal };

@@ -18,6 +18,7 @@ import { centerScroll, clampZoom, fitPercent, roundZoom, stageMargin, wheelZoom 
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { applyStage } from "./layout";
+import { isElement } from "./realm";
 
 export type ViewMode = "initial" | "manual" | "fitW" | "fitH";
 
@@ -165,7 +166,7 @@ export function attachView(ed: EditorInstance): void {
 	ed.listen(input, "change", () => typedZoom(ed, input));
 	/* A button must not take the focus: the text or the selection being worked on keeps it. */
 	ed.listen(ed.layout.viewbar, "mousedown", (e) => {
-		if (e.target instanceof ed.win.Element && e.target.closest("button")) e.preventDefault();
+		if (isElement(e.target) && e.target.closest("button")) e.preventDefault();
 	});
 	ed.listen(ed.layout.scroll, "wheel", (e) => wheel(ed, e), { passive: false });
 	const Observer = ed.win.ResizeObserver as typeof ResizeObserver | undefined;

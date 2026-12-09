@@ -62,8 +62,15 @@ export interface EditorDebugState {
 }
 
 export class EditorInstance {
+	/** The document the editor was mounted in: elements are made with it and measured against it. */
 	readonly doc: Document;
-	/** The window of the root's document (a pop-out window has its own). */
+	/** The document the editor is shown in right now: the focused node and the text selection live
+	 *  there. It is `doc` until Obsidian moves the tab into a pop-out window (T01), which carries the
+	 *  DOM over to that window's document while `doc` and `win` stay where the editor was mounted. */
+	get viewDoc(): Document {
+		return this.root.ownerDocument;
+	}
+	/** The window the editor was mounted in (a pop-out window has its own). */
 	readonly win: Window & typeof globalThis;
 	/** Interface language: picks the language pack. */
 	readonly lang: "zh" | "en";
@@ -174,9 +181,7 @@ export class EditorInstance {
 		return p;
 	}
 
-	pageIndex(): number {
-		return Math.max(0, this.deck.pages.indexOf(this.page()));
-	}
+	pageIndex(): number { return Math.max(0, this.deck.pages.indexOf(this.page())); }
 
 	/** Elements the tools act on: the page's, or the master's while editing the master. */
 	elements(): PageElement[] {
@@ -198,9 +203,7 @@ export class EditorInstance {
 		syncPageJson(this);
 	}
 
-	boxOf(id: string): HTMLElement | undefined {
-		return this.boxes.get(id);
-	}
+	boxOf(id: string): HTMLElement | undefined { return this.boxes.get(id); }
 
 	/** Size as drawn: a table's height is its drawn height, which grows when text wraps. */
 	readonly sizeOf = (el: SelectableElement): { w: number; h: number } => {
@@ -221,13 +224,9 @@ export class EditorInstance {
 		this.history.commit(before);
 	}
 
-	undo(): void {
-		this.restore(this.history.undo(this.snapshot()));
-	}
+	undo(): void { this.restore(this.history.undo(this.snapshot())); }
 
-	redo(): void {
-		this.restore(this.history.redo(this.snapshot()));
-	}
+	redo(): void { this.restore(this.history.redo(this.snapshot())); }
 
 	private restore(s: Snapshot | null): void {
 		if (!s) return;

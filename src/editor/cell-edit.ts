@@ -21,6 +21,7 @@ import { cellPoint, cellSelOf, fillCellEdit, runsFromCell, settleMark, styleCell
 import type { EditorInstance } from "./instance";
 import { drawSelection } from "./overlay";
 import { cellAt } from "./table-cells";
+import { isNode } from "./realm";
 
 export interface CellEdit {
 	/** The table and the cell (its top-left cell when it is a merged one). */
@@ -69,17 +70,17 @@ export function startCellEditAt(ed: EditorInstance, e: { clientX: number; client
 
 function readSel(ed: EditorInstance): CharSel | null {
 	const root = ed.cellEdit?.root;
-	const s = ed.doc.getSelection();
+	const s = ed.viewDoc.getSelection();
 	return root && s && s.rangeCount ? cellSelOf(root, s.getRangeAt(0)) : null;
 }
 
 function setSel(ed: EditorInstance, sel: CharSel): void {
 	const ce = ed.cellEdit;
-	const s = ed.doc.getSelection();
+	const s = ed.viewDoc.getSelection();
 	if (!ce?.root || !s) return;
 	const a = cellPoint(ce.root, sel.o0);
 	const b = cellPoint(ce.root, sel.o1);
-	const r = ed.doc.createRange();
+	const r = ed.viewDoc.createRange();
 	try {
 		r.setStart(a.node, a.offset);
 		r.setEnd(b.node, b.offset);
@@ -125,7 +126,7 @@ export function openCellEdit(ed: EditorInstance): void {
 	root.focus({ preventScroll: true });
 	if (ce.sel) setSel(ed, ce.sel);
 	else {
-		ed.doc.getSelection()?.selectAllChildren(root);
+		ed.viewDoc.getSelection()?.selectAllChildren(root);
 		ce.sel = readSel(ed);
 	}
 }
@@ -187,7 +188,7 @@ export function commitCellEdit(ed: EditorInstance, redraw = true, read = true): 
 	if (root) {
 		/* Leave the block now, not at the redraw: a key that ended editing goes on to the shell's
 		   handler, which must no longer see an editable element in focus. */
-		const a = ed.doc.activeElement;
+		const a = ed.viewDoc.activeElement;
 		const held = !!a && root.contains(a);
 		root.removeAttribute("contenteditable");
 		if (held) {
@@ -209,7 +210,7 @@ function insert(ed: EditorInstance, text: string): void {
 	dirty(ed);
 	const a = cellPoint(root, sel.o0);
 	const b = cellPoint(root, sel.o1);
-	const r = ed.doc.createRange();
+	const r = ed.viewDoc.createRange();
 	try {
 		r.setStart(a.node, a.offset);
 		r.setEnd(b.node, b.offset);
@@ -303,7 +304,7 @@ function onFocusOut(ed: EditorInstance, root: HTMLElement): void {
 	ed.win.setTimeout(() => {
 		const cur = ed.cellEdit;
 		if (!cur || cur.root !== root) return; // a redraw replaced this block
-		const a = ed.doc.activeElement;
+		const a = ed.viewDoc.activeElement;
 		/* Focus in the property panel keeps editing: its buttons act on the selected characters. */
 		if (a && (root.contains(a) || ed.layout.props.contains(a))) return;
 		commitCellEdit(ed);
@@ -315,7 +316,7 @@ export function attachCellEdit(ed: EditorInstance): void {
 	/** The edit state when `e` comes from the block being edited. */
 	const mine = (e: Event): CellEdit | null => {
 		const ce = ed.cellEdit;
-		return ce?.root && e.target instanceof ed.win.Node && ce.root.contains(e.target) ? ce : null;
+		return ce?.root && isNode(e.target) && ce.root.contains(e.target) ? ce : null;
 	};
 	ed.listen(slide, "keydown", (e) => {
 		const ce = mine(e);

@@ -53,7 +53,7 @@ export function dimRow(b: Builder, label: string, role: string): HTMLElement {
 	const node = h(b.ed.doc, "input", { cls: "dje-prop-size", role, attrs: { type: "number", step: String(dimStep(st.dimUnit)), title: b.ed.t(label) } });
 	const where = unit(b, st.dimUnit);
 	b.syncs.push((_s, el) => {
-		if (read && b.ed.doc.activeElement !== node) node.value = dimText(read(b.ed, el), st.dimUnit);
+		if (read && b.ed.viewDoc.activeElement !== node) node.value = dimText(read(b.ed, el), st.dimUnit);
 	});
 	return row(b, label, node, where);
 }
@@ -108,7 +108,7 @@ function opacityRow(b: Builder): HTMLElement {
 function angleRows(b: Builder): HTMLElement[] {
 	const angle = h(b.ed.doc, "input", { cls: "dje-prop-size", role: "rotation", attrs: { type: "number", step: "0.1", title: b.ed.t("角度") } });
 	b.syncs.push((_s, el) => {
-		if (b.ed.doc.activeElement !== angle) angle.value = String((el as Flags).rot || 0);
+		if (b.ed.viewDoc.activeElement !== angle) angle.value = String((el as Flags).rot || 0);
 	});
 	const flip = (role: string, key: "flipH" | "flipV", text: string, title: string): HTMLElement => button(b, { role, title, text, on: (_s, el) => !!(el as Flags)[key] });
 	return [

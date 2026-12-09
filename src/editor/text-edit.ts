@@ -20,6 +20,7 @@ import { commitCellEdit } from "./cell-edit";
 import { carryMoved, formatKey, settleCarry } from "./format";
 import type { EditorInstance } from "./instance";
 import { markOverflow } from "./overflow";
+import { isNode } from "./realm";
 
 export interface TextEdit {
 	id: string;
@@ -93,14 +94,14 @@ export function openTextEdit(ed: EditorInstance): void {
 	root.focus({ preventScroll: true });
 	if (te.sel) setTextSel(ed, te.sel);
 	else {
-		ed.doc.getSelection()?.selectAllChildren(root);
+		ed.viewDoc.getSelection()?.selectAllChildren(root);
 		te.sel = readSel(ed);
 	}
 }
 
 export function readSel(ed: EditorInstance): TextSel | null {
 	const root = ed.textEdit?.root;
-	const s = ed.doc.getSelection();
+	const s = ed.viewDoc.getSelection();
 	if (!root || !s || !s.rangeCount) return null;
 	return readTextSel(root, s.getRangeAt(0));
 }
@@ -110,9 +111,9 @@ export function setTextSel(ed: EditorInstance, sel: TextSel): void {
 	if (!te?.root) return;
 	const a = editNode(te.root, sel.p0, sel.o0);
 	const b = editNode(te.root, sel.p1, sel.o1);
-	const s = ed.doc.getSelection();
+	const s = ed.viewDoc.getSelection();
 	if (!a || !b || !s) return;
-	const r = ed.doc.createRange();
+	const r = ed.viewDoc.createRange();
 	try {
 		r.setStart(a.node, a.offset);
 		r.setEnd(b.node, b.offset);
@@ -165,7 +166,7 @@ export function commitTextEdit(ed: EditorInstance, redraw = true): void {
 	if (root) {
 		/* Leave the block now, not at the redraw: a key that ended editing goes on to the shell's
 		   handler, which must no longer see an editable element in focus. */
-		const a = ed.doc.activeElement;
+		const a = ed.viewDoc.activeElement;
 		const held = !!a && root.contains(a);
 		/* Chrome moves the focus to the body by itself the moment the block stops being editable, so
 		   whether the block held it is read before that. */
@@ -229,7 +230,7 @@ function onFocusOut(ed: EditorInstance, root: HTMLElement): void {
 	ed.win.setTimeout(() => {
 		const cur = ed.textEdit;
 		if (!cur || cur.root !== root) return; // a redraw replaced this block
-		const a = ed.doc.activeElement;
+		const a = ed.viewDoc.activeElement;
 		/* Focus in the property panel keeps editing: its buttons act on the text selection. */
 		if (a && (root.contains(a) || ed.layout.props.contains(a))) return;
 		commitTextEdit(ed);
@@ -241,7 +242,7 @@ export function attachTextEdit(ed: EditorInstance): void {
 	/** The edit state when `e` comes from the text block being edited. */
 	const mine = (e: Event): TextEdit | null => {
 		const te = ed.textEdit;
-		return te?.root && e.target instanceof ed.win.Node && te.root.contains(e.target) ? te : null;
+		return te?.root && isNode(e.target) && te.root.contains(e.target) ? te : null;
 	};
 	ed.listen(slide, "keydown", (e) => {
 		const te = mine(e);

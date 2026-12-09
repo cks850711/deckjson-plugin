@@ -14,6 +14,7 @@ import { pageJsonButton } from "./page-json";
 import { sub } from "./props-tabs";
 import { button, row, unit, type Builder } from "./props-widgets";
 import { commitTextEdit } from "./text-edit";
+import { isElement } from "./realm";
 
 /** The roles of the controls that start or end master editing. */
 const ROLES = ["master-item", "master-bar-done", "master-panel-done"];
@@ -78,7 +79,7 @@ export function masterPressed(ed: EditorInstance, role: string): boolean {
 export function attachMaster(ed: EditorInstance): void {
 	for (const place of [ed.layout.masterSlot, ed.layout.masterBar]) {
 		ed.listen(place, "click", (e) => {
-			const node = e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("[data-role]") : null;
+			const node = isElement(e.target) ? e.target.closest<HTMLElement>("[data-role]") : null;
 			if (node?.dataset.role) masterPressed(ed, node.dataset.role);
 		});
 	}

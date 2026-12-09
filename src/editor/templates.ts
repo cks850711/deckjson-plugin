@@ -9,6 +9,7 @@ import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { drawPages } from "./pages";
 import { commitTextEdit } from "./text-edit";
+import { isElement } from "./realm";
 
 const modals = new WeakMap<EditorInstance, HTMLElement>();
 
@@ -64,7 +65,7 @@ export function attachTemplates(ed: EditorInstance): void {
 			closeTemplates(ed);
 			return;
 		}
-		const node = e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("button[data-role]") : null;
+		const node = isElement(e.target) ? e.target.closest<HTMLElement>("button[data-role]") : null;
 		if (node?.dataset.role === "template-option") insert(ed, node.dataset.name ?? "");
 		else if (node) closeTemplates(ed);
 	});

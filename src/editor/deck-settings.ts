@@ -20,6 +20,7 @@ import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { buildPalette, seedPalette, syncCode } from "./palette";
 import { commitTextEdit } from "./text-edit";
+import { isElement, isInput, isSelect } from "./realm";
 
 const uis = new WeakMap<EditorInstance, DeckUi>();
 
@@ -104,15 +105,15 @@ function build(ed: EditorInstance): DeckUi {
 			closeDeckSettings(ed);
 			return;
 		}
-		const node = e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("button[data-role]") : null;
+		const node = isElement(e.target) ? e.target.closest<HTMLElement>("button[data-role]") : null;
 		if (node) deckClick(ed, ui, node);
 	});
 	ed.listen(modal, "change", (e) => {
 		const t = e.target;
-		if (t instanceof ed.win.HTMLInputElement || t instanceof ed.win.HTMLSelectElement) deckChange(ed, ui, t);
+		if (isInput(t) || isSelect(t)) deckChange(ed, ui, t);
 	});
 	ed.listen(modal, "input", (e) => {
-		if (e.target instanceof ed.win.HTMLInputElement && e.target.dataset.role === "palette-color-input") syncCode(e.target);
+		if (isInput(e.target) && e.target.dataset.role === "palette-color-input") syncCode(e.target);
 	});
 	return ui;
 }

@@ -14,11 +14,12 @@ import { randomId } from "../core/model/util";
 import { deleteSelected } from "./actions";
 import type { EditorInstance } from "./instance";
 import { pasteTableHtml } from "./paste-table";
+import { isElement } from "./realm";
 
 /** True when the event is meant for something else: text being edited, or a field. */
 function forText(ed: EditorInstance, e: Event): boolean {
 	if (ed.editing !== null) return true;
-	const target = e.target instanceof ed.win.Element ? e.target : null;
+	const target = isElement(e.target) ? e.target : null;
 	return !!target?.closest("input, textarea, select, [contenteditable]");
 }
 

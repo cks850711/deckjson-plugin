@@ -12,6 +12,7 @@ import { cloneJson } from "../core/model/util";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { commitTextEdit } from "./text-edit";
+import { isElement, isInput } from "./realm";
 
 interface SnapUi {
 	modal: HTMLElement;
@@ -132,7 +133,7 @@ export function attachSnapshot(ed: EditorInstance): void {
 	   editor in the document. */
 	ed.listen(row, "click", (e) => {
 		const t = e.target;
-		if (!(t instanceof ed.win.HTMLInputElement) || t.type !== "radio") return;
+		if (!(isInput(t)) || t.type !== "radio") return;
 		for (const r of ui.radios) r.checked = r === t;
 	});
 	ed.listen(modal, "click", (e) => {
@@ -140,7 +141,7 @@ export function attachSnapshot(ed: EditorInstance): void {
 			closeSnapshot(ed);
 			return;
 		}
-		const node = e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("button[data-role]") : null;
+		const node = isElement(e.target) ? e.target.closest<HTMLElement>("button[data-role]") : null;
 		if (node?.dataset.role === "snap-current") void takeCurrent(ed, ui);
 		else if (node?.dataset.role === "snap-all") void takeAll(ed, ui);
 		else if (node) closeSnapshot(ed);

@@ -15,6 +15,7 @@ import type { Pt } from "../core/model/geom-nodes";
 import { pushStep, type GeomDrag, type GeomSession, type GeomUi } from "./geom-state";
 import { PAD, drawGeom, gridStepOf } from "./geom-view";
 import type { EditorInstance } from "./instance";
+import { isElement } from "./realm";
 
 const DBL_MS = 450;
 const DBL_PX = 8;
@@ -104,7 +105,7 @@ function pressCanvas(ed: EditorInstance, ui: GeomUi, g: GeomSession, e: PointerE
 function onDown(ed: EditorInstance, ui: GeomUi, e: PointerEvent): void {
 	const g = ui.session;
 	if (!g || e.button !== 0) return;
-	const node = e.target instanceof ed.win.Element ? e.target.closest("[data-role]") : null;
+	const node = isElement(e.target) ? e.target.closest("[data-role]") : null;
 	const role = node?.getAttribute("data-role");
 	if (role === "geom-anchor" && node) pressAnchor(ed, ui, g, e, node);
 	else if (role === "geom-handle" && node) {
@@ -164,7 +165,7 @@ function onUp(ed: EditorInstance, ui: GeomUi): void {
 function onDblClick(ed: EditorInstance, ui: GeomUi, e: MouseEvent): void {
 	const g = ui.session;
 	if (!g || e.timeStamp - ui.handled < DBL_MS + 50) return;
-	const node = e.target instanceof ed.win.Element ? e.target.closest("[data-role]") : null;
+	const node = isElement(e.target) ? e.target.closest("[data-role]") : null;
 	if (node?.getAttribute("data-role") === "geom-anchor") {
 		const si = intOf(node, "data-si");
 		const sub = g.subs[si];

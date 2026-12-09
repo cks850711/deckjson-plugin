@@ -13,6 +13,7 @@ import { chartTarget, chartUis, formKey, type ChartTab, type ChartUi } from "./c
 import { syncCode } from "./palette";
 import { drawVisual } from "./chart-visual";
 import { applyJson, buildJsonPage, importMap, readJsonPage, writeMapList } from "./chart-json";
+import { isElement, isInput, isSelect } from "./realm";
 
 export { chartOpen } from "./chart-state";
 
@@ -56,7 +57,7 @@ export function chartEscape(ed: EditorInstance): boolean {
 		drawVisual(ed, ui);
 		return true;
 	}
-	const a = ed.doc.activeElement;
+	const a = ed.viewDoc.activeElement;
 	return !!a && ui.modal.contains(a) && closeChart(ed);
 }
 
@@ -65,9 +66,9 @@ export function chartEscape(ed: EditorInstance): boolean {
  *  a tick, a list or a colour draws the page again, which takes the focus off, so those never get here. */
 export function chartUndoOk(ed: EditorInstance): boolean {
 	const ui = chartUis.get(ed);
-	const a = ed.doc.activeElement;
+	const a = ed.viewDoc.activeElement;
 	if (!ui || ui.modal.hidden || !a || !ui.modal.contains(a)) return false;
-	return !(a instanceof ed.win.HTMLInputElement && (a.type === "text" || a.type === "number"));
+	return !(isInput(a) && (a.type === "text" || a.type === "number"));
 }
 
 /** Follows the deck after every draw: closes the window when its chart or its page is gone, draws the
@@ -87,7 +88,7 @@ export function syncChartModal(ed: EditorInstance): void {
 function attachDrag(ed: EditorInstance, head: HTMLElement, modal: HTMLElement): void {
 	let drag: { id: number; dx: number; dy: number; w: number; h: number } | null = null;
 	ed.listen(head, "pointerdown", (e) => {
-		if (e.button !== 0 || (e.target instanceof ed.win.Element && e.target.closest("button"))) return;
+		if (e.button !== 0 || (isElement(e.target) && e.target.closest("button"))) return;
 		const r = modal.getBoundingClientRect();
 		drag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height };
 		/* From here on only left and top place it (the stylesheet's default is right and top). */
@@ -130,7 +131,7 @@ function build(ed: EditorInstance): ChartUi {
 	ed.root.appendChild(modal);
 	attachDrag(ed, head, modal);
 	ed.listen(modal, "click", (e) => {
-		const node = e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("[data-role]") : null;
+		const node = isElement(e.target) ? e.target.closest<HTMLElement>("[data-role]") : null;
 		const role = node?.dataset.role;
 		if (!node || !role) return;
 		if (role === "chart-close") closeChart(ed);
@@ -143,11 +144,11 @@ function build(ed: EditorInstance): ChartUi {
 	});
 	ed.listen(modal, "change", (e) => {
 		const t = e.target;
-		if (t instanceof ed.win.HTMLInputElement || t instanceof ed.win.HTMLSelectElement) void fieldChanged(ed, ui, t);
+		if (isInput(t) || isSelect(t)) void fieldChanged(ed, ui, t);
 	});
 	ed.listen(modal, "input", (e) => {
 		const t = e.target;
-		if (t instanceof ed.win.HTMLInputElement && t.dataset.role === "palette-color-input") syncCode(t);
+		if (isInput(t) && t.dataset.role === "palette-color-input") syncCode(t);
 	});
 	return ui;
 }

@@ -6,6 +6,7 @@ import { colDragWidth, isTableEl, rowDragHeight, tableDeleteCol, tableDeleteRow 
 import type { TableElement } from "../core/model/types";
 import type { EditorInstance } from "./instance";
 import { capturePointer, snapGuides } from "./pointer";
+import { isElement } from "./realm";
 
 export type TableDrag =
 	| { type: "tcol"; pointerId: number; sx: number; id: string; index: number; size: number; moved: boolean }
@@ -63,7 +64,7 @@ export function pressDeleteArea(ed: EditorInstance, e: PointerEvent, area: HTMLE
 }
 
 function onClick(ed: EditorInstance, e: MouseEvent): void {
-	const node = e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>(DELETE_ROLES.map((r) => `[data-role="${r}"]`).join(",")) : null;
+	const node = isElement(e.target) ? e.target.closest<HTMLElement>(DELETE_ROLES.map((r) => `[data-role="${r}"]`).join(",")) : null;
 	if (!node || pressed.get(ed) !== node) return;
 	pressed.delete(ed);
 	const el = selectedTable(ed);

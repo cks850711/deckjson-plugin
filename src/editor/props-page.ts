@@ -20,6 +20,7 @@ import { colorRow, sub } from "./props-tabs";
 import { button, checkField, row, textField, unit, type Builder } from "./props-widgets";
 import { batchKey, batchPressed, batchRows, hasTools as hasToolTab, pageTabBar, shownPageTab, toolRows } from "./props-batch";
 import { openTemplates } from "./templates";
+import { isInput } from "./realm";
 
 type PageSection = (b: Builder, st: PropsState) => HTMLElement[];
 
@@ -55,7 +56,7 @@ function sectionSection(b: Builder): HTMLElement[] {
 function notesSection(b: Builder): HTMLElement[] {
 	const notes = h(b.ed.doc, "textarea", { cls: "dje-prop-notes", role: "page-notes", attrs: { rows: "4", placeholder: b.ed.t("此頁備忘稿（匯出寫入 pptx 備忘稿）") } });
 	b.syncs.push(() => {
-		if (b.ed.doc.activeElement !== notes) notes.value = pageOf(b).notes || "";
+		if (b.ed.viewDoc.activeElement !== notes) notes.value = pageOf(b).notes || "";
 	});
 	return [sub(b, "備忘稿"), row(b, null, notes)];
 }
@@ -144,7 +145,7 @@ export function pagePressed(ed: EditorInstance, role: string, node?: HTMLElement
 
 /** What a changed checkbox, field or text area of the page panel does; false for any other role. */
 export function pageChange(ed: EditorInstance, node: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement): boolean {
-	const on = node instanceof ed.win.HTMLInputElement && node.checked;
+	const on = isInput(node) && node.checked;
 	switch (node.dataset.role) {
 		case "page-skip":
 			void change(ed, (p) => setPageFlag(p, "skip", on));

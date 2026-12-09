@@ -18,6 +18,7 @@ import { h } from "./dom";
 import { readDataUrl } from "./images";
 import type { EditorInstance } from "./instance";
 import { drawFallbackCover, grabVideoFrame } from "./video-grab";
+import { isElement } from "./realm";
 
 interface VideoUi {
 	modal: HTMLElement;
@@ -59,7 +60,7 @@ function build(ed: EditorInstance): VideoUi {
 			closeVideo(ed);
 			return;
 		}
-		const node = e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("button[data-role]") : null;
+		const node = isElement(e.target) ? e.target.closest<HTMLElement>("button[data-role]") : null;
 		if (node?.dataset.role === "video-online") insertOnline(ed, ui);
 		else if (node?.dataset.role === "video-local") void insertLocal(ed, ui);
 		else if (node) closeVideo(ed);

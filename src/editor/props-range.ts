@@ -13,9 +13,10 @@ import { cloneJson } from "../core/model/util";
 import type { EditorInstance } from "./instance";
 import { panelTarget } from "./props-tabs";
 import type { Editable } from "./text-edit";
+import { isInput } from "./realm";
 
 const rangeOf = (ed: EditorInstance, e: Event): HTMLInputElement | null => {
-	const n = e.target instanceof ed.win.HTMLInputElement ? e.target : null;
+	const n = isInput(e.target) ? e.target : null;
 	return n && n.type === "range" && n.closest(".dje-props") ? n : null;
 };
 

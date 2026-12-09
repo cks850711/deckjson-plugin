@@ -15,6 +15,7 @@ import type { EditorInstance } from "./instance";
 import { attachLayersDrag, endRowDrag, type RowDrag } from "./layers-drag";
 import { shapeName } from "./shape-names";
 import { commitTextEdit } from "./text-edit";
+import { isElement } from "./realm";
 
 /** What the panel keeps between draws. Lives on the editor instance. */
 export interface LayersState {
@@ -150,7 +151,7 @@ export function attachLayers(ed: EditorInstance): void {
 			ed.layersState.swallowClick = false;
 			return;
 		}
-		const target = e.target instanceof ed.win.Element ? e.target : null;
+		const target = isElement(e.target) ? e.target : null;
 		const id = target?.closest<HTMLElement>('[data-role="layer-row"]')?.dataset.id;
 		const el = ed.elements().find((x) => x.id === id);
 		if (!el) return;

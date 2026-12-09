@@ -11,6 +11,7 @@ import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { capturePointer } from "./pointer";
 import { drawnRows } from "./table-grips";
+import { isElement, isHtml } from "./realm";
 
 export type CellDrag = { type: "cellsel"; pointerId: number; id: string; r0: number; c0: number; moved: false };
 
@@ -35,9 +36,9 @@ function nearEdge(box: HTMLElement, x: number, y: number): boolean {
 export function cellAt(ed: EditorInstance, id: string, e: { clientX: number; clientY: number; target: EventTarget | null }): { r: number; c: number } | null {
 	const box = ed.boxOf(id);
 	/* Without a hit test (a document that does no layout) the element the event went to stands in. */
-	const stack = (ed.doc as Partial<Document>).elementsFromPoint?.(e.clientX, e.clientY) ?? (e.target instanceof ed.win.Element ? [e.target] : []);
+	const stack = (ed.doc as Partial<Document>).elementsFromPoint?.(e.clientX, e.clientY) ?? (isElement(e.target) ? [e.target] : []);
 	const td = stack.find((n) => n.tagName === "TD" && !!box?.contains(n));
-	if (!(td instanceof ed.win.HTMLElement)) return null;
+	if (!(isHtml(td))) return null;
 	const r = Number(td.dataset.r);
 	const c = Number(td.dataset.c);
 	return Number.isFinite(r) && Number.isFinite(c) ? { r, c } : null;
@@ -94,7 +95,7 @@ export function pressCellButton(ed: EditorInstance, e: PointerEvent, button: HTM
 }
 
 function onClick(ed: EditorInstance, e: MouseEvent): void {
-	const node = e.target instanceof ed.win.Element ? cellButtonOf(e.target) : null;
+	const node = isElement(e.target) ? cellButtonOf(e.target) : null;
 	if (!node || pressed.get(ed) !== node) return;
 	pressed.delete(ed);
 	const sel = ed.cellSel;

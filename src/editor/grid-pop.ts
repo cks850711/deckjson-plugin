@@ -9,6 +9,7 @@ import { GRID_RESET, GRID_UNITS, MM_PX, clampInterval, isGridUnit, sizeFromUnit,
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { buildPalette, isPaletteTab, seedPalette, syncCode, typedColor } from "./palette";
+import { isElement, isInput, isSelect } from "./realm";
 
 /** What the panel needs from the grid: change the settings, and say when it was opened or closed. */
 export interface PopHooks {
@@ -60,7 +61,7 @@ export function syncGridPop(ed: EditorInstance, force = false): void {
 	const g = st.settings;
 	const set = (r: string, v: string): void => {
 		const box = q<HTMLInputElement>(pop, r);
-		if (box && (force || ed.doc.activeElement !== box)) box.value = v;
+		if (box && (force || ed.viewDoc.activeElement !== box)) box.value = v;
 	};
 	const on = q<HTMLInputElement>(pop, "grid-pop-on");
 	const snap = q<HTMLInputElement>(pop, "grid-pop-snap");
@@ -144,7 +145,7 @@ function commit(ed: EditorInstance, box: HTMLInputElement | HTMLSelectElement, h
 	const st = ed.gridState;
 	const g = st.settings;
 	const r = role(box);
-	if (box instanceof ed.win.HTMLInputElement && box.type === "checkbox") {
+	if (isInput(box) && box.type === "checkbox") {
 		hooks.apply(r === "grid-pop-on" ? { on: box.checked } : { snap: box.checked });
 		return;
 	}
@@ -164,23 +165,23 @@ export function attachGridPop(ed: EditorInstance, more: HTMLElement, hooks: PopH
 	ed.layout.stagecol.appendChild(pop);
 	ed.listen(more, "click", () => setOpen(ed, pop.hidden, hooks));
 	ed.listen(pop, "click", (e) => {
-		const node = e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("button") : null;
+		const node = isElement(e.target) ? e.target.closest<HTMLElement>("button") : null;
 		if (node) press(ed, node, hooks);
 	});
 	ed.listen(pop, "change", (e) => {
 		const t = e.target;
-		if (t instanceof ed.win.HTMLInputElement || t instanceof ed.win.HTMLSelectElement) commit(ed, t, hooks);
+		if (isInput(t) || isSelect(t)) commit(ed, t, hooks);
 	});
 	ed.listen(pop, "input", (e) => {
-		if (e.target instanceof ed.win.HTMLInputElement && e.target.dataset.role === "palette-color-input") syncCode(e.target);
+		if (isInput(e.target) && e.target.dataset.role === "palette-color-input") syncCode(e.target);
 	});
 	/* A button takes no focus (text being edited keeps it), nor does a checkbox. */
 	ed.listen(pop, "mousedown", (e) => {
-		if (e.target instanceof ed.win.Element && e.target.closest("button, input[type=checkbox]")) e.preventDefault();
+		if (isElement(e.target) && e.target.closest("button, input[type=checkbox]")) e.preventDefault();
 	});
 	/* A press anywhere else in the editor closes the panel; the arrow decides for itself. */
 	ed.listen(ed.root, "pointerdown", (e) => {
-		if (pop.hidden || !(e.target instanceof ed.win.Element)) return;
+		if (pop.hidden || !(isElement(e.target))) return;
 		if (e.target.closest('[data-role="grid-pop"], [data-role="grid-more"]')) return;
 		setOpen(ed, false, hooks);
 	}, true);

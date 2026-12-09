@@ -55,7 +55,7 @@ function apply(els: readonly Editable[], patches: readonly { id: string; patch: 
 function scaleRow(b: Builder): HTMLElement {
 	const field = h(b.ed.doc, "input", { cls: "dje-prop-size", role: "group-scale", attrs: { type: "number", min: "5", max: "1000", step: "5", value: "100", title: b.ed.t("縮放") } });
 	b.syncs.push(() => {
-		if (b.ed.doc.activeElement !== field) field.value = "100";
+		if (b.ed.viewDoc.activeElement !== field) field.value = "100";
 	});
 	return row(b, "縮放", field, unit(b, b.ed.t("%（比例）")));
 }

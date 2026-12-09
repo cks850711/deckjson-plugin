@@ -7,6 +7,7 @@ import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { loadDeckText } from "./json-apply";
 import { copyWithFlash } from "./json-copy";
+import { isElement } from "./realm";
 
 export const jsonViewOpen = (ed: EditorInstance): boolean => !!ed.jsonState.modal && !ed.jsonState.modal.hidden;
 
@@ -65,7 +66,7 @@ export function attachJsonView(ed: EditorInstance): void {
 			closeJsonView(ed);
 			return;
 		}
-		const node = e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("button[data-role]") : null;
+		const node = isElement(e.target) ? e.target.closest<HTMLElement>("button[data-role]") : null;
 		if (node) void press(ed, node);
 	});
 }

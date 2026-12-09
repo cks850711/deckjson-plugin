@@ -35,6 +35,7 @@ import { attachCellButtons, cellButtonOf, cellSelMove, pressCellButton, startCel
 import { attachTableGrips, DELETE_ROLES, GRIP_ROLES, pressDeleteArea, startTableDrag, tableDragMove, type TableDrag } from "./table-drag";
 import { canEditText, startTextEdit } from "./text-edit";
 import { isTableEl } from "../core/model/table-structure";
+import { isElement } from "./realm";
 
 export { slidePoint };
 
@@ -86,7 +87,7 @@ export type DragState =
 
 /** Id of the page element under the event target, or null for blank space. */
 function hitId(ed: EditorInstance, target: EventTarget | null): string | null {
-	const node = target instanceof ed.win.Element ? target : null;
+	const node = isElement(target) ? target : null;
 	const box = node?.closest<HTMLElement>(".el[data-id]");
 	if (!box || !ed.layout.host.contains(box)) return null;
 	return box.dataset.id ?? null;
@@ -149,7 +150,7 @@ function releaseFocus(ed: EditorInstance): void {
 /** A press on one of the editing aids drawn over the slide (table grips, the cell buttons, resize handles,
  *  yellow dots, line ends): starts what the aid does and returns true. */
 function pressAid(ed: EditorInstance, e: PointerEvent): boolean {
-	const target = e.target instanceof ed.win.Element ? e.target : null;
+	const target = isElement(e.target) ? e.target : null;
 	const handle = target?.closest<HTMLElement>('[data-role="handle"]');
 	const dot = target?.closest<HTMLElement>('[data-role="adj-handle"]');
 	const grip = target?.closest<HTMLElement>(GRIP_ROLES.map((r) => `[data-role="${r}"]`).join(","));

@@ -15,6 +15,7 @@ import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { syncPageJson } from "./page-json";
 import { capturePointer } from "./pointer";
+import { isElement } from "./realm";
 
 export type CropDrag = { type: "crop"; pointerId: number; sx: number; sy: number; id: string; start: CropView; moved: boolean };
 
@@ -89,7 +90,7 @@ function showCrop(ed: EditorInstance, el: ImageElement): void {
 export function cropPress(ed: EditorInstance, e: PointerEvent, hit: string | null): boolean {
 	const el = croppingEl(ed);
 	if (!el) return false;
-	const target = e.target instanceof ed.win.Element ? e.target : null;
+	const target = isElement(e.target) ? e.target : null;
 	if (target?.closest('[data-role="handle"], [data-role="adj-handle"]')) return false;
 	if (hit !== el.id) {
 		endCrop(ed);

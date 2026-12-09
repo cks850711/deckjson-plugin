@@ -51,7 +51,7 @@ export function button(b: Builder, spec: ButtonSpec): HTMLElement {
 	return node;
 }
 
-const focused = (b: Builder, node: HTMLElement): boolean => b.ed.doc.activeElement === node;
+const focused = (b: Builder, node: HTMLElement): boolean => b.ed.viewDoc.activeElement === node;
 
 export function numberField(b: Builder, role: string, title: string, spec: NumSpec, read: Read<number>, extra: Readonly<Record<string, string>> = {}): HTMLInputElement {
 	const attrs: Record<string, string> = { type: "number", step: String(spec.step), title: b.ed.t(title), ...extra };

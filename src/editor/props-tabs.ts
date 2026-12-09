@@ -117,7 +117,7 @@ function segment(b: Builder, role: string, attr: string, items: readonly (readon
 export function contentRows(b: Builder, st: PropsState): HTMLElement[] {
 	const size = h(b.ed.doc, "input", { cls: "dje-prop-size", role: "font-size", attrs: { type: "number", min: "1", max: String(MAX_SIZE_PT), step: "0.5", title: b.ed.t("字級") } });
 	b.syncs.push((s) => {
-		if (b.ed.doc.activeElement !== size) size.value = String(s.sizePt);
+		if (b.ed.viewDoc.activeElement !== size) size.value = String(s.sizePt);
 	});
 	const none = button(b, { role: "text-highlight-none", title: "無", text: b.ed.t("無"), on: (s) => s.highlight === undefined });
 	return [

@@ -7,6 +7,7 @@
  * could never be got back. */
 import { clampPanel, dropRow, reorderLayer } from "../core/model/layers";
 import type { EditorInstance } from "./instance";
+import { isElement, isNode } from "./realm";
 
 const DRAG_START_PX = 4;
 
@@ -95,7 +96,7 @@ function attachPanelMove(ed: EditorInstance, head: HTMLElement, close: HTMLEleme
 	const panel = ed.layersState.panel;
 	if (!panel) return;
 	ed.listen(head, "pointerdown", (e) => {
-		if (e.button !== 0 || (e.target instanceof ed.win.Node && close.contains(e.target))) return;
+		if (e.button !== 0 || (isNode(e.target) && close.contains(e.target))) return;
 		const r = panel.getBoundingClientRect();
 		drag = { pointerId: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height };
 		/* From here on only left and top place it (the stylesheet's default is right and top). */
@@ -124,7 +125,7 @@ function attachPanelMove(ed: EditorInstance, head: HTMLElement, close: HTMLEleme
 export function attachLayersDrag(ed: EditorInstance, head: HTMLElement, list: HTMLElement, close: HTMLElement): void {
 	ed.listen(list, "pointerdown", (e) => {
 		if (e.button !== 0 || ed.layersState.drag) return;
-		const target = e.target instanceof ed.win.Element ? e.target : null;
+		const target = isElement(e.target) ? e.target : null;
 		if (target?.closest(".dje-layer-btn")) return;
 		const id = target?.closest<HTMLElement>('[data-role="layer-row"]')?.dataset.id;
 		if (id === undefined) return;
