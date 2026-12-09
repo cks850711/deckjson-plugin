@@ -587,6 +587,27 @@
   border-color: var(--dje-accent);
   color: #fff;
 }
+.deckjson-editor .dje-prop-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.deckjson-editor .dje-prop-btn.dje-recode {
+  width: 100%;
+  height: auto;
+  min-height: 26px;
+  padding: 3px 6px;
+  text-align: left;
+}
+.deckjson-editor .dje-rec-sub,
+.deckjson-editor .dje-estimate {
+  margin-left: 4px;
+  font-size: 10px;
+  opacity: 0.6;
+}
+.deckjson-editor .dje-estimate {
+  opacity: 0.75;
+  white-space: nowrap;
+}
 .deckjson-editor .dje-prop-swatch {
   width: 36px;
   height: 22px;

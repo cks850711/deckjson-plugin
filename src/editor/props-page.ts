@@ -18,6 +18,7 @@ import { mergeDeck } from "./merge";
 import { pageJsonButton } from "./page-json";
 import { colorRow, sub } from "./props-tabs";
 import { button, checkField, row, textField, unit, type Builder } from "./props-widgets";
+import { batchKey, batchPressed, batchRows, hasTools as hasToolTab, pageTabBar, shownPageTab, toolRows } from "./props-batch";
 import { openTemplates } from "./templates";
 
 type PageSection = (b: Builder, st: PropsState) => HTMLElement[];
@@ -30,6 +31,7 @@ function styleSection(b: Builder, st: PropsState): HTMLElement[] {
 		sub(b, "頁面樣式"),
 		...colorRow(b, st, "page-bg-color", "底色", "底色", () => pageOf(b).bg),
 		row(b, null, button(b, { role: "page-bg-image", title: "選一張圖當本頁滿版背景（匯出為原生頁面背景）", text: b.ed.t("背景圖") }), ...clear),
+		...batchRows(b, "pagebg"),
 	];
 }
 
@@ -72,14 +74,19 @@ function actionSection(b: Builder): HTMLElement[] {
 /** The sections of the page panel, top to bottom. */
 export const PAGE_SECTIONS: readonly PageSection[] = [styleSection, flagsSection, sectionSection, notesSection, templateSection, actionSection];
 
-/** The rows of the page panel for the page that is open. */
-export const pageRows = (b: Builder, st: PropsState): HTMLElement[] => PAGE_SECTIONS.flatMap((s) => s(b, st));
+/** The rows of the page panel for the page that is open: the page's own sections, and when there are
+ *  pictures to compress a tab bar with the tools (the compression groups) on the second tab. */
+export function pageRows(b: Builder, st: PropsState): HTMLElement[] {
+	const shown = shownPageTab(b.ed, st);
+	const rows = shown === "content" ? toolRows(b) : PAGE_SECTIONS.flatMap((s) => s(b, st));
+	return [...(hasToolTab(b.ed) ? [pageTabBar(b, shown)] : []), ...rows];
+}
 
 /** What decides the rows of the page panel, for the panel's key. */
 export function pageKey(ed: EditorInstance): string {
 	const st = ed.propsState;
 	const p = ed.page();
-	return JSON.stringify(["page", p.id, p.bgImage !== undefined, p.section !== undefined, ed.deck.master?.on === true, st.palette, st.paletteTab]);
+	return JSON.stringify(["page", p.id, p.bgImage !== undefined, p.section !== undefined, ed.deck.master?.on === true, st.palette, st.paletteTab, shownPageTab(ed, st), batchKey(ed)]);
 }
 
 /** Changes the open page as one undo step and draws again. */
@@ -125,11 +132,12 @@ async function pickBackground(ed: EditorInstance): Promise<void> {
 }
 
 /** What the page panel's buttons do; false for any other role. */
-export function pagePressed(ed: EditorInstance, role: string): boolean {
+export function pagePressed(ed: EditorInstance, role: string, node?: HTMLElement): boolean {
 	if (role === "page-bg-image") void pickBackground(ed);
 	else if (role === "page-bg-clear") void change(ed, clearPageBgImage);
 	else if (role === "template-open") openTemplates(ed);
 	else if (role === "merge-deck") void mergeDeck(ed);
+	else if (role === "batch-recode" && node) void batchPressed(ed, node);
 	else return false;
 	return true;
 }

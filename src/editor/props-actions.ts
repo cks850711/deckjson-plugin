@@ -159,10 +159,10 @@ function shiftLevel(ed: EditorInstance, dir: string | undefined): void {
  *  which owns the palette and the tab; this returns false for them. */
 export function pressed(ed: EditorInstance, role: string, node: HTMLElement): boolean {
 	if (cellPressed(ed, role, node)) return true;
-	if (pagePressed(ed, role)) return true;
+	if (pagePressed(ed, role, node)) return true;
 	if (masterPressed(ed, role)) return true;
 	if (pageJsonPressed(ed, role)) return true;
-	if (imagePressed(ed, role)) return true;
+	if (imagePressed(ed, role, node)) return true;
 	const toggle = own(TOGGLES, role);
 	if (toggle) toggleFormat(ed, toggle);
 	else if (role === "text-highlight-none") setColor(ed, "text-highlight", undefined);

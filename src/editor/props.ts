@@ -20,6 +20,7 @@ import { CHANGES, isColorRole, isTab, pressed, setColor, setSize } from "./props
 import { cellChange, cellKey, cellsRows } from "./props-cells";
 import { effectRows } from "./props-effects";
 import { imageRows } from "./props-image";
+import { setPageTab } from "./props-batch";
 import { pageChange, pageKey, pageRows } from "./props-page";
 import { footRows } from "./props-foot";
 import { layoutRows } from "./props-layout";
@@ -152,7 +153,9 @@ function pickColor(ed: EditorInstance, hex: string): void {
 function click(ed: EditorInstance, node: HTMLElement): void {
 	const st = ed.propsState;
 	const role = node.dataset.role;
-	if (role === "prop-tab") {
+	if (role === "prop-tab" && !subject(ed)) {
+		if (setPageTab(st, node.dataset.tab)) drawProps(ed);
+	} else if (role === "prop-tab") {
 		if (isTab(node.dataset.tab) && node.dataset.tab !== st.tab) {
 			st.tab = node.dataset.tab;
 			st.palette = null;

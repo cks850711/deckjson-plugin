@@ -9,6 +9,7 @@ import { cropId, endCrop, startCrop } from "./crop";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { mutate } from "./props-layout";
+import { altChanged, recodePressed, recodeRows } from "./props-recode";
 import { button, checkField, row, type Builder } from "./props-widgets";
 import { panelTarget } from "./props-tabs";
 
@@ -33,11 +34,15 @@ export function imageRows(b: Builder): HTMLElement[] {
 		crop.textContent = ed.t(inCrop ? "完成裁切" : "裁切…");
 		hint.hidden = !inCrop;
 	});
-	return [row(b, null, full, crop), hint, row(b, null, checkField(b, "img-round", "圓形裁切", (_s, el) => !!asImage(el).round))];
+	return [row(b, null, full, crop), hint, row(b, null, checkField(b, "img-round", "圓形裁切", (_s, el) => !!asImage(el).round)), ...recodeRows(b)];
 }
 
 /** What the picture tab's buttons do; false for any other role. */
-export function imagePressed(ed: EditorInstance, role: string): boolean {
+export function imagePressed(ed: EditorInstance, role: string, node?: HTMLElement): boolean {
+	if (role === "img-recode" && node) {
+		void recodePressed(ed, node.dataset.preset, node);
+		return true;
+	}
 	if (role !== "img-crop" && role !== "img-crop-full") return false;
 	const el = panelTarget(ed);
 	if (!el || el.type !== "image") return true;
@@ -51,8 +56,9 @@ export function imagePressed(ed: EditorInstance, role: string): boolean {
 	return true;
 }
 
-/** The circular crop box: one undo step, the frame untouched. */
+/** The circular crop box (one undo step, the frame untouched) and the alt text. */
 export const IMAGE_CHANGES: ReadonlyMap<string, (ed: EditorInstance, node: HTMLInputElement | HTMLSelectElement) => void> = new Map([
+	["media-alt", altChanged],
 	["img-round", (ed, node) => mutate(ed, (e) => {
 		if ((node as HTMLInputElement).checked) asImage(e).round = true;
 		else delete asImage(e).round;

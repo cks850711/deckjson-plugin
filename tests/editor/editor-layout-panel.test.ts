@@ -9,14 +9,14 @@ const shown = (root: Element): string | null | undefined => root.querySelector('
 const LAYOUT = ["dim-unit", "pos-x", "pos-y", "size-w", "size-h", "scale-slider", "scale-font", "opacity", "order-front", "order-forward", "order-backward", "order-back"];
 
 describe("K16 the tabs and what the layout tab holds", () => {
-	it("K16 every kind of element gets a panel with a layout tab", async () => {
+	it("K16 every kind of element gets a panel with a layout tab, nothing selected shows the page and tools tabs", async () => {
 		const { ed, root } = await open();
 		for (const id of ["t1", "s1", "s2", "l1", "tb1", "im1"]) {
 			ed.setSelection([id]);
 			expect(tabs(root), id).toContain("layout");
 		}
 		ed.setSelection([]);
-		expect(role(root, "prop-tab")).toBeNull();
+		expect(tabs(root)).toEqual(["layout", "content"]);
 		ed.setSelection(["t1", "s1"]);
 		expect(role(root, "prop-tab")).toBeNull();
 	});

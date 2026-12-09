@@ -10,6 +10,9 @@ import type { Editable } from "./text-edit";
 /** The tabs of an element's panel, in the order they are shown. */
 export type PanelTab = "layout" | "content" | "structure" | "cells" | "paragraph" | "effects";
 
+/** The tabs of the page panel (nothing selected): the page's own settings, and the tools. */
+export type PageTab = "layout" | "content";
+
 /** The colour buttons that open the palette; the picked colour goes to the one that opened it. */
 export type ColorRole = "text-color" | "text-highlight" | "outline-color" | "glow-color" | "shadow-color" | "page-bg-color" | "fill-color" | "line-color" | "grad-stop-color" | "table-pen-color";
 
@@ -30,6 +33,8 @@ export interface PropsState {
 	/** The tab the person chose; null until one is. It is kept when another element is selected, and
 	 *  an element that has no such tab shows its layout tab meanwhile. */
 	tab: PanelTab | null;
+	/** The tab of the page panel, kept apart from the element tabs so that selecting and deselecting do not swap them. */
+	pageTab: PageTab;
 	/** A press on the slide has chosen a selection: until a tab is chosen the panel then opens on the
 	 *  layout tab, as the reference does (a selection made by program opens on the text tab). */
 	clicked: boolean;
@@ -60,6 +65,7 @@ export const newPropsState = (): PropsState => ({
 	palette: null,
 	paletteTab: "designer",
 	tab: null,
+	pageTab: "layout",
 	clicked: false,
 	key: "",
 	sync: null,

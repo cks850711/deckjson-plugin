@@ -8,10 +8,10 @@ const PAGE_ROLES = ["page-bg-color", "page-bg-image", "page-skip", "page-section
 const face = (h: { root: Element }): string => (role<HTMLElement>(h.root, "page-bg-color")?.style.background ?? "").toUpperCase();
 
 describe("K25 the page panel is what nothing selected shows", () => {
-	it("K25 with nothing selected the panel has the page's controls and no element tabs", async () => {
+	it("K25 with nothing selected the panel has the page's controls, the page and tools tabs and no element tabs", async () => {
 		const h = await open();
 		for (const r of PAGE_ROLES) expect(role(h.root, r), r).not.toBeNull();
-		expect(role(h.root, "prop-tab")).toBeNull();
+		expect(Array.from(h.root.querySelectorAll<HTMLElement>('[data-role="prop-tab"]')).map((n) => n.dataset.tab)).toEqual(["layout", "content"]);
 		expect(role(h.root, "pos-x")).toBeNull();
 	});
 
