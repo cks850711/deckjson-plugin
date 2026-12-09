@@ -42,6 +42,13 @@ function creatorOf(registry: EmbedRegistry, ext: string): EmbedCreator | undefin
  * registration of an extension with an exception (measured 2026-10-21, Obsidian 1.13.7), so an
  * existing one is taken down first and given back on unload. Returns false when the registry is not
  * there.
+ *
+ * The plugin that held the extension before still has its own cleanup, which removes the extension
+ * by name when that plugin is disabled (measured 2026-12-10 with the viewer this plugin replaces:
+ * disabling it emptied the table and no embed was drawn until this plugin was reloaded). While this
+ * plugin draws the embeds, that call is dropped and the former holder is not given the extension
+ * back, because it has gone. The wrapper is an own property of the registry and is removed again on
+ * unload.
  */
 export function registerEmbeds(plugin: Plugin, ext: string, create: EmbedCreator): boolean {
 	const registry = embedRegistry(plugin.app);
@@ -49,17 +56,36 @@ export function registerEmbeds(plugin: Plugin, ext: string, create: EmbedCreator
 		console.warn(`[deckjson] this version of Obsidian has no embed registry; .${ext} embeds are not drawn`);
 		return false;
 	}
+	/* Without the table, a registered extension is taken to be still ours. */
+	const isOurs = (): boolean => {
+		const now = creatorOf(registry, ext);
+		return registry.isExtensionRegistered(ext) && (now === undefined || now === create);
+	};
 	let former: EmbedCreator | undefined;
+	let wrapper: EmbedRegistry["unregisterExtension"] | undefined;
+	const original = registry.unregisterExtension.bind(registry);
+	const hadOwn = Object.prototype.hasOwnProperty.call(registry, "unregisterExtension");
 	if (registry.isExtensionRegistered(ext)) {
 		former = creatorOf(registry, ext);
 		registry.unregisterExtension(ext);
 		console.warn(`[deckjson] .${ext} embeds were registered by another plugin; this plugin draws them now`);
+		wrapper = (name: string): void => {
+			if (name === ext && isOurs()) {
+				former = undefined;
+				return;
+			}
+			original(name);
+		};
+		registry.unregisterExtension = wrapper;
 	}
 	registry.registerExtension(ext, create);
 	plugin.register(() => {
-		/* Without the table, a registered extension is taken to be still ours. */
-		const now = creatorOf(registry, ext);
-		if (registry.isExtensionRegistered(ext) && (now === undefined || now === create)) registry.unregisterExtension(ext);
+		if (wrapper && registry.unregisterExtension === wrapper) {
+			if (hadOwn) registry.unregisterExtension = original;
+			else delete (registry as Partial<EmbedRegistry>).unregisterExtension;
+		}
+		wrapper = undefined;
+		if (isOurs()) original(ext);
 		if (former && !registry.isExtensionRegistered(ext)) registry.registerExtension(ext, former);
 	});
 	return true;
