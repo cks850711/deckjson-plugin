@@ -6,6 +6,7 @@
  * start one encode per frame) and kept by picture, size and bytes. */
 import { dataUrlBytes, fmtBytes, presetDisabled, RECODE_PRESETS, recodeTarget, savedPercent, setAlt, type RecodePreset } from "../core/model/recode";
 import type { ImageElement } from "../core/model/types";
+import { isDataImage } from "../core/render/media";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { mutate } from "./props-layout";
@@ -85,11 +86,12 @@ function presetButton(b: Builder, p: RecodePreset): HTMLElement {
 	b.syncs.push((_s, target) => {
 		const el = asImage(target);
 		const [tw, th] = recodeTarget(el, p.mul);
-		const off = presetDisabled(el.natW, el.natH, tw, th);
+		const foreign = !isDataImage(el.dataUrl);
+		const off = foreign || presetDisabled(el.natW, el.natH, tw, th);
 		main.textContent = sizeText(tw, th);
 		node.dataset.size = sizeText(tw, th);
 		node.disabled = off || node.dataset.busy === "true";
-		node.title = off ? ed.t("原圖只有 {0}，已經小於這個檔位——再壓只會失真不會變小", natText(el)) : ed.t("縮成 {0}（顯示尺寸的 {1} 倍，約 {2} PPI）。不可逆，但可以 Undo 還原", sizeText(tw, th), p.mul, p.ppi);
+		node.title = foreign ? ed.t("這張圖的來源不是簡報內嵌的圖片（網址或路徑），不會去載入，因此不估算也不能壓縮") : off ? ed.t("原圖只有 {0}，已經小於這個檔位——再壓只會失真不會變小", natText(el)) : ed.t("縮成 {0}（顯示尺寸的 {1} 倍，約 {2} PPI）。不可逆，但可以 Undo 還原", sizeText(tw, th), p.mul, p.ppi);
 		if (off) {
 			delete node.dataset.estimateKey;
 			showEstimate(ed, node, null);
@@ -144,6 +146,7 @@ export async function recodePressed(ed: EditorInstance, preset: string | undefin
 	const el = asImage(first);
 	const [tw, th] = recodeTarget(el, p.mul);
 	const url = el.dataUrl;
+	if (!isDataImage(url)) return;
 	m.busy.add(id);
 	node.dataset.busy = "true";
 	(node as HTMLButtonElement).disabled = true;
@@ -167,7 +170,7 @@ export async function recodePressed(ed: EditorInstance, preset: string | undefin
 		const cur = ed.elements().find((e) => e.id === id);
 		if (node.isConnected && cur?.type === "image") {
 			const [w, h] = recodeTarget(asImage(cur), p.mul);
-			(node as HTMLButtonElement).disabled = presetDisabled(asImage(cur).natW, asImage(cur).natH, w, h);
+			(node as HTMLButtonElement).disabled = !isDataImage(asImage(cur).dataUrl) || presetDisabled(asImage(cur).natW, asImage(cur).natH, w, h);
 		}
 	}
 }

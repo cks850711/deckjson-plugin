@@ -7,6 +7,7 @@
  * step). When no picture can get smaller, the person is told and nothing is asked. The page panel has
  * two tabs: the page's own settings, and these tools. The page's background group sits with the
  * background button on the first tab, the other three groups are on the tools tab. */
+import { isDataImage } from "../core/render/media";
 import { BATCH_SCOPES, collectTargets, dataUrlBytes, fmtBytes, RECODE_PRESETS, savedPercent, type BatchScope, type RecodePreset, type RecodeTarget } from "../core/model/recode";
 import { h } from "./dom";
 import { ask } from "./geom-session";
@@ -75,14 +76,20 @@ export function setPageTab(st: PropsState, tab: string | undefined): boolean {
 	return true;
 }
 
-async function estimateAll(ed: EditorInstance, items: readonly RecodeTarget[], p: RecodePreset, node: HTMLElement): Promise<{ plans: { it: RecodeTarget; url: string; dataUrl: string; natW: number; natH: number }[]; before: number; after: number; skipped: number }> {
+async function estimateAll(ed: EditorInstance, items: readonly RecodeTarget[], p: RecodePreset, node: HTMLElement): Promise<{ plans: { it: RecodeTarget; url: string; dataUrl: string; natW: number; natH: number }[]; before: number; after: number; skipped: number; foreign: number }> {
 	const plans: { it: RecodeTarget; url: string; dataUrl: string; natW: number; natH: number }[] = [];
 	let before = 0;
 	let after = 0;
 	let skipped = 0;
+	let foreign = 0;
 	for (const [i, it] of items.entries()) {
 		node.textContent = ed.t("估算中 {0}/{1}…", i + 1, items.length);
 		const url = it.get();
+		/* A web address or path in the deck is neither estimated nor compressed: it is never loaded. */
+		if (!isDataImage(url)) {
+			foreign++;
+			continue;
+		}
 		const bytes = dataUrlBytes(url);
 		before += bytes;
 		const [tw, th] = it.target(p.mul);
@@ -95,7 +102,7 @@ async function estimateAll(ed: EditorInstance, items: readonly RecodeTarget[], p
 			skipped++;
 		}
 	}
-	return { plans, before, after, skipped };
+	return { plans, before, after, skipped, foreign };
 }
 
 /** A size button of a group pressed. */
@@ -124,11 +131,13 @@ export async function batchPressed(ed: EditorInstance, node: HTMLElement): Promi
 	}
 	if (ed.isDestroyed()) return;
 	if (!r.plans.length) {
-		ed.services.notify?.(ed.t("{0}的 {1} 張圖都已經小於「{2}×（{3} PPI）」這個檔位，沒有壓縮空間。", where, items.length, p.mul, p.ppi));
+		if (r.foreign === items.length) ed.services.notify?.(ed.t("{0}的 {1} 張圖不是簡報內嵌的圖片（網址或路徑），不會去載入，因此無法壓縮。", where, items.length));
+		else if (r.foreign) ed.services.notify?.(ed.t("{0}的 {1} 張圖都已經小於「{2}×（{3} PPI）」這個檔位，沒有壓縮空間（另 {4} 張不是內嵌圖片，不處理）。", where, items.length - r.foreign, p.mul, p.ppi, r.foreign));
+		else ed.services.notify?.(ed.t("{0}的 {1} 張圖都已經小於「{2}×（{3} PPI）」這個檔位，沒有壓縮空間。", where, items.length, p.mul, p.ppi));
 		return;
 	}
 	const message = [
-		ed.t("{0}：將壓縮 {1} 張圖片", where, r.plans.length) + (r.skipped ? ed.t("（另 {0} 張已夠小，維持原狀）", r.skipped) : ""),
+		ed.t("{0}：將壓縮 {1} 張圖片", where, r.plans.length) + (r.skipped ? ed.t("（另 {0} 張已夠小，維持原狀）", r.skipped) : "") + (r.foreign ? ed.t("（另 {0} 張不是內嵌圖片，不處理）", r.foreign) : ""),
 		"",
 		ed.t("{0} → {1}　省 {2}%", fmtBytes(r.before), fmtBytes(r.after), savedPercent(r.before, r.after)),
 		ed.t("檔位：{0}", `${p.mul}× · ${p.ppi} PPI · ${ed.t(p.label)}`),

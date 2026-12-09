@@ -6,6 +6,7 @@
  * samples bilinearly, which drops thin lines and text first. The halving costs a few more draws and
  * makes a clear difference on screenshots. */
 import { hasAlpha, isSmaller, RECODE_QUALITY, recodedType, recodeSize } from "../core/model/recode";
+import { isDataImage } from "../core/render/media";
 import type { EditorInstance } from "./instance";
 
 export interface Recoded {
@@ -14,8 +15,15 @@ export interface Recoded {
 	natH: number;
 }
 
+/** The one place that sets a source on an Image here. The deck keeps any string as a picture's
+ *  dataUrl or a page's bgImage, but only an embedded image is ever loaded: a web address would tell
+ *  its owner who looked at the deck, and the slide itself already refuses it (safeSrc). */
 function load(ed: EditorInstance, url: string): Promise<HTMLImageElement> {
 	return new Promise((resolve, reject) => {
+		if (!isDataImage(url)) {
+			reject(new Error("the picture is not embedded in the deck"));
+			return;
+		}
 		const img = new ed.win.Image();
 		img.onload = () => resolve(img);
 		img.onerror = () => reject(new Error("the picture could not be decoded"));
