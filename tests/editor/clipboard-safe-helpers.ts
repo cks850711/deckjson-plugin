@@ -49,9 +49,12 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-/** Fires what the payloads listen for on every node under `root` and clicks every link. */
-export async function provoke(root: Element): Promise<void> {
+/** Fires what the payloads listen for on every node under `root` and clicks every link. `skip` is a
+ *  selector of nodes to leave alone: the editor's own buttons do things when they are clicked (the
+ *  toolbar adds elements), which has nothing to do with what a foreign deck brings. */
+export async function provoke(root: Element, skip = ""): Promise<void> {
 	for (const n of Array.from(root.querySelectorAll("*"))) {
+		if (skip && n.matches(skip)) continue;
 		for (const type of EVENTS) n.dispatchEvent(new Event(type));
 		if (n instanceof HTMLAnchorElement) n.click();
 	}

@@ -35,7 +35,7 @@ export function cleanUp(): void {
 	});
 }
 
-export async function open(o: { maps?: boolean } = {}): Promise<JsonHarness> {
+export async function open(o: { maps?: boolean; option?: Rec } = {}): Promise<JsonHarness> {
 	const root = document.createElement("div");
 	document.body.appendChild(root);
 	const h: JsonHarness = { ed: undefined as unknown as EditorInstance, root, notices: [], prompts: [], answers: [], files: [] };
@@ -46,6 +46,8 @@ export async function open(o: { maps?: boolean } = {}): Promise<JsonHarness> {
 	};
 	const deck: Rec = chartDeck();
 	if (o.maps !== false) deck.maps = { demo: GEO, tiny: GEO };
+	/* A chart that came in with the deck, as a foreign file brings one: c1 starts with this option. */
+	if (o.option) ((deck.pages as { elements: Rec[] }[])[0]?.elements.find((e) => e.id === "c1") as Rec).option = o.option;
 	h.ed = await mount(root, { deck, lang: "zh", idPrefix: "t", zoom: 1, services });
 	opened.push(h.ed);
 	/* happy-dom's CSS.supports says yes to anything; a browser says no to a bare hex code and to "zzz". */
