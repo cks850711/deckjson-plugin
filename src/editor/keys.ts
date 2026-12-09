@@ -4,6 +4,7 @@
 import { nudgeOffset } from "../core/model/selection";
 import { deleteSelected, duplicateSelected } from "./actions";
 import { escapeTaken } from "./cell-edit";
+import { chartEscape, chartUndoOk, syncChartModal } from "./chart-modal";
 import { cropKey } from "./crop";
 import { closeDeckSettings, deckSettingsOpen } from "./deck-settings";
 import { geomKey } from "./geom-session";
@@ -35,6 +36,11 @@ function escapeKey(ed: EditorInstance, e: KeyboardEvent, field: boolean): boolea
 	}
 	/* The Escape that has just ended the editing of a table cell is that edit's own (the table stays selected). */
 	if (escapeTaken(ed, e)) return true;
+	/* The chart window closes with the Escape that is pressed in it (C02); its palette goes first. */
+	if (chartEscape(ed)) {
+		e.preventDefault();
+		return true;
+	}
 	/* A menu that is open takes the key and nothing else changes (the selection stays). */
 	if (closeGallery(ed) || closePalette(ed)) {
 		e.preventDefault();
@@ -68,10 +74,13 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	 * sees it, so it is taken here too (text-edit.ts applies it once). */
 	if (formatKey(ed, e)) return true;
 	if (mod && letter === "z") {
-		if (field) return false;
+		/* A field of the chart window whose text has been entered leaves Ctrl+Z to the deck (C02). */
+		if (field && !chartUndoOk(ed)) return false;
 		e.preventDefault();
 		if (e.shiftKey) ed.redo();
 		else ed.undo();
+		/* The chart window follows at once (a chart that is still drawing would make it wait). */
+		syncChartModal(ed);
 		return true;
 	}
 	if (field || !ed.selIds.length) return false;

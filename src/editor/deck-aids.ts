@@ -3,6 +3,7 @@
  * date previews that the core draws. The boxes are editing aids in the overlay, not part of the
  * slide, so a snapshot or an export never has them. Called at the end of every draw. */
 import { h } from "./dom";
+import { syncChartModal } from "./chart-modal";
 import { syncDeckSettings } from "./deck-settings";
 import type { EditorInstance } from "./instance";
 
@@ -37,4 +38,5 @@ export function drawDeckAids(ed: EditorInstance): void {
 	for (const n of Array.from(ed.layout.host.querySelectorAll<HTMLElement>(".pgnum"))) n.dataset.role = "page-number";
 	drawZones(ed);
 	syncDeckSettings(ed);
+	syncChartModal(ed);
 }

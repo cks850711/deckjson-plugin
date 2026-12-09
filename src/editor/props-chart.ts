@@ -1,0 +1,50 @@
+/* The content tab of a chart's panel (C02): the button that opens the chart window, the "export as
+ * native chart" tick (a flag on the same element, so the option is untouched and switching loses
+ * nothing) and a note on what the export will be. The tick is off and disabled for a chart that cannot
+ * be exported natively. */
+import { nativeChartOk } from "../core/model/chart";
+import type { ChartElement } from "../core/model/types";
+import { openChart } from "./chart-modal";
+import type { EditorInstance } from "./instance";
+import { mutate } from "./props-layout";
+import { panelTarget } from "./props-tabs";
+import { button, checkField, row, unit, type Builder } from "./props-widgets";
+
+const asChart = (el: { type: unknown }): ChartElement => el as ChartElement;
+
+function noteText(ed: EditorInstance, el: ChartElement): string {
+	if (!nativeChartOk(el.option)) return ed.t("這張圖走 PNG，因為面板無法把它對應成 PowerPoint 的原生圖表。");
+	return ed.t(el.native ? "匯出為原生圖表，在 PowerPoint 裡可以改資料；外觀由 PowerPoint 排版，與畫布不會完全一致。" : "目前以 3 倍解析度 PNG 匯出（外觀與畫布一致，PPT 內不可改資料）。可勾選改為原生圖表。");
+}
+
+export function chartRows(b: Builder): HTMLElement[] {
+	const open = button(b, { role: "chart-edit", title: "開啟圖表視窗：視覺編輯圖種、標題、座標軸、顏色等", text: b.ed.t("編輯圖表") });
+	const native = checkField(b, "chart-native", "匯出為原生圖表", (_s, el) => !!asChart(el).native && nativeChartOk(asChart(el).option));
+	const box = native.querySelector("input");
+	const note = unit(b, "");
+	b.syncs.push((_s, el) => {
+		if (box) box.disabled = !nativeChartOk(asChart(el).option);
+		note.textContent = noteText(b.ed, asChart(el));
+	});
+	native.title = b.ed.t("在 PPT 內可「編輯資料」、跟隨目標母版；外觀由 PowerPoint 排版，與畫布不會完全一致");
+	return [row(b, null, open), row(b, null, native), row(b, null, note)];
+}
+
+/** What the chart tab's button does; false for any other role. */
+export function chartPressed(ed: EditorInstance, role: string): boolean {
+	if (role !== "chart-edit") return false;
+	const el = panelTarget(ed);
+	if (el?.type === "chart") openChart(ed, el);
+	return true;
+}
+
+/** The tick was changed: the flag is set or removed as one undo step. */
+function nativeChanged(ed: EditorInstance, node: HTMLInputElement | HTMLSelectElement): void {
+	const on = (node as HTMLInputElement).checked;
+	mutate(ed, (e) => {
+		if (on) asChart(e).native = true;
+		else delete asChart(e).native;
+	});
+}
+
+export const CHART_CHANGES: ReadonlyMap<string, (ed: EditorInstance, node: HTMLInputElement | HTMLSelectElement) => void> = new Map([["chart-native", nativeChanged]]);

@@ -242,8 +242,9 @@ function normChart(el: Rec, ctx: ElementContext): void {
 	if (el.type !== "chart") return;
 	if (!el.option) el.option = sampleChart(ctx.sampleMonths);
 	const op = el.option;
-	// A single series object is accepted as a list of one; a missing one becomes an empty list.
-	if (isObj(op) && !Array.isArray(op)) op.series = seriesList(op.series);
+	// A single series object is accepted as a list of one. An option with no series key is left as it is
+	// (the reference does not write one in either), so reading a deck and saving it adds nothing.
+	if (isObj(op) && !Array.isArray(op) && op.series !== undefined) op.series = seriesList(op.series);
 	normChartColors(op, "", ctx.report, ctx.isColor);
 	const series = isObj(op) && Array.isArray(op.series) ? (op.series as unknown[]) : [];
 	for (const s of series) checkMapSeries(s, ctx.report, ctx.maps);

@@ -19,6 +19,7 @@ import { isPaletteTab, syncCode, typedColor } from "./palette";
 import { CHANGES, isColorRole, isTab, pressed, setColor, setSize } from "./props-actions";
 import { cellChange, cellKey, cellsRows } from "./props-cells";
 import { effectRows } from "./props-effects";
+import { chartRows } from "./props-chart";
 import { imageRows } from "./props-image";
 import { videoRows } from "./props-video";
 import { setPageTab } from "./props-batch";
@@ -51,7 +52,7 @@ function keyOf(ed: EditorInstance, el: Editable, s: PanelRun): string {
 function build(ed: EditorInstance, el: Editable, s: PanelRun, tab: PanelTab): PanelSync {
 	const st = ed.propsState;
 	const b: Builder = { ed, syncs: [] };
-	const body = { layout: () => layoutRows(b, el), structure: () => structureRows(b), cells: () => cellsRows(b, st, el), content: () => (el.type === "image" ? imageRows(b) : el.type === "video" ? videoRows(b, el) : isLineEl(el) ? shapeRows(b, st, el) : [...contentRows(b, st), ...shapeRows(b, st, el)]), paragraph: () => paragraphRows(b, st, s), effects: () => effectRows(b, st, el) }[tab]();
+	const body = { layout: () => layoutRows(b, el), structure: () => structureRows(b), cells: () => cellsRows(b, st, el), content: () => (el.type === "image" ? imageRows(b) : el.type === "chart" ? chartRows(b) : el.type === "video" ? videoRows(b, el) : isLineEl(el) ? shapeRows(b, st, el) : [...contentRows(b, st), ...shapeRows(b, st, el)]), paragraph: () => paragraphRows(b, st, s), effects: () => effectRows(b, st, el) }[tab]();
 	ed.layout.props.replaceChildren(tabBar(b, tab, availableTabs(el), String(el.type)), ...body, ...footRows(b, el));
 	return (now, target) => {
 		for (const f of b.syncs) f(now, target);

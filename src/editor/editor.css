@@ -1541,3 +1541,124 @@
   top: 2px;
   white-space: nowrap;
 }
+/* The chart window (C02): a floating panel at the right of the window with no dark layer, so the slide
+   stays visible and usable while it is open. chart-modal.ts switches to left and top when it is dragged. */
+.deckjson-editor .dje-chart {
+  position: fixed;
+  top: 56px;
+  right: 236px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  width: 400px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 96px);
+  overflow: hidden;
+  background: var(--dje-panel);
+  border: 1px solid var(--dje-line);
+  border-radius: 8px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.62);
+}
+.deckjson-editor .dje-chart.dje-chart-moved {
+  right: auto;
+}
+.deckjson-editor .dje-chart[hidden] {
+  display: none;
+}
+.deckjson-editor .dje-chart-head {
+  cursor: move;
+}
+.deckjson-editor .dje-chart-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px 0;
+}
+.deckjson-editor .dje-chart-tabs .dje-json-btn.dje-on {
+  color: #fff;
+  background: var(--dje-accent);
+  border-color: var(--dje-accent);
+}
+.deckjson-editor .dje-chart-vis,
+.deckjson-editor .dje-chart-json {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-height: 120px;
+  padding: 8px 10px;
+  overflow-y: auto;
+  font-size: 12px;
+}
+.deckjson-editor .dje-chart-vis[hidden],
+.deckjson-editor .dje-chart-json[hidden] {
+  display: none;
+}
+.deckjson-editor .dje-chart-sec {
+  margin-top: 8px;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  opacity: 0.65;
+}
+.deckjson-editor .dje-chart-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 5px 0;
+}
+.deckjson-editor .dje-chart-row > label:not(.dje-chart-check) {
+  opacity: 0.75;
+}
+.deckjson-editor .dje-chart-check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.deckjson-editor .dje-chart-rowname {
+  min-width: 56px;
+  font-weight: 600;
+}
+.deckjson-editor .dje-chart-select {
+  padding: 2px 4px;
+  color: var(--dje-fg);
+  background: var(--dje-bg-sunken);
+  border: 1px solid var(--dje-line);
+  border-radius: 4px;
+}
+.deckjson-editor .dje-chart-swatch {
+  width: 24px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--dje-line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.deckjson-editor .dje-chart-swatch:disabled,
+.deckjson-editor .dje-chart-select:disabled,
+.deckjson-editor .dje-chart-row input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.deckjson-editor .dje-chart-png {
+  margin-left: 2px;
+  padding: 0 3px;
+  font-size: 10px;
+  color: #e8b339;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+}
+.deckjson-editor .dje-chart-note,
+.deckjson-editor .dje-chart-lock {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  opacity: 0.75;
+}
+.deckjson-editor .dje-chart-lock {
+  color: #e8b339;
+  opacity: 1;
+}
+/* In the window the palette sits in the flow under its row (the properties panel draws it over the rows). */
+.deckjson-editor .dje-chart-vis .dje-palette {
+  position: static;
+  margin: 4px 0;
+}

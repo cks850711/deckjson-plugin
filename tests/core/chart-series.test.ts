@@ -55,10 +55,11 @@ describe("chart series forms", () => {
 		expect(optionOf(deck, "c1").series).toEqual([SERIES, second]);
 	});
 
-	it("R04 a missing series becomes an empty list", () => {
+	it("R04 a missing series stays missing, as in the reference", () => {
 		const input = deckOf(chart("c1", { ...AXES }));
 		const { deck } = normalizeDeck(input);
-		expect(optionOf(deck, "c1").series).toEqual([]);
+		expect(optionOf(deck, "c1").series).toBeUndefined();
+		expect("series" in optionOf(deck, "c1")).toBe(false);
 	});
 
 	it.each([["null", null], ["a string", "bar"], ["a number", 3]])("R04 a series that is %s becomes an empty list", (_name, value) => {
@@ -77,7 +78,7 @@ describe("chart series forms", () => {
 		expect(elementsOf(deck).map((e) => e.id)).toEqual(["t1", "single", "array", "missing"]);
 		expect(optionOf(deck, "single").series).toEqual([SERIES]);
 		expect(optionOf(deck, "array").series).toEqual([SERIES]);
-		expect(optionOf(deck, "missing").series).toEqual([]);
+		expect(optionOf(deck, "missing").series).toBeUndefined();
 	});
 
 	it("R04 a single-object series is checked like a listed one (map series without its map is reported)", () => {
