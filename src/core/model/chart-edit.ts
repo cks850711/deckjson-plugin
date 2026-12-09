@@ -56,7 +56,7 @@ export function chartShape(op: Rec): ChartShape {
 		if (xCat || isCatAxis(op.yAxis)) return { kind: "cat", ss, catKey: xCat ? "xAxis" : "yAxis", valKey: xCat ? "yAxis" : "xAxis" };
 		return { kind: "none", reason: "找不到類別軸（xAxis.data 或 yAxis.data）" };
 	}
-	return { kind: "none", reason: ["{0} 的資料結構面板未涵蓋，請用 JSON 編輯", ss.map((s) => String(s.type)).join("／")] };
+	return { kind: "none", reason: ["{0} 的資料結構面板未涵蓋，請用 JSON 編輯", ss.map((s) => String(s.type)).join(" / ")] };
 }
 
 export function chartKind(_op: Rec, sh: ChartShape): ChartKind | null {

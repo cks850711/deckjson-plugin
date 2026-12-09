@@ -37,7 +37,7 @@ export const SHAPES_EN: Readonly<Record<string, string>> = {
 	cube: "Cube",
 	bevel: "Bevel",
 	donut: "Donut",
-	noSmoking: "\\",
+	noSmoking: "No Symbol",
 	blockArc: "Block Arc",
 	foldedCorner: "Folded Corner",
 	smileyFace: "Smiley Face",

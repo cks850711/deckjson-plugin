@@ -37,7 +37,7 @@ export function kindSection({ op, sh, kind, ctx }: Part): Section {
 		row.push(selectF(kind, CHART_KINDS, (o, v) => setChartKind(o, v as ChartKind, ctx.item), { ask: askBeforePie }));
 		if (sh.kind === "pie") row.push(hint("（圓餅與長條類互換會重排 data 的形狀，標籤與數值逐項保留）"));
 	} else {
-		const types = seriesOf(op).map((s) => s.type).filter(Boolean).join("／");
+		const types = seriesOf(op).map((s) => s.type).filter(Boolean).join(" / ");
 		row.push(selectF("", [["", "—"]], () => undefined, { disabled: true }), hint(["目前是 {0}，面板不涵蓋此圖種", types || ["（未知）"]]));
 	}
 	if (sh.kind === "cat" && (kind === "line" || kind === "area")) {
