@@ -6,8 +6,9 @@
  * code to load outside Obsidian: that keeps this file testable in Node with stand-ins. main.ts
  * passes the real ones. */
 import type { Component, FileView, Plugin, Scope, TFile, WorkspaceLeaf } from "obsidian";
-import { EditorTab } from "./editor-tab";
+import { EditorTab, type TabSettings } from "./editor-tab";
 import { registerEditorKeys } from "./editor-keys";
+import type { SettingsStore } from "./settings";
 
 export const VIEW_TYPE_DECK = "deckjson-editor";
 export const DECK_EXT = "deck";
@@ -17,6 +18,8 @@ export interface ObsidianApi {
 	readonly FileView: typeof FileView;
 	readonly Scope: typeof Scope;
 	getLanguage(): string;
+	/** The plugin's settings; without it the editor starts from its own defaults and keeps nothing. */
+	readonly settings?: SettingsStore;
 }
 
 /* A prefix of its own for each tab's ids; the load tag separates tabs drawn before a reload of the
@@ -73,6 +76,15 @@ class SelectionWatch {
 	}
 }
 
+/* What the editor gets from the plugin's settings: its start values, and the two places it reports changes to. */
+function tabSettings(store: SettingsStore | undefined): TabSettings | undefined {
+	if (!store) return undefined;
+	return {
+		settings: () => store.editorSettings(),
+		services: { saveGrid: (grid) => store.saveGrid(grid), rememberProfile: (profile) => store.rememberProfile(profile) },
+	};
+}
+
 export function createDeckViewClass(api: ObsidianApi) {
 	return class DeckEditorView extends api.FileView {
 		private tab: EditorTab | null = null;
@@ -107,7 +119,7 @@ export function createDeckViewClass(api: ObsidianApi) {
 				idPrefix: this.idPrefix,
 				isActive: () => this.app.workspace.getActiveViewOfType(DeckEditorView) === this,
 				readFile: () => this.app.vault.readBinary(this.file ?? file),
-			}));
+			}, tabSettings(api.settings)));
 			await tab.open();
 		}
 

@@ -6,6 +6,7 @@
  * and no working copy (saving belongs to a later stage). */
 import { deckFromBytes } from "../core/io/container";
 import { mount, type EditorInstance } from "../editor/index";
+import type { EditorServices, EditorSettings } from "../editor/types";
 import { stringsFor } from "./i18n";
 
 export interface TabHost {
@@ -18,6 +19,15 @@ export interface TabHost {
 	readFile(): Promise<ArrayBuffer>;
 }
 
+/** What the plugin's settings give the editor. Kept apart from TabHost: the host is everything the tab can
+ *  reach for the file, and a test holds it to read-only (T05). */
+export interface TabSettings {
+	/** The user's preferences the editor starts from, asked for each time an editor is mounted. */
+	settings(): EditorSettings;
+	/** What only the shell can do for the editor (keeping the grid settings, the new-deck defaults, ...). */
+	readonly services: EditorServices;
+}
+
 export class EditorTab {
 	private ed: EditorInstance | null = null;
 	/** Bumped by every open() and close(): a read or mount that finishes under an old number is dropped. */
@@ -26,6 +36,7 @@ export class EditorTab {
 	constructor(
 		private readonly root: HTMLElement,
 		private readonly host: TabHost,
+		private readonly prefs?: TabSettings,
 	) {}
 
 	get editor(): EditorInstance | null {
@@ -41,7 +52,14 @@ export class EditorTab {
 			const deck = await deckFromBytes(await this.host.readFile());
 			if (mine !== this.turn) return;
 			/* Only the active tab takes the focus: a tab restored in the background must not steal it. */
-			const ed = await mount(this.root, { deck, lang: this.host.lang, idPrefix: this.host.idPrefix, focus: this.host.isActive() });
+			const { host, prefs } = this;
+			const ed = await mount(this.root, {
+				deck,
+				lang: host.lang,
+				idPrefix: host.idPrefix,
+				focus: host.isActive(),
+				...(prefs ? { settings: prefs.settings(), services: prefs.services } : {}),
+			});
 			if (mine !== this.turn) {
 				ed.destroy();
 				return;

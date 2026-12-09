@@ -1,13 +1,19 @@
-import { FileView, Plugin, Scope, getLanguage } from "obsidian";
+import { AbstractInputSuggest, FileView, Plugin, PluginSettingTab, Scope, Setting, getLanguage } from "obsidian";
 import { DeckEmbed } from "./deck-embed";
 import { registerDeckView } from "./deck-view";
 import { DrawQueue } from "./draw-queue";
 import { registerEmbeds } from "./host-internals";
+import { SettingsStore } from "./settings";
+import { createSettingsTabClass } from "./settings-tab";
 
 const DECK_EXT = "deck";
 
 export default class DeckJsonPlugin extends Plugin {
-	override onload(): void {
+	override async onload(): Promise<void> {
+		const settings = await SettingsStore.open({
+			load: () => this.loadData() as Promise<unknown>,
+			save: (data) => this.saveData(data),
+		});
 		const queue = new DrawQueue(
 			() => new Promise((resolve) => window.setTimeout(resolve, 0)),
 			(e) => console.error("[deckjson] embed draw failed", e),
@@ -17,7 +23,9 @@ export default class DeckJsonPlugin extends Plugin {
 			queue.stop();
 			for (const embed of Array.from(live)) embed.unload();
 		});
-		registerDeckView(this, { FileView, Scope, getLanguage });
+		const SettingsTab = createSettingsTabClass({ PluginSettingTab, Setting, AbstractInputSuggest, getLanguage });
+		this.addSettingTab(new SettingsTab(this.app, this, settings));
+		registerDeckView(this, { FileView, Scope, getLanguage, settings });
 		registerEmbeds(this, DECK_EXT, (ctx, file, subpath) => new DeckEmbed({ app: this.app, queue, live }, ctx.containerEl, file, subpath));
 	}
 }
