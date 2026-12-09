@@ -21,6 +21,8 @@ export const EDITOR_KEYS: readonly Binding[] = [
 	{ mods: [], key: "Delete" },
 	{ mods: [], key: "Backspace" },
 	{ mods: [], key: "Escape" },
+	/* Enter ends the crop of a picture (K34). The number pad's Enter has the same key value, so one binding takes both. */
+	{ mods: [], key: "Enter" },
 	...ARROWS.flatMap((key): Binding[] => [{ mods: [], key }, { mods: ["Shift"], key }]),
 ];
 
