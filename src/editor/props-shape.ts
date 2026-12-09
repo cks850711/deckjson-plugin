@@ -6,6 +6,7 @@
 import { isLineEl } from "../core/model/shapes";
 import type { Gradient } from "../core/model/types";
 import type { EditorInstance } from "./instance";
+import { geomPressed, geometryRows, isCustGeom } from "./geom-props";
 import { adjRows } from "./props-adj";
 import { GRAD_CHANGES, gradPressed, gradRows } from "./props-grad";
 import { LINE_CHANGES, dashRow, lineRows } from "./props-line";
@@ -25,19 +26,19 @@ const noneButton = (b: Builder, role: string, off: (el: Editable) => boolean): H
 
 /** The rows of the content tab of a shape, a line or a text box (after the text rows, if any). */
 export function shapeRows(b: Builder, st: PropsState, el: Editable): HTMLElement[] {
-	if (isLineEl(el)) return [...colorRow(b, st, "line-color", "線色", "線色", (_s, e) => colored(e).lineColor ?? undefined), ...lineRows(b), ...adjRows(b, el)];
+	if (isLineEl(el)) return [...colorRow(b, st, "line-color", "線色", "線色", (_s, e) => colored(e).lineColor ?? undefined), ...lineRows(b), ...geometryRows(b, el, adjRows(b, el))];
 	const out = colorRow(b, st, "fill-color", "底色", "底色", (_s, e) => colored(e).fill ?? undefined, [noneButton(b, "fill-none", (e) => colored(e).fill == null)]);
 	out.push(...gradRows(b, st, el));
 	out.push(...colorRow(b, st, "line-color", "框線", "框線", (_s, e) => colored(e).lineColor ?? undefined, [noneButton(b, "line-none", (e) => colored(e).lineColor == null)]));
 	if (colored(el).lineColor != null) out.push(dashRow(b));
-	out.push(...adjRows(b, el));
+	out.push(...geometryRows(b, el, adjRows(b, el)));
 	return out;
 }
 
 /** What decides which rows the content tab has beyond the element itself, for the panel's key. */
 export function shapeKey(el: Editable): string {
 	const c = colored(el);
-	return `${c.grad?.type ?? ""}:${String(c.grad?.stops.length ?? -1)}:${String(c.lineColor != null)}`;
+	return `${c.grad?.type ?? ""}:${String(c.grad?.stops.length ?? -1)}:${String(c.lineColor != null)}:${String(isCustGeom(el))}`;
 }
 
 /** Writes a colour to the field the palette was open for; `hex` is undefined for "none". */
@@ -57,7 +58,7 @@ export function setShapeColor(ed: EditorInstance, role: ColorRole, hex: string |
 export function shapePressed(ed: EditorInstance, role: string, node: HTMLElement): boolean {
 	if (role === "fill-none") setShapeColor(ed, "fill-color", undefined);
 	else if (role === "line-none") setShapeColor(ed, "line-color", undefined);
-	else return gradPressed(ed, role, node);
+	else if (!geomPressed(ed, role)) return gradPressed(ed, role, node);
 	return true;
 }
 

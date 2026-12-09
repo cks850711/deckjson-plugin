@@ -27,6 +27,7 @@ export function categoryName(t: Translate, code: string): string {
 /** Name of a gallery shape: a line kind, or a preset. Falls back to the key itself. */
 export function shapeName(t: Translate, lang: "zh" | "en", key: string): string {
 	if (has(LINE_NAMES, key)) return t(LINE_NAMES[key] ?? key);
+	if (key === "custGeom") return t("自訂幾何");
 	const table = lang === "zh" ? SHAPES_ZH : SHAPES_EN;
 	return has(table, key) ? (table[key] ?? key) : key;
 }

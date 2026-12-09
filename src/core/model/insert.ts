@@ -5,7 +5,7 @@ import { presetPaths } from "./geom";
 import { LINE_KINDS, SHAPE_CATS, SHAPES } from "./shapes";
 import { defCell } from "./table";
 import { mkParas } from "./text";
-import type { PageElement } from "./types";
+import type { PageElement, PathPoint } from "./types";
 import { cloneJson, own, type Rec } from "./util";
 
 /** Looks up a source (Chinese) string in the interface language. */
@@ -41,16 +41,34 @@ export function newChart(id: string, t: Translate): PageElement {
 	return asElement({ id, type: "chart", x: 640, y: 180, w: 480, h: 320, option });
 }
 
-/** A shape from the gallery (a line kind or a preset) at its default place and size; null when
- *  `key` is neither. Custom geometry is not in the gallery (it opens the shape editor, K32). */
+/** The starting outline of a new custom geometry: a straight edge, a curve and a closing edge. The shape
+ *  editor opens on an empty canvas; cancelling it keeps this sample. Written as the reference does
+ *  (no `moveTo` on the first point, `moveTo: false` on the second): an inserted element is not normalized. */
+export function custSample(w: number, h: number): PathPoint[] {
+	return [
+		{ x: 0, y: h },
+		{ x: w * 0.28, y: h * 0.15, moveTo: false },
+		{ x: w * 0.62, y: h * 0.42, curve: { type: "quadratic", x1: w * 0.45, y1: 0 } },
+		{ x: w, y: 0 },
+		{ x: w, y: h },
+		{ close: true },
+	];
+}
+
+/** A shape from the gallery (a line kind or a preset, or a custom geometry with its sample outline) at its
+ *  default place and size; null when `key` is none of them. */
 export function newShape(id: string, key: string): PageElement | null {
 	const line = own(LINE_KINDS, key);
 	if (line) {
 		const elbow = line.pptx === "bentConnector3";
 		return asElement({ id, type: "shape", shape: key, x: 220, y: 300, w: 260, h: elbow ? 120 : 0, flipH: false, flipV: false, lineColor: "333333", linePt: 1.5 });
 	}
-	const info = key === "custGeom" ? undefined : own(SHAPES, key);
+	const info = own(SHAPES, key);
 	if (!info) return null;
+	if (key === "custGeom") {
+		const [w, h] = info.size;
+		return asElement({ id, type: "shape", shape: key, x: 220, y: 240, w, h, fill: "4D9DE0", lineColor: null, linePt: 1, paras: null, valign: "middle", pathW: w, pathH: h, points: custSample(w, h) });
+	}
 	/* Presets with unfilled sub-paths (chartPlus, cornerTabs, ...) are drawn by their outline alone,
 	   so they come with one. */
 	const strokeOnly = presetPaths(key, 100, 100).some((p) => p.fill === "none");

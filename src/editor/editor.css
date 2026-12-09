@@ -1261,3 +1261,138 @@
   font-size: 12px;
   opacity: 0.7;
 }
+
+/* Shape editor (K32): a floating panel with no dark layer. */
+.deckjson-editor .dje-geom[hidden] {
+  display: none;
+}
+.deckjson-editor .dje-geom {
+  position: absolute;
+  top: 64px;
+  left: 110px;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 640px;
+  max-width: calc(100% - 24px);
+  padding: 8px;
+  background: var(--dje-panel);
+  border: 1px solid var(--dje-line);
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+.deckjson-editor .dje-geom-head,
+.deckjson-editor .dje-geom-bar,
+.deckjson-editor .dje-geom-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.deckjson-editor .dje-geom-head {
+  justify-content: space-between;
+}
+.deckjson-editor .dje-geom-foot {
+  justify-content: flex-end;
+}
+.deckjson-editor .dje-geom-btn {
+  padding: 3px 8px;
+  font-size: 12px;
+  color: var(--dje-fg);
+  background: var(--dje-bg);
+  border: 1px solid var(--dje-line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.deckjson-editor .dje-geom-btn.dje-on,
+.deckjson-editor .dje-geom-primary {
+  background: var(--dje-accent);
+  border-color: var(--dje-accent);
+  color: #fff;
+}
+.deckjson-editor .dje-geom-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.deckjson-editor .dje-geom-info {
+  margin-left: auto;
+  font-size: 12px;
+  opacity: 0.75;
+}
+.deckjson-editor .dje-geom-wrap {
+  overflow: auto;
+  background: #17181c;
+  border: 1px solid var(--dje-line);
+  border-radius: 8px;
+}
+.deckjson-editor .dje-geom-canvas {
+  display: block;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+.deckjson-editor .dje-geom-canvas.dje-geom-editmode {
+  cursor: default;
+}
+.deckjson-editor .dje-geom-note {
+  font-size: 11px;
+  line-height: 1.5;
+  opacity: 0.7;
+}
+.deckjson-editor .dje-geom-grid {
+  stroke: #2b2f36;
+  stroke-width: 1;
+}
+.deckjson-editor .dje-geom-frame {
+  stroke: #575d68;
+  stroke-dasharray: 5 4;
+}
+.deckjson-editor .dje-geom-shape {
+  fill: rgba(77, 157, 224, 0.32);
+  stroke: #4d9de0;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.deckjson-editor .dje-geom-anchor {
+  fill: #fff;
+  stroke: #1f2126;
+  stroke-width: 1.5;
+  cursor: move;
+}
+.deckjson-editor .dje-geom-anchor.dje-on {
+  fill: var(--dje-accent);
+  stroke: #fff;
+}
+.deckjson-editor .dje-geom-anchor.dje-first {
+  fill: #ffd23f;
+}
+.deckjson-editor .dje-geom-handle {
+  fill: #7fd1ff;
+  stroke: #1f2126;
+  stroke-width: 1;
+  cursor: move;
+}
+.deckjson-editor .dje-geom-stem {
+  stroke: #7fd1ff;
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  pointer-events: none;
+}
+.deckjson-editor .dje-geom-seg {
+  stroke: transparent;
+  stroke-width: 12;
+  fill: none;
+  cursor: copy;
+}
+.deckjson-editor .dje-geom-seg:hover {
+  stroke: rgba(93, 169, 233, 0.35);
+}
+.deckjson-editor .dje-geom-rubber {
+  stroke: #ffd23f;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}

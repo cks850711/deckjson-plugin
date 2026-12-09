@@ -4,6 +4,8 @@
 import { nudgeOffset } from "../core/model/selection";
 import { deleteSelected, duplicateSelected } from "./actions";
 import { escapeTaken } from "./cell-edit";
+import { geomKey } from "./geom-session";
+import { geomOpen } from "./geom-state";
 import { closeGallery } from "./gallery";
 import { closeHelp, helpOpen } from "./help/panel";
 import { closeJsonView, jsonViewOpen } from "./json-view";
@@ -47,6 +49,8 @@ function escapeKey(ed: EditorInstance, e: KeyboardEvent, field: boolean): boolea
 }
 
 export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
+	/* The shape editor, while open, takes the keys it uses and lets the slide have none (K32). */
+	if (geomOpen(ed)) return geomKey(ed, e);
 	const field = inField(ed);
 	if (e.key === "Escape") return escapeKey(ed, e, field);
 	/* While a dialog is open the slide's keys (delete, arrows) are not the slide's. */

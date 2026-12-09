@@ -8,7 +8,7 @@ import { isObj, num, str, text, type Rec } from "./util";
    with shapes of thousands of points). AI writes coordinates easily and also writes thousands of
    points, out-of-range values and invented curve types; all of it is clamped or dropped on load
    rather than failing at export. */
-const CUST_MAX_PTS = 400;
+export const CUST_MAX_PTS = 400;
 
 /* pw/ph is the path coordinate space (el.pathW/pathH), not the element size. Coordinates may lie
    in [-pw, 2pw], not only inside the box: OOXML allows custGeom coordinates outside the path box

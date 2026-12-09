@@ -117,16 +117,16 @@ describe("toolbar insert buttons", () => {
 });
 
 describe("shape gallery", () => {
-	it("K11 the gallery is closed until the button is pressed, then lists 6 line kinds and 176 shapes", async () => {
+	it("K11 the gallery is closed until the button is pressed, then lists 6 line kinds, 176 shapes and the custom geometry", async () => {
 		const { root } = await open();
 		expect(roles(root, "shape-option")).toHaveLength(0);
 		click(role(root, "add-shape"));
 		const opts = roles(root, "shape-option");
-		expect(opts).toHaveLength(182);
+		expect(opts).toHaveLength(183);
 		expect(opts.every((o) => o.tagName === "BUTTON" && (o.dataset.shape ?? "").length > 0 && o.title.length > 0 && o.querySelector("svg"))).toBe(true);
 		expect(opts[0]?.dataset.shape).toBe("line");
 		expect(opts[6]?.dataset.shape).toBe("rect");
-		expect(new Set(opts.map((o) => o.dataset.shape)).size).toBe(182);
+		expect(new Set(opts.map((o) => o.dataset.shape)).size).toBe(183);
 	});
 
 	it("K11 shapes have their names as titles in the interface language", async () => {
@@ -151,7 +151,7 @@ describe("shape gallery", () => {
 		expect(last(ed)).toMatchObject({ shape: "elbowArrow", x: 220, y: 300, w: 260, h: 120 });
 	});
 
-	it("K11 every shape of the gallery can be inserted", async () => {
+	it("K11 every shape of the gallery can be inserted, the custom geometry included", async () => {
 		const { ed, root } = await open();
 		click(role(root, "add-shape"));
 		const keys = roles(root, "shape-option").map((o) => o.dataset.shape as string);
@@ -160,7 +160,7 @@ describe("shape gallery", () => {
 			click(role(root, "add-shape"));
 			click(roles(root, "shape-option").find((o) => o.dataset.shape === k) as HTMLElement);
 		}
-		expect(ed.elements()).toHaveLength(1 + 182);
+		expect(ed.elements()).toHaveLength(1 + 183);
 		expect(ed.elements().slice(1).map((e) => (e as unknown as { shape: string }).shape)).toEqual(keys);
 	});
 

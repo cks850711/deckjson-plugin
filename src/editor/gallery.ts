@@ -2,8 +2,8 @@
  * category, with a drawn preview on every button. Choosing one inserts it and closes the panel.
  * The previews are drawn from the same geometry as the slide, so what is picked is what is
  * inserted. The panel is built when it opens and removed when it closes. */
-import { presetPaths, shadeFill } from "../core/model/geom";
-import { galleryShapes } from "../core/model/insert";
+import { presetPaths, shadeFill, shapePaths } from "../core/model/geom";
+import { custSample, galleryShapes } from "../core/model/insert";
 import { LINE_KINDS, SHAPES, adjCount } from "../core/model/shapes";
 import { insertShape } from "./actions";
 import { h } from "./dom";
@@ -45,7 +45,7 @@ function thumb(doc: Document, key: string): SVGElement {
 		}
 		return svg;
 	}
-	const paths = presetPaths(key, dw, dh);
+	const paths = key === "custGeom" ? shapePaths({ shape: key, points: custSample(dw, dh), w: dw, h: dh, pathW: dw, pathH: dh }) : presetPaths(key, dw, dh);
 	const at = `translate(${String(ox)},${String(oy)})`;
 	for (const p of paths) if (p.fill !== "none") svg.appendChild(svgNode(doc, "path", { d: p.d, fill: shadeFill(FILL, p.fill), transform: at }));
 	for (const p of paths) if (!p.noStroke) svg.appendChild(svgNode(doc, "path", { d: p.d, fill: "none", stroke: `#${STROKE}`, "stroke-width": 1, "stroke-linejoin": "round", transform: at }));
@@ -85,6 +85,7 @@ export function toggleGallery(ed: EditorInstance): void {
 	const body = h(ed.doc, "div", { cls: "dje-gallery-body" }, [
 		...section(ed, ed.t("線條"), g.lines),
 		...g.categories.flatMap((c) => section(ed, categoryName(ed.t, c.code), c.keys)),
+		...section(ed, ed.t("自訂幾何"), ["custGeom"]),
 	]);
 	ed.gallery = h(ed.doc, "div", { cls: "dje-gallery", role: "shape-gallery" }, [top, body]);
 	ed.root.appendChild(ed.gallery);

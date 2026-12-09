@@ -25,6 +25,7 @@ import { attachSnapshot } from "./snapshot";
 import { attachTemplates } from "./templates";
 import { attachGrid, drawGrid, gridSnapshot, newGridState, type GridState } from "./grid";
 import { attachLayers, destroyLayers, drawLayers, newLayersState, type LayersState } from "./layers";
+import { geomDebug } from "./geom-state";
 import { handleKey } from "./keys";
 import { buildLayout, type Layout } from "./layout";
 import { attachMaster, drawMaster, masterView } from "./master";
@@ -53,6 +54,8 @@ export interface EditorDebugState {
 	cellEdit: { id: string; r: number; c: number; sel: { o0: number; o1: number } | null } | null;
 	/** The grid's settings (K30); the zoom is not here, it is measured from the screen. */
 	grid: GridSettings;
+	/** The shape editor (K32): `{ open: false }` when closed. */
+	geom: ReturnType<typeof geomDebug>;
 }
 
 export class EditorInstance {
@@ -360,6 +363,7 @@ export class EditorInstance {
 			cellSel: this.cellSel ? { ...this.cellSel } : null,
 			cellEdit: cellEditState(this),
 			grid: gridSnapshot(this),
+			geom: geomDebug(this),
 		};
 	}
 

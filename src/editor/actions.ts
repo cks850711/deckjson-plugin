@@ -4,6 +4,7 @@ import { duplicateElements, newChart, newShape, newTable, newTextBox, removeElem
 import { addPage, copyPage, removePage } from "../core/model/pages";
 import type { PageElement } from "../core/model/types";
 import { randomId } from "../core/model/util";
+import { openGeomEditor } from "./geom-session";
 import type { EditorInstance } from "./instance";
 import { commitTextEdit } from "./text-edit";
 
@@ -31,7 +32,10 @@ export function insertChart(ed: EditorInstance): void {
 
 export function insertShape(ed: EditorInstance, key: string): void {
 	const el = newShape(newId(), key);
-	if (el) add(ed, el);
+	if (!el) return;
+	add(ed, el);
+	/* A new custom geometry goes straight to the shape editor, on an empty canvas (K32). */
+	if (el.type === "shape" && el.shape === "custGeom") void openGeomEditor(ed, el, true);
 }
 
 export function deleteSelected(ed: EditorInstance): void {

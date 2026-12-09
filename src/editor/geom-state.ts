@@ -1,0 +1,100 @@
+/* What the shape editor (K32) keeps while it is open, and the pieces everything else in it shares: the
+ * session (nodes, tool, selection, undo stacks), the panel's nodes, the editor's own undo, and the
+ * snapshot `debugState().geom` hands out. The editor's undo is a stack of its own, apart from the
+ * slide's: Ctrl+Z inside it steps back one point, and the whole session becomes one step of the
+ * slide's history only when OK is pressed. State is kept per instance in a WeakMap. */
+import { cloneSubs } from "../core/model/geom-ops";
+import type { GNode, GSub } from "../core/model/geom-nodes";
+import type { EditorInstance } from "./instance";
+
+export type GeomTool = "pen" | "edit";
+export type Handle = "hIn" | "hOut";
+
+/** What a pointer drag in the canvas is doing. */
+export type GeomDrag =
+	| { pointerId: number; mode: "pen"; node: GNode; moved: boolean }
+	| { pointerId: number; mode: "node"; node: GNode; moved: boolean }
+	| { pointerId: number; mode: "handle"; node: GNode; side: Handle; moved: boolean };
+
+export interface GeomSession {
+	/** Id of the shape being edited; it is looked up again when saving (an undo of the slide replaces the objects). */
+	id: string;
+	subs: GSub[];
+	/** The subpath the pen is drawing, not yet ended. */
+	cur: GSub | null;
+	tool: GeomTool;
+	sel: [number, number] | null;
+	W: number;
+	H: number;
+	/** Screen pixels per path unit. */
+	S: number;
+	undo: GSub[][];
+	redo: GSub[][];
+	drag: GeomDrag | null;
+	/** Set while the 400-point question is open, so a second press on OK does not ask again. */
+	saving: boolean;
+}
+
+export interface GeomUi {
+	panel: HTMLElement;
+	svg: SVGSVGElement;
+	pen: HTMLElement;
+	edit: HTMLElement;
+	undo: HTMLButtonElement;
+	redo: HTMLButtonElement;
+	snap: HTMLInputElement;
+	grid: HTMLSelectElement;
+	info: HTMLElement;
+	/** The dashed line from the pen's last point to the pointer, or null. */
+	rubber: SVGPathElement | null;
+	/** The last press on the canvas, to tell a double-click (a second press close to the first). */
+	last: { t: number; x: number; y: number; target: string };
+	/** Time of the last toggle or path end made by hand-detected double press (the native dblclick that may follow is ignored). */
+	handled: number;
+	session: GeomSession | null;
+}
+
+export const geomUis = new WeakMap<EditorInstance, GeomUi>();
+
+export const geomSession = (ed: EditorInstance): GeomSession | null => geomUis.get(ed)?.session ?? null;
+export const geomOpen = (ed: EditorInstance): boolean => geomSession(ed) !== null;
+
+/** The undo limit of the editor's own history. */
+const LIMIT = 80;
+
+/** Records the nodes as they are now as an undo step and ends the redo side. */
+export function pushStep(g: GeomSession): void {
+	g.undo.push(cloneSubs(g.subs));
+	if (g.undo.length > LIMIT) g.undo.shift();
+	g.redo.length = 0;
+}
+
+/** One step back (`from` = undo) or forward (`from` = redo); the selection and the open path are dropped. */
+export function stepHistory(g: GeomSession, back: boolean): boolean {
+	const from = back ? g.undo : g.redo;
+	const to = back ? g.redo : g.undo;
+	const s = from.pop();
+	if (!s) return false;
+	to.push(cloneSubs(g.subs));
+	g.subs = s;
+	g.cur = null;
+	g.sel = null;
+	return true;
+}
+
+/** The model for `debugState().geom`: `{ open: false }` when closed. */
+export function geomDebug(ed: EditorInstance): { open: boolean } & Record<string, unknown> {
+	const g = geomSession(ed);
+	if (!g) return { open: false };
+	return {
+		open: true,
+		tool: g.tool,
+		sel: g.sel ? [...g.sel] : null,
+		cur: g.cur ? g.subs.indexOf(g.cur) : null,
+		W: g.W,
+		H: g.H,
+		undo: g.undo.length,
+		redo: g.redo.length,
+		subs: cloneSubs(g.subs),
+	};
+}
