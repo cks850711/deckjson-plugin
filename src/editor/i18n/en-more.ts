@@ -6,5 +6,6 @@ import { EN_GEOM } from "./en-geom";
 import { EN_HELP } from "./en-help";
 import { EN_HINTS } from "./en-hints";
 import { EN_RECODE } from "./en-recode";
+import { EN_VIDEO } from "./en-video";
 
-export const EN_MORE: LanguagePack = { ...EN_HINTS, ...EN_HELP, ...EN_GEOM, ...EN_CONVERT, ...EN_CROP, ...EN_RECODE };
+export const EN_MORE: LanguagePack = { ...EN_HINTS, ...EN_HELP, ...EN_GEOM, ...EN_CONVERT, ...EN_CROP, ...EN_RECODE, ...EN_VIDEO };

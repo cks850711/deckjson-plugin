@@ -1,0 +1,31 @@
+/* English text of inserting a video and its panel (K36). Where the reference has the string, it is the reference's. */
+import type { LanguagePack } from "../i18n";
+
+export const EN_VIDEO: LanguagePack = {
+	"插入影片": "Insert video",
+	"插入影片：YouTube 連結（匯出為 PPT 原生線上影片）或本機影片（只取一張封面，匯出後在 PPT 換成真影片）": "Insert video: a YouTube link (exported as a native PowerPoint online video) or a local video (only a cover frame is kept; swap in the real video in PowerPoint after export)",
+	"YouTube 網址": "YouTube URL",
+	"https://www.youtube.com/watch?v=… 或 https://youtu.be/…": "https://www.youtube.com/watch?v=… or https://youtu.be/…",
+	"插入連結影片": "Insert linked video",
+	"匯出為 PPT 原生線上影片（外部連結）：pptx 內不含任何影片位元組，只有一張封面圖。播放時需要網路。網址可直接貼 watch／youtu.be 形式，會自動轉成 PowerPoint 需要的 embed 形式。": "Exported as a PowerPoint native online video (external link): the pptx contains no video bytes, only a cover image. Playback needs an internet connection. Paste watch or youtu.be URLs as they are; they are converted to the embed form PowerPoint needs.",
+	"選本機影片檔…": "Choose a local video…",
+	"本機影片不會嵌入（20MB 的 mp4 base64 後約 27MB，會塞爆「整份 JSON 貼給 AI」這個用法）。工具只自動抓一格畫面當封面並記下檔名與長度，匯出後會列出「哪幾頁待插入影片」，請在 PowerPoint 對照該框插入真影片。": "Local videos are not embedded (a 20MB mp4 becomes about 27MB as base64, which would break the “paste the whole JSON to an AI” workflow). The tool grabs one frame as a cover and records the file name and duration; after export it lists which slides still need their video, so you can insert the real video over that frame in PowerPoint.",
+	"無法解析成 YouTube 影片網址。\n可貼 https://www.youtube.com/watch?v=…、https://youtu.be/… 或 embed 形式。": "Couldn't read this as a YouTube video URL.\nPaste https://www.youtube.com/watch?v=…, https://youtu.be/… or the embed form.",
+	"YouTube 影片": "YouTube video",
+	"這個影片檔瀏覽器解不開（常見於部分 .mov／HEVC 編碼），無法自動抓封面。\n仍會插入影片佔位框，請用「換封面圖」自行指定一張圖。": "The browser can't decode this video file (common with some .mov / HEVC files), so no cover can be grabbed automatically.\nThe video placeholder is still inserted; use “Change cover” to pick an image yourself.",
+	"模式：{0}": "Mode: {0}",
+	"YouTube 連結影片": "YouTube linked video",
+	"本機影片（封面佔位）": "Local video (cover placeholder)",
+	"網址": "URL",
+	"PowerPoint 需要 embed 形式；貼 watch／youtu.be 也會自動轉換": "PowerPoint needs the embed form; watch / youtu.be URLs are converted automatically",
+	"無法解析成 YouTube 影片網址。可貼 watch?v=、youtu.be/ 或 embed/ 形式。": "Couldn't read this as a YouTube video URL. Paste a watch?v=, youtu.be/ or embed/ URL.",
+	"匯出為原生線上影片：pptx 內只有封面圖，影片走外部連結，播放需要網路。": "Exported as a native online video: the pptx holds only the cover image; the video is an external link and playback needs an internet connection.",
+	"檔案：{0}": "File: {0}",
+	"（{0}）": " ({0})",
+	"，原始 {0}×{1}": ", original {0}×{1}",
+	"。影片本身不在這份簡報裡——匯出後請在 PowerPoint 該頁把封面換成真影片（匯出時會列清單提醒）。": ". The video itself is not in this deck — after export, replace the cover with the real video on that slide in PowerPoint (the export lists them as a reminder).",
+	"換封面圖": "Change cover",
+	"選一張圖當封面（PNG／JPG）": "Choose an image as the cover (PNG/JPG)",
+	"重抓封面": "Re-grab cover",
+	"重新選同一個影片檔並抓一格畫面": "Choose the same video file again and grab a frame",
+};

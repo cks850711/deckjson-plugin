@@ -8,6 +8,7 @@ import { toggleLayers } from "./layers";
 import { openHelp } from "./help/panel";
 import { openJsonView } from "./json-view";
 import { openSnapshot } from "./snapshot";
+import { openVideo } from "./video";
 import type { EditorInstance } from "./instance";
 
 export function buildToolbar(ed: EditorInstance): void {
@@ -17,6 +18,7 @@ export function buildToolbar(ed: EditorInstance): void {
 		["add-image", "插入圖片", () => void pickImage(ed)],
 		["add-shape", "插入形狀", () => toggleGallery(ed)],
 		["add-chart", "插入圖表", () => insertChart(ed)],
+		["add-video", "插入影片", () => openVideo(ed), "插入影片：YouTube 連結（匯出為 PPT 原生線上影片）或本機影片（只取一張封面，匯出後在 PPT 換成真影片）"],
 		["layers-toggle", "圖層", () => toggleLayers(ed)],
 		["json-open", "JSON", () => openJsonView(ed)],
 		["snap-open", "快照", () => openSnapshot(ed), "快照匯出 PNG／JPG"],

@@ -10,6 +10,7 @@ import { cloneJson, own } from "../core/model/util";
 import type { EditorInstance } from "./instance";
 import { EFFECT_CHANGES, setShadow } from "./props-effects";
 import { IMAGE_CHANGES, imagePressed } from "./props-image";
+import { VIDEO_CHANGES, videoPressed } from "./props-video";
 import { masterPressed } from "./master";
 import { pageJsonPressed } from "./page-json";
 import { armPainter } from "./painter";
@@ -133,6 +134,7 @@ export const CHANGES: ReadonlyMap<string, Change> = new Map<string, Change>([
 	...MULTI_CHANGES,
 	...SHAPE_CHANGES,
 	...IMAGE_CHANGES,
+	...VIDEO_CHANGES,
 	...EFFECT_CHANGES,
 ]);
 
@@ -163,6 +165,7 @@ export function pressed(ed: EditorInstance, role: string, node: HTMLElement): bo
 	if (masterPressed(ed, role)) return true;
 	if (pageJsonPressed(ed, role)) return true;
 	if (imagePressed(ed, role, node)) return true;
+	if (videoPressed(ed, role)) return true;
 	const toggle = own(TOGGLES, role);
 	if (toggle) toggleFormat(ed, toggle);
 	else if (role === "text-highlight-none") setColor(ed, "text-highlight", undefined);

@@ -20,6 +20,7 @@ import { CHANGES, isColorRole, isTab, pressed, setColor, setSize } from "./props
 import { cellChange, cellKey, cellsRows } from "./props-cells";
 import { effectRows } from "./props-effects";
 import { imageRows } from "./props-image";
+import { videoRows } from "./props-video";
 import { setPageTab } from "./props-batch";
 import { pageChange, pageKey, pageRows } from "./props-page";
 import { footRows } from "./props-foot";
@@ -43,14 +44,14 @@ function keyOf(ed: EditorInstance, el: Editable, s: PanelRun): string {
 	const st = ed.propsState;
 	const many = multiTarget(ed);
 	if (many) return JSON.stringify([multiKey(many), st.dimUnit]);
-	const o = el as { shadow?: unknown; link?: unknown };
-	return JSON.stringify([el.id, el.type, shownTab(ed, el), st.palette, st.paletteTab, !!s.outline, !!s.glow, s.bullet?.type ?? "", st.dimUnit, layoutKind(el), !!o.shadow, !!o.link, shapeKey(el), !!el.groupId, cellKey(ed, el)]);
+	const o = el as { shadow?: unknown; link?: unknown; mode?: unknown };
+	return JSON.stringify([el.id, el.type, shownTab(ed, el), st.palette, st.paletteTab, !!s.outline, !!s.glow, s.bullet?.type ?? "", st.dimUnit, layoutKind(el), !!o.shadow, !!o.link, el.type === "video" ? o.mode : "", shapeKey(el), !!el.groupId, cellKey(ed, el)]);
 }
 
 function build(ed: EditorInstance, el: Editable, s: PanelRun, tab: PanelTab): PanelSync {
 	const st = ed.propsState;
 	const b: Builder = { ed, syncs: [] };
-	const body = { layout: () => layoutRows(b, el), structure: () => structureRows(b), cells: () => cellsRows(b, st, el), content: () => (el.type === "image" ? imageRows(b) : isLineEl(el) ? shapeRows(b, st, el) : [...contentRows(b, st), ...shapeRows(b, st, el)]), paragraph: () => paragraphRows(b, st, s), effects: () => effectRows(b, st, el) }[tab]();
+	const body = { layout: () => layoutRows(b, el), structure: () => structureRows(b), cells: () => cellsRows(b, st, el), content: () => (el.type === "image" ? imageRows(b) : el.type === "video" ? videoRows(b, el) : isLineEl(el) ? shapeRows(b, st, el) : [...contentRows(b, st), ...shapeRows(b, st, el)]), paragraph: () => paragraphRows(b, st, s), effects: () => effectRows(b, st, el) }[tab]();
 	ed.layout.props.replaceChildren(tabBar(b, tab, availableTabs(el), String(el.type)), ...body, ...footRows(b, el));
 	return (now, target) => {
 		for (const f of b.syncs) f(now, target);
