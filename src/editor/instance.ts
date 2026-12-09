@@ -13,7 +13,7 @@ import type { CellSel } from "../core/model/table-cells";
 import type { Deck, Page, PageElement } from "../core/model/types";
 import { attachCanvas, type DragState } from "./canvas";
 import { cropId } from "./crop";
-import { attachCellEdit, cellEditState, cellSelectionChanged, openCellEdit, type CellEdit } from "./cell-edit";
+import { attachCellEdit, cellEditState, cellSelectionChanged, flushCellEdit, openCellEdit, type CellEdit } from "./cell-edit";
 import { defaultEaFont } from "./env";
 import { translator, uiLang, type Translate } from "./i18n";
 import { attachBreakHint, destroyBreakHint, scheduleBreakHint } from "./break-hint";
@@ -212,6 +212,7 @@ export class EditorInstance {
 
 	/** The state a change can be undone back to: the deck, the open page and the selection. */
 	snapshot(): Snapshot {
+		flushCellEdit(this); // text typed in a cell being edited is only in its block until now
 		return takeSnapshot(this.deck, this.pageId, this.selIds);
 	}
 
@@ -303,6 +304,7 @@ export class EditorInstance {
 	private async draw(): Promise<void> {
 		if (this.destroyed) return;
 		applyView(this);
+		flushCellEdit(this); // the block is rebuilt from the deck below
 		const opts = { idPrefix: this.idPrefix, lang: this.envLang, defaults: this.defaults, ...(this.editing !== null ? { editingId: this.editing } : {}) };
 		/* renderPage() builds the slide before its first await (it then waits for fonts, images and
 		   charts), so the new text block is taken over here at once: keys typed while the page

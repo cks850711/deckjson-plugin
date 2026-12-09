@@ -37,6 +37,10 @@ export interface CellEdit {
 	pushed: boolean;
 	snap: Snapshot;
 	composing: boolean;
+	/** The block holds typed text the model does not have yet. Set by typing, cleared when the block
+	 *  is read back or rebuilt; flushCellEdit() uses it so a draw or an undo snapshot that comes from
+	 *  somewhere else (a late insert, say) cannot throw the text away. */
+	unsynced?: boolean;
 	/** Time of the last compositionend (Date.now()), 0 when none. */
 	compEnd: number;
 }
@@ -104,6 +108,7 @@ export function openCellEdit(ed: EditorInstance): void {
 		return;
 	}
 	ce.src = cellRuns(cur.cell);
+	ce.unsynced = false;
 	const root = ed.doc.createElement("div");
 	fillCellEdit(ed.doc, root, ce.src);
 	/* K43: the caret may land outside every span (an empty cell, or everything deleted). */
@@ -135,6 +140,7 @@ export function cellSelectionChanged(ed: EditorInstance): void {
 
 function dirty(ed: EditorInstance): void {
 	const ce = ed.cellEdit;
+	if (ce) ce.unsynced = true;
 	if (ce && !ce.pushed) {
 		ce.pushed = true;
 		ed.commitUndo(ce.snap);
@@ -151,7 +157,22 @@ export function liveCell(ed: EditorInstance, cell: TableCell): TableCell {
 /** Reads the block back into the cell's runs (a no-op when no cell is edited). */
 function sync(ed: EditorInstance): void {
 	const cur = editedCell(ed);
-	if (cur?.ce.root) setCellRuns(cur.cell, runsFromCell(cur.ce.root, cur.ce.src), mdOptsOf(ed.deck));
+	if (!cur?.ce.root) return;
+	setCellRuns(cur.cell, runsFromCell(cur.ce.root, cur.ce.src), mdOptsOf(ed.deck));
+	cur.ce.unsynced = false;
+}
+
+/** Writes typed text that is only in the block into the deck, keeping the caret. Called before
+ *  anything that reads the deck or draws it again without ending the edit: the draw rebuilds the
+ *  block from the deck, and an undo snapshot is taken from it. A no-op unless text was typed since
+ *  the block was last read or rebuilt (a format that just changed the deck must not be undone by a
+ *  stale block). */
+export function flushCellEdit(ed: EditorInstance): void {
+	const ce = ed.cellEdit;
+	if (!ce?.root || !ce.unsynced) return;
+	const s = readSel(ed);
+	if (s) ce.sel = s;
+	sync(ed);
 }
 
 /** Ends editing and keeps the text. `redraw` false when the caller draws anyway. `read` false when
