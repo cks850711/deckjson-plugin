@@ -14,8 +14,10 @@ export interface ChartUi {
 	tabs: Record<ChartTab, HTMLElement>;
 	/** The visual page: the form is drawn into it. */
 	vis: HTMLElement;
-	/** The option JSON page (item C01 fills it). */
+	/** The option JSON page (chart-json.ts) with its text box and the line that lists the maps. */
 	json: HTMLElement;
+	area: HTMLTextAreaElement;
+	maps: HTMLElement;
 	apply: HTMLButtonElement;
 	/** The chart the window is for, by page id and element id (not the object: undo replaces the deck). */
 	target: { page: string; el: string } | null;

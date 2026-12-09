@@ -1591,6 +1591,17 @@
 .deckjson-editor .dje-chart-json[hidden] {
   display: none;
 }
+.deckjson-editor .dje-chart-area {
+  height: 240px;
+  border: 1px solid var(--dje-line);
+  border-radius: 4px;
+}
+.deckjson-editor .dje-chart-maprow {
+  padding: 6px 0;
+}
+.deckjson-editor .dje-chart-json .dje-json-note {
+  padding: 0 0 6px;
+}
 .deckjson-editor .dje-chart-sec {
   margin-top: 8px;
   font-size: 11px;

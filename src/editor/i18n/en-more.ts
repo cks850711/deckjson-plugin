@@ -1,6 +1,7 @@
 /* The English packs kept apart from en.ts, gathered in one place so en.ts stays under the line limit. */
 import type { LanguagePack } from "../i18n";
 import { EN_CHART } from "./en-chart";
+import { EN_CHART_JSON } from "./en-chartjson";
 import { EN_CONVERT } from "./en-convert";
 import { EN_CROP } from "./en-crop";
 import { EN_DECK } from "./en-deck";
@@ -10,4 +11,4 @@ import { EN_HINTS } from "./en-hints";
 import { EN_RECODE } from "./en-recode";
 import { EN_VIDEO } from "./en-video";
 
-export const EN_MORE: LanguagePack = { ...EN_HINTS, ...EN_HELP, ...EN_GEOM, ...EN_CONVERT, ...EN_CROP, ...EN_RECODE, ...EN_VIDEO, ...EN_DECK, ...EN_CHART };
+export const EN_MORE: LanguagePack = { ...EN_HINTS, ...EN_HELP, ...EN_GEOM, ...EN_CONVERT, ...EN_CROP, ...EN_RECODE, ...EN_VIDEO, ...EN_DECK, ...EN_CHART, ...EN_CHART_JSON };

@@ -11,6 +11,7 @@ import type { Page } from "../core/model/types";
 import { addNewPage, copyPageAt, deletePageAt } from "./actions";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
+import { closeChart } from "./chart-modal";
 import { buildMasterItem, drawMasterItem } from "./master";
 import { attachPageDrag, endPageDrag, type PageDrag } from "./page-drag";
 import { dropThumb, newThumbQueue, scheduleThumbs, sizeThumb, type ThumbNode, type ThumbQueue } from "./page-thumbs";
@@ -145,7 +146,11 @@ export function attachPages(ed: EditorInstance): void {
 		if (c.role === "add-page") addNewPage(ed);
 		else if (c.role === "page-duplicate" && page) copyPageAt(ed, page.index);
 		else if (c.role === "page-delete" && page) deletePageAt(ed, page.index);
-		else if (c.role === "page-item" && page) ed.openPage(page.id);
+		else if (c.role === "page-item" && page) {
+			/* The chart window belongs to a page: it goes at once, not at the next draw (a chart with an animation holds the draw for a second). */
+			if (page.id !== ed.pageId) closeChart(ed);
+			ed.openPage(page.id);
+		}
 	});
 	attachPageDrag(ed);
 }

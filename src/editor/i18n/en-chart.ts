@@ -9,7 +9,6 @@ export const EN_CHART: LanguagePack = {
 	"圖表": "Chart",
 	"視覺編輯": "Visual edit",
 	"確認": "OK",
-	"option JSON 編輯還沒提供，請先用視覺編輯。": "Editing the option JSON is not available yet; please use visual edit.",
 	"視覺編輯的改動已即時反映在畫布上，不需要按套用": "Changes made in visual edit are already on the canvas; there is no need to press Apply",
 	"開啟圖表視窗：視覺編輯圖種、標題、座標軸、顏色等": "Open the chart window: edit chart type, title, axes, colors and more visually",
 	"匯出為原生圖表": "Export as native chart",

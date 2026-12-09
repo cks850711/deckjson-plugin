@@ -23,6 +23,7 @@ import type { ImageFix } from "../core/model/crop";
 import { moveSelection, type MovedPosition } from "../core/model/snap";
 import { cloneJson } from "../core/model/util";
 import { startCellEditAt } from "./cell-edit";
+import { openChart } from "./chart-modal";
 import { attachCrop, cropFix, cropFrameMoved, cropMove, cropPress, startCrop, type CropDrag } from "./crop";
 import { closeGallery } from "./gallery";
 import { handleMove, startAdj, startLineEnd, type HandleDrag } from "./handles";
@@ -130,6 +131,7 @@ function doublePress(ed: EditorInstance, e: PointerEvent, id: string | null): bo
 		if (canEditText(el)) startTextEdit(ed, el);
 		else if (isTableEl(el)) startCellEditAt(ed, e, el);
 		else if (el.type === "image") startCrop(ed, el);
+		else if (el.type === "chart") openChart(ed, el);
 		return true;
 	}
 	ed.lastPress = { id: el.id, t: e.timeStamp, x: e.clientX, y: e.clientY };

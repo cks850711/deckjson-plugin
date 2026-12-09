@@ -8,6 +8,8 @@ export interface EditorServices {
 	pickFile?(accept: string): Promise<File | null>;
 	/** Asks a yes/no question. */
 	confirm?(message: string): Promise<boolean>;
+	/** Asks for a short text, with `def` filled in; null when cancelled (C01 asks for a map's name). */
+	prompt?(message: string, def: string): Promise<string | null>;
 	/** Shows a short message to the user. */
 	notify?(message: string): void;
 	/** Hands a file the editor made (a snapshot picture, a zip of them, K40) to the shell, which decides where

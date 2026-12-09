@@ -1,7 +1,6 @@
 /* The chart window (C02): a floating panel over the editor with no dark layer, so the slide and the
  * properties panel stay usable while it is open. It has two pages: the visual edit page (chart-visual.ts
- * draws it, chart-actions.ts handles it) and the option JSON page (item C01 fills it; for now the tab is
- * there and says so). Built the first time it is opened and kept, hidden, after that.
+ * draws it, chart-actions.ts handles it) and the option JSON page (chart-json.ts). Built the first time it is opened and kept, hidden, after that.
  *
  * It is for one chart, remembered as a page id and an element id; selecting something else does not move
  * it, changing the page closes it. It follows the deck: when the chart's option was changed another way
@@ -13,10 +12,12 @@ import { fieldChanged, pageClicked } from "./chart-actions";
 import { chartTarget, chartUis, formKey, type ChartTab, type ChartUi } from "./chart-state";
 import { syncCode } from "./palette";
 import { drawVisual } from "./chart-visual";
+import { applyJson, buildJsonPage, importMap, readJsonPage, writeMapList } from "./chart-json";
 
 export { chartOpen } from "./chart-state";
 
 const APPLY_WHY = "視覺編輯的改動已即時反映在畫布上，不需要按套用";
+const APPLY_NOW = "寫入並重繪，面板留著繼續改";
 
 function setTab(ed: EditorInstance, ui: ChartUi, tab: ChartTab): void {
 	ui.tab = tab;
@@ -30,8 +31,10 @@ function setTab(ed: EditorInstance, ui: ChartUi, tab: ChartTab): void {
 	}
 	ui.vis.hidden = tab !== "vis";
 	ui.json.hidden = tab !== "json";
-	ui.apply.title = ed.t(APPLY_WHY);
+	ui.apply.disabled = tab === "vis";
+	ui.apply.title = ed.t(tab === "vis" ? APPLY_WHY : APPLY_NOW);
 	if (tab === "vis") drawVisual(ed, ui);
+	else readJsonPage(ed, ui);
 }
 
 /** Closes the window; false when it was not open. */
@@ -78,6 +81,7 @@ export function syncChartModal(ed: EditorInstance): void {
 		return;
 	}
 	if (ui.tab === "vis" && ui.key !== formKey(el)) drawVisual(ed, ui);
+	if (ui.tab === "json") writeMapList(ed, ui);
 }
 
 function attachDrag(ed: EditorInstance, head: HTMLElement, modal: HTMLElement): void {
@@ -117,19 +121,23 @@ function build(ed: EditorInstance): ChartUi {
 	const head = h(d, "div", { cls: "dje-json-head dje-chart-head" }, [h(d, "b", { text: ed.t("編輯圖表") }), tag, close]);
 	const tabs = { vis: btn("chart-tab", ed.t("視覺編輯"), { "data-tab": "vis" }), json: btn("chart-tab", "option JSON", { "data-tab": "json" }) };
 	const vis = h(d, "div", { cls: "dje-chart-vis" });
-	const json = h(d, "div", { cls: "dje-chart-json", attrs: { hidden: "" } }, [h(d, "div", { cls: "dje-json-note", text: ed.t("option JSON 編輯還沒提供，請先用視覺編輯。") })]);
+	const { page: json, area, maps } = buildJsonPage(ed);
 	const apply = btn("chart-apply", ed.t("套用"), { disabled: "" });
 	const ok = btn("chart-ok", ed.t("確認"), {}, "dje-json-btn dje-json-primary");
 	const foot = h(d, "div", { cls: "dje-json-foot" }, [apply, ok]);
 	const modal = h(d, "div", { cls: "dje-chart", role: "chart-modal", attrs: { hidden: "" } }, [head, h(d, "div", { cls: "dje-chart-tabs" }, [tabs.vis, tabs.json]), vis, json, foot]);
-	const ui: ChartUi = { modal, tag, tabs, vis, json, apply, target: null, tab: "vis", key: "", palette: null, fields: new Map() };
+	const ui: ChartUi = { modal, tag, tabs, vis, json, area, maps, apply, target: null, tab: "vis", key: "", palette: null, fields: new Map() };
 	ed.root.appendChild(modal);
 	attachDrag(ed, head, modal);
 	ed.listen(modal, "click", (e) => {
 		const node = e.target instanceof ed.win.Element ? e.target.closest<HTMLElement>("[data-role]") : null;
 		const role = node?.dataset.role;
 		if (!node || !role) return;
-		if (role === "chart-close" || role === "chart-ok") closeChart(ed);
+		if (role === "chart-close") closeChart(ed);
+		else if (role === "chart-ok") {
+			if (ui.tab === "vis" || applyJson(ed, ui)) closeChart(ed);
+		} else if (role === "chart-apply") applyJson(ed, ui);
+		else if (role === "chart-map-import") void importMap(ed, ui);
 		else if (role === "chart-tab") setTab(ed, ui, node.dataset.tab === "json" ? "json" : "vis");
 		else pageClicked(ed, ui, node);
 	});
