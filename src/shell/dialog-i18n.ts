@@ -47,6 +47,28 @@ export interface DialogStrings {
 	/** A deck was made again from its working copy, at `path`. */
 	leftoverRecovered(path: string): string;
 	leftoverUnreadable(path: string): string;
+	/** Name of the command and the header button that export the deck as a PowerPoint file (F07). */
+	exportCommand: string;
+	/** The file was written to `path`; when something could not be written as it is, a second line says how many places. */
+	exported(path: string, degraded: DegradedCounts): string;
+	exportFailed(name: string, why: string): string;
+	/** The button was pressed while an export was still running. */
+	exportBusy: string;
+	/** The tab shows no deck (it could not be read). */
+	nothingToExport: string;
+}
+
+/** How many places of an export were not written as they are in the deck (F07). */
+export interface DegradedCounts {
+	charts: number;
+	equations: number;
+	videos: number;
+	unknown: number;
+}
+
+/** The second line of the "exported" notice: each kind with its count, in the order of DegradedCounts; "" when there is none. */
+function degradedLine(parts: string[], head: string, glue: string): string {
+	return parts.length ? `\n${head}${parts.join(glue)}` : "";
 }
 
 /** The kinds in an `accept` list, written for a sentence. */
@@ -98,6 +120,19 @@ const EN: DialogStrings = {
 	leftoverLater: "Later",
 	leftoverRecovered: (path) => `Saved the kept changes as “${path}”.`,
 	leftoverUnreadable: (path) => `The unsaved copy kept for “${path}” cannot be read and was skipped.`,
+	exportCommand: "Export to PowerPoint",
+	exported: (path, d) => {
+		const parts = [
+			d.charts ? (d.charts === 1 ? "1 chart became a picture" : `${d.charts} charts became pictures`) : "",
+			d.equations ? (d.equations === 1 ? "1 equation became text" : `${d.equations} equations became text`) : "",
+			d.videos ? (d.videos === 1 ? "1 local video was exported as its cover" : `${d.videos} local videos were exported as their covers`) : "",
+			d.unknown ? (d.unknown === 1 ? "1 unknown element was left out" : `${d.unknown} unknown elements were left out`) : "",
+		].filter((p) => p !== "");
+		return `Exported to ${path}${degradedLine(parts, "Note: ", "; ")}`;
+	},
+	exportFailed: (name, why) => `Could not export “${name}”: ${why}`,
+	exportBusy: "An export is already running; please wait",
+	nothingToExport: "This tab shows no deck to export",
 };
 
 const ZH: DialogStrings = {
@@ -144,6 +179,19 @@ const ZH: DialogStrings = {
 	leftoverLater: "稍後",
 	leftoverRecovered: (path) => `已把留著的改動另存成「${path}」。`,
 	leftoverUnreadable: (path) => `「${path}」留下的未存副本讀不出來，已略過。`,
+	exportCommand: "匯出為 PowerPoint",
+	exported: (path, d) => {
+		const parts = [
+			d.charts ? `圖表退成圖片 ${d.charts} 處` : "",
+			d.equations ? `方程式變成文字 ${d.equations} 處` : "",
+			d.videos ? `本機影片只匯出封面 ${d.videos} 處` : "",
+			d.unknown ? `未知元素沒有匯出 ${d.unknown} 處` : "",
+		].filter((p) => p !== "");
+		return `已匯出到「${path}」${degradedLine(parts, "注意：", "；")}`;
+	},
+	exportFailed: (name, why) => `無法匯出「${name}」：${why}`,
+	exportBusy: "正在匯出，請稍候",
+	nothingToExport: "這個分頁沒有可以匯出的簡報",
 };
 
 export function dialogStringsFor(lang: string): DialogStrings {

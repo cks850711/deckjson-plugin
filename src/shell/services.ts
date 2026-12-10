@@ -27,7 +27,7 @@ export interface TabContext {
 	deckPath(): string | null;
 }
 
-function reasonOf(problem: SaveProblemInfo, lang: string, configDir: string): string {
+export function reasonOf(problem: SaveProblemInfo, lang: string, configDir: string): string {
 	const strings = settingsStringsFor(lang);
 	switch (problem.kind) {
 		case "folder": return strings.problem(problem.problem, configDir);

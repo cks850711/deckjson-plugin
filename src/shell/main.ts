@@ -1,6 +1,7 @@
 import { AbstractInputSuggest, FileView, Modal, Notice, Plugin, PluginSettingTab, Scope, Setting, getLanguage } from "obsidian";
 import { DeckEmbed } from "./deck-embed";
-import { registerDeckView } from "./deck-view";
+import { VIEW_TYPE_DECK, registerDeckView } from "./deck-view";
+import { registerExportCommand } from "./export-run";
 import { DrawQueue } from "./draw-queue";
 import { registerEmbeds } from "./host-internals";
 import { createKit } from "./kit";
@@ -36,6 +37,7 @@ export default class DeckJsonPlugin extends Plugin {
 		const copies = new FolderCopyStore(this.app.vault.adapter, recoveryDir);
 		const timers = { set: (fn: () => void, ms: number) => window.setTimeout(fn, ms), clear: (handle: unknown) => window.clearTimeout(handle as number) };
 		registerDeckView(this, { FileView, Scope, getLanguage, settings, kit, docs: { copies, timers } });
+		registerExportCommand(this, { FileView, kit }, VIEW_TYPE_DECK);
 		startLeftovers(this, kit, recoveryDir, copies);
 		registerEmbeds(this, DECK_EXT, (ctx, file, subpath) => new DeckEmbed({ app: this.app, queue, live }, ctx.containerEl, file, subpath));
 	}

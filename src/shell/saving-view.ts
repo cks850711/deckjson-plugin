@@ -4,6 +4,8 @@
 import type { FileView, TFile } from "obsidian";
 import type { Timers } from "./deck-doc";
 import { docUi } from "./doc-ui";
+import { addExportButton, runExport } from "./export-run";
+import type { SettingsStore } from "./settings";
 import type { EditorTab, TabDocs } from "./editor-tab";
 import { registerSaveKey } from "./editor-keys";
 import { installGuards, type GuardHost } from "./view-guards";
@@ -13,6 +15,8 @@ import type { CopyStore } from "./working-copy";
 export interface SavingApi {
 	readonly FileView: typeof FileView;
 	readonly kit?: ShellKit;
+	/** The export setting is read from here at each export; without it the defaults are used. */
+	readonly settings?: Pick<SettingsStore, "value">;
 	/** Saving and working copies. Needs `kit` too (the questions and notices); without both the view only reads. */
 	readonly docs?: {
 		readonly copies: CopyStore;
@@ -20,10 +24,38 @@ export interface SavingApi {
 	};
 }
 
+/** What the view gives to the tab's saving: the app's vault, the file and window as they are at each call. */
+interface DocsView {
+	app: { vault: { readBinary(f: TFile): Promise<ArrayBuffer>; modifyBinary(f: TFile, data: ArrayBuffer): Promise<void> } };
+	file(): TFile | null;
+	doc(): Document;
+	mark(dirty: boolean): void;
+}
+
+function docsOf(api: SavingApi, view: DocsView, signal: () => AbortSignal): TabDocs | undefined {
+	const { docs, kit } = api;
+	if (!docs || !kit) return undefined;
+	const fileOrThrow = (): TFile => {
+		const file = view.file();
+		if (!file) throw new Error("this tab has no file");
+		return file;
+	};
+	const path = () => view.file()?.path ?? null;
+	return {
+		file: { read: () => view.app.vault.readBinary(fileOrThrow()), write: (bytes) => view.app.vault.modifyBinary(fileOrThrow(), bytes) },
+		copies: docs.copies,
+		timers: docs.timers,
+		ui: docUi(kit, path, () => ({ doc: view.doc(), signal: signal() })),
+		path,
+		marker: (dirty) => view.mark(dirty),
+	};
+}
+
 export function savingView(api: SavingApi, viewType: string) {
 	return class SavingView extends api.FileView {
 		protected tab: EditorTab | null = null;
 		private unsaved = false;
+		private readonly exporting = { on: false };
 
 		getViewType(): string {
 			return viewType;
@@ -40,8 +72,15 @@ export function savingView(api: SavingApi, viewType: string) {
 			await this.tab?.save();
 		}
 
+		/** Mod+S, and the header button of the export (F07). */
 		protected registerSave(): void {
 			if (api.docs && api.kit && this.scope) registerSaveKey(this.scope, () => void this.save());
+			addExportButton(this, api.kit, () => void this.exportPptx());
+		}
+
+		/** Exports the deck the tab holds now as a .pptx where the export setting says (F07). Not the file; nothing is saved. */
+		exportPptx(): Promise<void> {
+			return runExport(api, this.exporting, { deck: this.tab?.currentDeck() ?? null, deckPath: this.file?.path ?? null, doc: this.contentEl.ownerDocument });
 		}
 
 		/** T03: asks before this tab is closed or shows another file with unsaved edits; follows changes of the file made outside. */
@@ -51,23 +90,7 @@ export function savingView(api: SavingApi, viewType: string) {
 
 		/** What the tab needs to save and keep working copies; `signal` ends the tab's questions when it goes away. */
 		protected docsFor(signal: () => AbortSignal): TabDocs | undefined {
-			const { docs, kit } = api;
-			if (!docs || !kit) return undefined;
-			const path = () => this.file?.path ?? null;
-			const where = () => ({ doc: this.contentEl.ownerDocument, signal: signal() });
-			return {
-				file: { read: () => this.app.vault.readBinary(this.fileOrThrow()), write: (bytes) => this.app.vault.modifyBinary(this.fileOrThrow(), bytes) },
-				copies: docs.copies,
-				timers: docs.timers,
-				ui: docUi(kit, path, where),
-				path,
-				marker: (dirty) => this.mark(dirty),
-			};
-		}
-
-		private fileOrThrow(): TFile {
-			if (!this.file) throw new Error("this tab has no file");
-			return this.file;
+			return docsOf(api, { app: this.app, file: () => this.file, doc: () => this.contentEl.ownerDocument, mark: (dirty) => this.mark(dirty) }, signal);
 		}
 
 		private mark(dirty: boolean): void {

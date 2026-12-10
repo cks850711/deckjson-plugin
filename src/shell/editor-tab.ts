@@ -6,6 +6,7 @@
  * and no working copy (T05). With `docs` (W05) it also keeps a DeckDoc (deck-doc.ts) for the file: the marker for
  * unsaved edits, saving, and the working copy with its offer to restore when the deck is opened. */
 import { deckFromBytes } from "../core/io/container";
+import type { Deck } from "../core/model/types";
 import { mount, type EditorInstance } from "../editor/index";
 import type { EditorServices, EditorSettings } from "../editor/types";
 import { DeckDoc, type DocDeps, type SaveResult } from "./deck-doc";
@@ -87,6 +88,11 @@ export class EditorTab {
 	async shutdown(): Promise<void> {
 		/* Not waiting for `pending`: it may be a question the person has not answered, and ending the doc is what makes its answer count for nothing. */
 		await this.doc?.shutdown();
+	}
+
+	/** The deck as the editor holds it now (edits not yet saved and text still being typed included); null when no editor is mounted. */
+	currentDeck(): Deck | null {
+		return this.ed?.currentDeck() ?? null;
 	}
 
 	get editor(): EditorInstance | null {
