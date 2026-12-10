@@ -1,13 +1,16 @@
 /* A `.deck` file opened in a tab: Obsidian's file view around one EditorTab (editor-tab.ts). One
- * view per tab, so two tabs each have their own editor. The view only reads the file; nothing here
- * writes it (saving is a later stage).
+ * view per tab, so two tabs each have their own editor. Without `api.docs` the view only reads the file; with it
+ * (W05, saving-view.ts) the view also saves (Mod+S in the tab's Scope, the Save command), marks the tab title
+ * while edits are unsaved, and keeps a working copy of them.
  *
  * The classes it extends come in as `api` instead of an import of "obsidian", whose package has no
  * code to load outside Obsidian: that keeps this file testable in Node with stand-ins. main.ts
  * passes the real ones. */
 import type { Component, FileView, Plugin, Scope, TFile, WorkspaceLeaf } from "obsidian";
+import { dialogStringsFor } from "./dialog-i18n";
 import { EditorTab, type TabSettings } from "./editor-tab";
 import { registerEditorKeys } from "./editor-keys";
+import { savingView, type SavingApi } from "./saving-view";
 import type { ShellKit } from "./kit";
 import { editorServices, type TabContext } from "./services";
 import type { SettingsStore } from "./settings";
@@ -16,7 +19,7 @@ export const VIEW_TYPE_DECK = "deckjson-editor";
 export const DECK_EXT = "deck";
 
 /** The parts of the Obsidian API the view needs. */
-export interface ObsidianApi {
+export interface ObsidianApi extends SavingApi {
 	readonly FileView: typeof FileView;
 	readonly Scope: typeof Scope;
 	getLanguage(): string;
@@ -83,15 +86,14 @@ class SelectionWatch {
 
 /* What the editor is mounted with: its start values from the plugin's settings, and the services (the places it reports
    changes to, and what only the shell can do). `dispose` answers whatever the services still wait for. */
-function tabSettings(store: SettingsStore | undefined, kit: ShellKit | undefined, ctx: TabContext): { prefs: TabSettings; dispose: () => void } | undefined {
+function tabSettings(store: SettingsStore | undefined, kit: ShellKit | undefined, ctx: TabContext): { prefs: TabSettings; dispose: () => void; signal: () => AbortSignal } | undefined {
 	if (!store && !kit) return undefined;
-	const { services, dispose } = editorServices(store, kit, ctx);
-	return { prefs: { settings: () => store?.editorSettings() ?? {}, services }, dispose };
+	const { services, dispose, signal } = editorServices(store, kit, ctx);
+	return { prefs: { settings: () => store?.editorSettings() ?? {}, services }, dispose, signal };
 }
 
 export function createDeckViewClass(api: ObsidianApi) {
-	return class DeckEditorView extends api.FileView {
-		private tab: EditorTab | null = null;
+	return class DeckEditorView extends savingView(api, VIEW_TYPE_DECK) {
 		private disposeServices: (() => void) | null = null;
 		private readonly idPrefix = `deckjson-v${LOAD_TAG}-${String(++viewsMade)}`;
 		private readonly selection = new SelectionWatch(this, () => this.contentEl, () => this.tab?.handleSelectionChange());
@@ -101,10 +103,7 @@ export function createDeckViewClass(api: ObsidianApi) {
 			this.navigation = true;
 			this.scope = new api.Scope(this.app.scope);
 			registerEditorKeys(this.scope, (e) => this.tab?.handleKey(e) ?? false);
-		}
-
-		getViewType(): string {
-			return VIEW_TYPE_DECK;
+			this.registerSave();
 		}
 
 		override getIcon(): string {
@@ -127,12 +126,13 @@ export function createDeckViewClass(api: ObsidianApi) {
 					idPrefix: this.idPrefix,
 					isActive: () => this.app.workspace.getActiveViewOfType(DeckEditorView) === this,
 					readFile: () => this.app.vault.readBinary(this.file ?? file),
-				}, made?.prefs);
+				}, made?.prefs, made ? this.docsFor(made.signal) : undefined);
 			}
 			await this.tab.open();
 		}
 
 		override async onUnloadFile(file: TFile): Promise<void> {
+			await this.tab?.shutdown();
 			this.tab?.close();
 			this.disposeServices?.();
 			await super.onUnloadFile(file);
@@ -140,6 +140,7 @@ export function createDeckViewClass(api: ObsidianApi) {
 
 		override async onClose(): Promise<void> {
 			this.selection.stop();
+			await this.tab?.shutdown();
 			this.tab?.close();
 			this.disposeServices?.();
 			this.disposeServices = null;
@@ -156,6 +157,18 @@ export function createDeckViewClass(api: ObsidianApi) {
 export function registerDeckView(plugin: Plugin, api: ObsidianApi): void {
 	const View = createDeckViewClass(api);
 	plugin.registerView(VIEW_TYPE_DECK, (leaf) => new View(leaf));
+	if (api.docs && api.kit) {
+		const name = dialogStringsFor(api.kit.lang()).saveCommand;
+		plugin.addCommand({
+			id: "save",
+			name,
+			checkCallback: (checking) => {
+				const view = plugin.app.workspace.getActiveViewOfType(View);
+				if (view && !checking) void view.save();
+				return view !== null;
+			},
+		});
+	}
 	try {
 		plugin.registerExtensions([DECK_EXT], VIEW_TYPE_DECK);
 	} catch (e) {

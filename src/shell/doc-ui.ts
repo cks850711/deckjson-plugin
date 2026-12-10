@@ -1,0 +1,41 @@
+/* The words and dialogs of a deck tab's saving and working copy (W05), as the `DocUi` deck-doc.ts asks for: notices
+ * for failures, and two questions in Obsidian dialogs (dialogs.ts) drawn in the tab's own window. */
+import type { DocUi } from "./deck-doc";
+import type { Where } from "./dialogs";
+import { dialogStringsFor } from "./dialog-i18n";
+import type { ShellKit } from "./kit";
+
+const baseName = (path: string | null): string => (path ?? "").split("/").pop()?.replace(/\.deck$/i, "") ?? "";
+
+/** `path()` is read at each call: the tab can show another deck later. `where()` says whose window and lifetime. */
+export function docUi(kit: ShellKit, path: () => string | null, where: () => Where): DocUi {
+	const strings = () => dialogStringsFor(kit.lang());
+	return {
+		saveFailed: (reason, fileUnsafe = false) => kit.notice(strings().deckSaveFailed(baseName(path()), reason, fileUnsafe)),
+		copyFailed: (reason) => kit.notice(strings().copyFailed(reason)),
+		copyUnreadable: () => kit.notice(strings().copyUnreadable(baseName(path()))),
+		async askRestore({ savedAt, stale }) {
+			const s = strings();
+			const when = new Date(savedAt).toLocaleString(kit.lang());
+			/* Closing the question without choosing (Escape, a click outside) restores: nothing is thrown away by accident. */
+			const answer = await kit.dialogs.ask<"restore" | "discard">(where(), {
+				title: s.title,
+				body: s.restoreBody(baseName(path()), when, stale),
+				choices: [{ key: "restore", label: s.restoreYes, cta: true }, { key: "discard", label: s.restoreNo, warning: true }],
+				dismiss: "restore",
+			});
+			return answer.key === "restore";
+		},
+		async askOverwrite() {
+			const s = strings();
+			/* Closing the question without choosing does not replace anything. */
+			const answer = await kit.dialogs.ask<"cancel" | "overwrite">(where(), {
+				title: s.title,
+				body: s.overwriteBody(baseName(path())),
+				choices: [{ key: "cancel", label: s.cancel, cta: true }, { key: "overwrite", label: s.overwriteYes, warning: true }],
+				dismiss: "cancel",
+			});
+			return answer.key === "overwrite";
+		},
+	};
+}

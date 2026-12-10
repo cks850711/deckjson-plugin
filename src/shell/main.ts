@@ -7,6 +7,7 @@ import { createKit } from "./kit";
 import { SettingsStore } from "./settings";
 import { createSettingsTabClass } from "./settings-tab";
 import { saveVaultOf } from "./vault-port";
+import { FolderCopyStore } from "./working-copy";
 
 const DECK_EXT = "deck";
 
@@ -29,7 +30,10 @@ export default class DeckJsonPlugin extends Plugin {
 		this.addSettingTab(new SettingsTab(this.app, this, settings));
 		const kit = createKit({ Modal, Notice, app: this.app, getLanguage, vault: saveVaultOf(this.app) });
 		this.register(() => kit.dispose());
-		registerDeckView(this, { FileView, Scope, getLanguage, settings, kit });
+		/* Unsaved edits are kept in the plugin's own folder, next to data.json (W05). */
+		const copies = new FolderCopyStore(this.app.vault.adapter, `${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/recovery`);
+		const timers = { set: (fn: () => void, ms: number) => window.setTimeout(fn, ms), clear: (handle: unknown) => window.clearTimeout(handle as number) };
+		registerDeckView(this, { FileView, Scope, getLanguage, settings, kit, docs: { copies, timers } });
 		registerEmbeds(this, DECK_EXT, (ctx, file, subpath) => new DeckEmbed({ app: this.app, queue, live }, ctx.containerEl, file, subpath));
 	}
 }

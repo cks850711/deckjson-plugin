@@ -2,11 +2,13 @@
  * again. Everything it needs from Obsidian is passed in, so it runs in a test DOM; deck-view.ts is
  * the thin Obsidian view around it.
  *
- * The tab only reads. The only thing it can ask of the file is readFile(); there is no write path
- * and no working copy (saving belongs to a later stage). */
+ * Without `docs` the tab only reads: the only thing it can ask of the file is readFile(), and there is no write path
+ * and no working copy (T05). With `docs` (W05) it also keeps a DeckDoc (deck-doc.ts) for the file: the marker for
+ * unsaved edits, saving, and the working copy with its offer to restore when the deck is opened. */
 import { deckFromBytes } from "../core/io/container";
 import { mount, type EditorInstance } from "../editor/index";
 import type { EditorServices, EditorSettings } from "../editor/types";
+import { DeckDoc, type DocDeps, type SaveResult } from "./deck-doc";
 import { stringsFor } from "./i18n";
 
 export interface TabHost {
@@ -28,8 +30,13 @@ export interface TabSettings {
 	readonly services: EditorServices;
 }
 
+/** What a tab needs besides reading, to save and keep working copies: DocDeps without the editor, which the tab itself supplies. */
+export type TabDocs = Omit<DocDeps, "editor">;
+
 export class EditorTab {
 	private ed: EditorInstance | null = null;
+	private readonly doc: DeckDoc | null;
+	private pending: Promise<void> = Promise.resolve();
 	/** Bumped by every open() and close(): a read or mount that finishes under an old number is dropped. */
 	private turn = 0;
 
@@ -37,7 +44,35 @@ export class EditorTab {
 		private readonly root: HTMLElement,
 		private readonly host: TabHost,
 		private readonly prefs?: TabSettings,
-	) {}
+		docs?: TabDocs,
+	) {
+		this.doc = docs ? new DeckDoc({ ...docs, editor: () => this.ed }) : null;
+	}
+
+	/** Resolves when what open() started in the background is over: the question about an unsaved copy, and putting it back. */
+	get settled(): Promise<void> {
+		return this.pending;
+	}
+
+	get dirty(): boolean {
+		return this.doc?.isDirty ?? false;
+	}
+
+	/** The fingerprint of the file as this tab last read or wrote it; null without `docs`. */
+	get knownDiskHash(): string | null {
+		return this.doc?.knownDiskHash ?? null;
+	}
+
+	/** Writes the deck into the file when it is different from it (Mod+S, the Save command). */
+	save(): Promise<SaveResult> {
+		return this.doc ? this.doc.save() : Promise.resolve("unchanged");
+	}
+
+	/** Before the tab goes away or shows another file: brings the working copy up to date. Call it before close(). */
+	async shutdown(): Promise<void> {
+		/* Not waiting for `pending`: it may be a question the person has not answered, and ending the doc is what makes its answer count for nothing. */
+		await this.doc?.shutdown();
+	}
 
 	get editor(): EditorInstance | null {
 		return this.ed;
@@ -49,25 +84,49 @@ export class EditorTab {
 		const mine = ++this.turn;
 		this.unmount();
 		try {
-			const deck = await deckFromBytes(await this.host.readFile());
-			if (mine !== this.turn) return;
-			/* Only the active tab takes the focus: a tab restored in the background must not steal it. */
-			const { host, prefs } = this;
-			const ed = await mount(this.root, {
-				deck,
-				lang: host.lang,
-				idPrefix: host.idPrefix,
-				focus: host.isActive(),
-				...(prefs ? { settings: prefs.settings(), services: prefs.services } : {}),
-			});
-			if (mine !== this.turn) {
-				ed.destroy();
-				return;
+			const bytes = await this.host.readFile();
+			const deck = await deckFromBytes(bytes);
+			if (mine !== this.turn || !(await this.mountDeck(deck, mine))) return;
+			if (this.doc) {
+				this.doc.begin(bytes);
+				this.pending = this.offerRestore(mine);
 			}
-			this.ed = ed;
 		} catch (e) {
 			if (mine !== this.turn) return;
 			this.showError(e instanceof Error ? e.message : String(e));
+		}
+	}
+
+	/** Mounts the editor on `deck`; false when the tab was closed or reopened meanwhile (the new editor is dropped). */
+	private async mountDeck(deck: unknown, mine: number): Promise<boolean> {
+		/* Only the active tab takes the focus: a tab restored in the background must not steal it. */
+		const { host, prefs } = this;
+		const ed = await mount(this.root, {
+			deck,
+			lang: host.lang,
+			idPrefix: host.idPrefix,
+			focus: host.isActive(),
+			onChange: () => this.doc?.changed(),
+			...(prefs ? { settings: prefs.settings(), services: prefs.services } : {}),
+		});
+		if (mine !== this.turn) {
+			ed.destroy();
+			return false;
+		}
+		this.ed = ed;
+		return true;
+	}
+
+	/** Asks about an unsaved copy of this deck; when it is to be put back, the editor is mounted again on the copy's deck. */
+	private async offerRestore(mine: number): Promise<void> {
+		const doc = this.doc;
+		const r = await doc?.offer();
+		if (!doc || !r || mine !== this.turn) return;
+		try {
+			this.unmount();
+			if (await this.mountDeck(r.deck, mine)) doc.restored(r);
+		} catch (e) {
+			if (mine === this.turn) this.showError(e instanceof Error ? e.message : String(e));
 		}
 	}
 

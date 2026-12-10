@@ -37,6 +37,8 @@ import { attachPages, destroyPages, drawPages, newPagesState, type PagesState } 
 import { attachProps, drawProps, syncProps } from "./props";
 import { newPropsState, type PropsState } from "./props-state";
 import { attachTextEdit, commitTextEdit, openTextEdit, textSelectionChanged, type TextEdit } from "./text-edit";
+import { attachChange, currentDeck } from "./current-deck";
+import { placeBoxes } from "./place-boxes";
 import { buildToolbar } from "./toolbar";
 import { applyView, attachView, destroyView, newViewState, type ViewState } from "./view";
 import type { EditorServices, EditorSettings, MountOptions } from "./types";
@@ -119,6 +121,10 @@ export class EditorInstance {
 	/** Drawn element boxes of the current page by element id, refreshed after every render. */
 	private boxes = new Map<string, HTMLElement>();
 	private readonly cleanup: (() => void)[] = [];
+	/** Tells the shell something may have changed (MountOptions.onChange); nothing after destroy(). */
+	readonly notifyChange: () => void;
+	/** The deck as it is right now, as a copy, with text still being typed included and the editing going on (current-deck.ts). */
+	readonly currentDeck = (): Deck => currentDeck(this);
 	private renderChain: Promise<void> = Promise.resolve();
 	private liveBusy = false;
 	private livePending = false;
@@ -161,6 +167,7 @@ export class EditorInstance {
 		attachBreakHint(this);
 		/* A paste goes to the focused node, so the editor has to be able to hold focus itself. */
 		root.tabIndex = -1;
+		this.notifyChange = attachChange(this, options.onChange);
 	}
 
 	/** Puts the keyboard focus on the editor's root. Pasting needs it: the browser sends a paste to the
@@ -326,20 +333,12 @@ export class EditorInstance {
 		drawPages(this);
 		drawMaster(this);
 		scheduleBreakHint(this);
+		this.notifyChange();
 	}
 
-	/** Moves and sizes the drawn boxes of `els` to their current x, y, w and h without redrawing the
-	 *  page (a table is as wide as its columns and as high as its rows, so it keeps its size). */
+	/** Moves and sizes the drawn boxes of `els` to their current x, y, w and h without redrawing the page (place-boxes.ts). */
 	placeBoxes(els: readonly PageElement[]): void {
-		for (const e of els) {
-			const box = this.boxOf(e.id);
-			if (!box) continue;
-			box.style.left = `${String(e.x)}px`;
-			box.style.top = `${String(e.y)}px`;
-			if (e.type === "table" || !Number.isFinite(Number(e.w)) || !Number.isFinite(Number(e.h))) continue;
-			box.style.width = `${String(e.w)}px`;
-			box.style.height = `${String(e.h)}px`;
-		}
+		placeBoxes(this, els);
 	}
 
 	/** Handles a key the shell received while this editor's tab is active. Returns whether the key

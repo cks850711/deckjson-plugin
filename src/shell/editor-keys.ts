@@ -32,3 +32,12 @@ export function registerEditorKeys(scope: Scope, use: (e: KeyboardEvent) => bool
 	const listener: KeymapEventListener = (e: KeyboardEvent) => (use(e) ? false : true);
 	for (const b of EDITOR_KEYS) scope.register(b.mods, b.key, listener);
 }
+
+/** Mod+S saves the deck in the active tab (W05). The key is always used, even when nothing is different, so Obsidian
+ *  and the browser never see it. */
+export function registerSaveKey(scope: Scope, save: () => void): void {
+	scope.register(["Mod"], "s", () => {
+		save();
+		return false;
+	});
+}

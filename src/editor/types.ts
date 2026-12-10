@@ -43,4 +43,8 @@ export interface MountOptions {
 	/** Take the keyboard focus when the editor is ready, so a paste reaches it (default true). A shell that
 	 *  mounts a tab in the background passes false. */
 	focus?: boolean;
+	/** Called after anything that may have changed the deck: a draw, an input, a pointer release, a paste. It says
+	 *  "look again", not "it is different": the shell compares what currentDeck() gives with what it last saved.
+	 *  Never called after destroy(). */
+	onChange?: () => void;
 }

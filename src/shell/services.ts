@@ -59,12 +59,14 @@ function shellServices(kit: ShellKit, store: SettingsStore | undefined, ctx: Tab
 	};
 }
 
-export function editorServices(store: SettingsStore | undefined, kit: ShellKit | undefined, ctx: TabContext): { services: EditorServices; dispose: () => void } {
+export function editorServices(store: SettingsStore | undefined, kit: ShellKit | undefined, ctx: TabContext): { services: EditorServices; dispose: () => void; signal: () => AbortSignal } {
 	let pending = new AbortController();
 	const fromShell = kit ? shellServices(kit, store, ctx, () => pending.signal) : {};
 	const fromSettings: EditorServices = store ? { saveGrid: (grid) => store.saveGrid(grid), rememberProfile: (profile) => store.rememberProfile(profile) } : {};
 	return {
 		services: { ...fromShell, ...fromSettings },
+		/* Aborts when the tab goes away or shows another file; the tab's own dialogs (saving, the working copy) end with it. */
+		signal: () => pending.signal,
 		dispose: () => {
 			pending.abort();
 			pending = new AbortController();
