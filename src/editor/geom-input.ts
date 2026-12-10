@@ -56,10 +56,17 @@ function pressAnchor(ed: EditorInstance, ui: GeomUi, g: GeomSession, e: PointerE
 	const nd = sub?.nodes[ni];
 	if (!sub || !nd) return;
 	if (g.tool === "pen") {
-		/* The yellow start closes the path; any other anchor does nothing in the pen tool. */
+		/* The yellow start closes the path. */
 		if (node.getAttribute("data-first") === "true") {
 			pushStep(g);
 			sub.closed = true;
+			g.cur = null;
+			drawGeom(ed);
+			return;
+		}
+		/* The first press of a real double-click drew an anchor under the pointer, so the second press lands on that
+		   anchor and not on the empty canvas: it ends the path the same way (T09, measured in Obsidian). */
+		if (doublePress(ui, e, "canvas") && g.cur) {
 			g.cur = null;
 			drawGeom(ed);
 		}

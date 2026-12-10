@@ -916,7 +916,10 @@
   text-overflow: ellipsis;
 }
 .deckjson-editor .dje-break-hint {
-  flex: 1 1 0;
+  /* Its own width as the start, and it gives way more slowly than the font note beside it. With a basis of 0 it was
+     squeezed to nothing in every window narrower than about 1300 px; with 0.1 it left the font note nothing below
+     about 750 px; at 0.7 both keep some text down to 700 px (T09, measured in Obsidian). */
+  flex: 1 0.7 auto;
   padding: 0;
   color: var(--dje-dim, var(--dje-fg));
   text-align: left;
