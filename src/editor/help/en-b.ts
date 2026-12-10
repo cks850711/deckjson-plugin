@@ -111,16 +111,16 @@ export const HELP_EN_B = String.raw`      <h4 data-tab="Custom geometry">Custom 
         <li><b>Swatches</b>: every color picker opens the same three-tab panel — designer picks (5 colors per set), Open Color (14×10) and a full-gamut picker.</li>
       </ul>
       <h4 data-tab="Deck settings">Whole-deck settings</h4>
-      <p class="hWhere">In the “Deck settings” button <b>to the left of the gear</b> in the toolbar, not in the right panel. The rule: <b>what travels with the deck JSON goes here</b>; preferences stored only in this browser (interface language, white fill for pasted tables) go under <b>the gear</b>; view settings (grid, master element marks) go in <b>the floating bar at the canvas's bottom right</b>.</p>
+      <p class="hWhere">In the “Deck settings” button in the toolbar, not in the right panel. The rule: <b>what travels with the deck JSON goes here</b>; the interface language follows Obsidian's language setting; view settings (grid, master element marks) go in <b>the floating bar at the canvas's bottom right</b>.</p>
       <ul>
         <li><b>Slide size</b>: 16:9, 4:3, 16:10 or custom px. Changing the size <b>does not move existing elements</b>; rearrange them yourself.</li>
         <li><b>Fonts</b>: three slots — CJK, Latin and table Latin; enter the names of fonts <b>installed on your computer</b>. The canvas updates immediately and export writes the same names. When a font isn't installed, a notice at the top says “previewing with a substitute font; the export still uses the original font name” — so an inaccurate preview doesn't mean a wrong export.</li>
-        <li><b>Language</b>: written into every text run; decides which language PowerPoint spell-checks in. Defaults to the browser's language. (This is the language of the deck's text, not of this interface.)</li>
+        <li><b>Language</b>: written into every text run; decides which language PowerPoint spell-checks in. Defaults to Obsidian's language. (This is the language of the deck's text, not of this interface.)</li>
         <li><b>File info</b>: author, company and subject, together with the title, go into the pptx file properties, visible in Finder or PowerPoint's Info. Empty fields aren't written.</li>
         <li><b>Page number and date</b>: once ticked, each can be placed bottom left, center or right, with its own size, color and “hide on first slide”. The date can also be <b>updated automatically</b> (recalculated on opening) or <b>fixed text</b>.</li>
         <li>They export as native PowerPoint footer placeholders, and <b>the page number is an updating field</b> that follows inserted or deleted slides. On the canvas both are previews and can't be clicked or selected.</li>
         <li><b>Reserved zones</b>: areas of the master that shouldn't be covered (logo spot, footer), which you add and remove yourself. They're <b>only canvas guides and snap targets</b>: elements that overlap turn red as a warning but aren't blocked, and they're <b>not written to the pptx</b>. There are none by default.</li>
-        <li><b>Profile</b>: exports all the settings in this panel as a <code>.profile.json</code>, or loads and applies one; “Set as default for new decks” remembers it in this browser. The same settings are also stored in the deck JSON, so they survive a round trip through an AI.</li>
+        <li><b>Profile</b>: exports all the settings in this panel as a <code>.profile.json</code>, or loads and applies one; “Set as default for new decks” remembers it in the plugin's own settings. The same settings are also stored in the deck JSON, so they survive a round trip through an AI.</li>
       </ul>
       <details class="hAdv">
         <summary>Advanced: export mapping of page number and date</summary>
@@ -184,6 +184,8 @@ export const HELP_EN_B = String.raw`      <h4 data-tab="Custom geometry">Custom 
       <h4 data-tab="Export">Export behavior</h4>
       <ul>
         <li>Each slide becomes one PowerPoint slide. Text boxes have autofit turned off and line spacing locked to an exact 1.2× text size; tables are <b>native PPTX tables</b>; images embed their original bytes; charts are embedded as 3× resolution PNGs (or as native charts, see “Charts”).</li>
+        <li><b>How to export</b>: the download button at the top right of the deck tab, or “Export to PowerPoint” in the command palette. It exports what the tab holds <b>right now</b> (saved or not), and it <b>does not save and does not change the <code>.deck</code> file</b>.</li>
+        <li><b>Where the file goes</b>: the place chosen under Obsidian settings → DeckJSON → “Export location” (by default the same as new attachments; or the deck's own folder, or a folder you specify); snapshots go there too. The file name is the deck's name plus <code>.pptx</code>; if that name is taken, nothing is overwritten and a number is added. The notice when it finishes says where the file went, and counts any charts that became pictures or equations that became text.</li>
         <li><b>How to use it</b>: open the exported .pptx and copy whole slides into your target presentation. The target presentation <b>must have the same slide size as set here</b>, or the slides get scaled.</li>
         <li>Each element's shape name in the pptx is its JSON id; Morph transitions use it to match elements across slides.</li>
       </ul>
@@ -228,11 +230,11 @@ export const HELP_EN_B = String.raw`      <h4 data-tab="Custom geometry">Custom 
         <li>Mixed formatting inside a table cell (bold/italic, color, size, super/subscript, underline, strikethrough, highlight) can go through <code>runs</code> in the JSON (the <code>md</code> shorthand works too), or double-click into the cell, select a few characters and use the right panel. <b>Super/subscript has no cell-level equivalent</b>; it can only be set from the “Text in cell” row after selecting.</li>
         <li>Applying to a whole cell (no selection) clears every run's override of that property, which matches PowerPoint's behavior.</li>
       </ul>
-      <h4>Saving and browsers</h4>
+      <h4>Saving and recovery</h4>
       <ul class="dim">
-        <li>Autosave is stored in <b>this browser on this computer</b> (IndexedDB). Switching browsers or computers, or clearing browsing data, loses it, and <b>only the latest copy is kept</b>, with no version history. Save as a file to keep or move your work.</li>
-        <li>Private windows usually block storage; a red notice at the top says so instead of failing silently.</li>
-        <li>Editing in place has only been tested in <b>Chrome</b>; Safari and Firefox <b>haven't been tested yet</b> and may behave differently.</li>
+        <li>The working copy lives in the plugin's folder on this computer (<code>recovery</code>); only the latest copy of each deck is kept, with no version history. It guards against accidents and is not a backup. Press <kbd>Cmd+S</kbd> to put anything important into the <code>.deck</code> file — that is the form you can back up, move and paste to an AI.</li>
+        <li>If the working copy can't be written, a notice says why instead of failing silently; closing the tab or a crash before you save loses the unsaved changes.</li>
+        <li>Export does not save: after an export the tab's ● mark stays as it was, and saving still takes <kbd>Cmd+S</kbd>.</li>
       </ul>
       <h4>Transitions</h4>
       <ul class="dim">

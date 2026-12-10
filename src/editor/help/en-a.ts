@@ -1,11 +1,11 @@
 /* Help panel text, English, part 1 (K41). Same tabs and pictures, in the same order, as the other language. HTML in the
  * shapes the sanitizer allows; no backtick and no dollar-brace inside. */
 export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4>
-      <p>A <b>single-file tool</b> for designing slides together with an AI: place text, tables, images, shapes, ECharts charts and videos on a canvas and export a <b>native PPTX</b>, with positions, sizes and formatting carried over faithfully. <b>Everything runs on your own computer and nothing connects to outside websites</b> — fonts come from what is installed on your machine; no web fonts are downloaded.</p>
+      <p>A <b>slide editor</b> for designing decks together with an AI: a deck is a <code>.deck</code> file in your vault, and opening it from Obsidian's file list edits it in a tab. Place text, tables, images, shapes, ECharts charts and videos on a canvas and export a <b>native PPTX</b>, with positions, sizes and formatting carried over faithfully. Fonts come from what is installed on your machine; no web fonts are downloaded.</p>
       <h4>What's on screen</h4>
       <div data-fig="ui-layout"></div>
       <ul>
-        <li><b>Toolbar at the top</b>: new / open / save / save as, undo and redo, insert (text, table, image, shape, chart, video); the right half has layers, JSON, snapshot, deck settings, the gear, export and help.</li>
+        <li><b>Toolbar at the top</b>: insert (text, table, image, shape, chart, video), followed by deck settings, layers, JSON, snapshot and help. Undo and redo are <kbd>Cmd+Z</kbd> and <kbd>Cmd+Shift+Z</kbd>; saving and exporting are not on this toolbar, see “Saving” and “Export behavior” below.</li>
         <li><b>Slide list on the left</b>: slide thumbnails you can drag to reorder, with “New slide” and “Master” at the bottom.</li>
         <li><b>Canvas in the middle</b>: the slide itself. Things dragged past the edge stay there, semi-transparent; they don't disappear.</li>
         <li><b>Properties panel on the right</b>: its content follows <b>what you selected</b> — an element shows its settings; with nothing selected it shows the slide's properties.</li>
@@ -13,9 +13,10 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
       </ul>
       <h4>Saving</h4>
       <ul>
-        <li><b>Autosave</b>: about 1 second after every change the deck is saved in the browser (IndexedDB), and <b>it is restored automatically when you reload or reopen the tab</b>; the status bar at the bottom shows the save time. If it can't save (storage full, private window), it says why <b>in red</b> instead of failing silently.</li>
-        <li><b>New</b> (the leftmost toolbar group): clears everything; it asks you to <b>press twice to confirm</b>, and <kbd>Cmd/Ctrl+Z</kbd> can still take it back. <b>Open</b> / <b>Save</b> / <b>Save as</b> (same group): read and write <code>.deck</code> files (the content is still JSON, and old <code>.deck.json</code> files open as well). <b><kbd>Cmd/Ctrl+S</kbd></b> writes back to the file you opened, <b><kbd>Cmd/Ctrl+Shift+S</kbd></b> saves to a new location; the status bar shows the current file name, and <b>●</b> means there are unsaved changes. <b>Overwriting in place needs the page opened from <code>http://localhost</code></b> (use <code>start-localhost.command</code> in the project root) — browsers don't grant write access to a page opened by double-clicking, so saving falls back to “download a copy to your Downloads folder”, and the hint bar says so.</li>
-        <li>There is only one autosave, and it lives only in this browser. <b>Save anything important as a file</b> — that is the form you can back up, move and paste to an AI.</li>
+        <li><b>Changes are not saved automatically.</b> They stay in the tab, and a <b>●</b> before the tab title means there are unsaved changes. Press <kbd>Cmd+S</kbd>, or run “Save deck” from the command palette, to write them back to this <code>.deck</code> file; with no changes, nothing is written. If saving fails, a notice says why and your changes stay in the tab.</li>
+        <li><b>Working copy</b>: about 2 seconds after your last change, the plugin keeps a copy of the unsaved changes in its own folder (<code>recovery</code>); your <code>.deck</code> file is not touched. The next time you open that deck, if the copy is still there, you are asked to <b>Restore</b> it or <b>Discard the copy</b>; a restored deck is still marked unsaved, and only <kbd>Cmd+S</kbd> writes it into the file. A successful save clears the copy.</li>
+        <li><b>Closing a tab</b>: with unsaved changes, closing the tab (or opening another file in it) first asks whether to <b>Save</b>, <b>Don't save</b> or cancel; cancel leaves you where you were.</li>
+        <li><b>The file changed elsewhere</b>: if another program changes the file while the tab has unsaved changes, you are asked whether to keep your version or load the disk version; and if the file turns out newer than what you opened when you save, you are asked before it is replaced.</li>
       </ul>
       <h4 data-tab="Editing">Selecting and moving</h4>
       <div data-fig="edit-select"></div>
@@ -49,7 +50,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
           <li>If all four edges snapped, elements whose width isn't a whole number of grid cells would get pulled back and forth between two sets of snap points, which feels sticky; so moving snaps only the left and top edges.</li>
           <li>The grid is dense enough to snap almost anywhere; without priority for guides you could never hit a center line again.</li>
           <li>Rotated elements and proportionally locked resizes don't snap — their edges aren't parallel to the grid, so snapping wouldn't line them up anyway.</li>
-          <li>The grid lives only on the canvas: it isn't exported, isn't in snapshots and isn't written to the <code>.deck</code> file; its settings are stored in this browser.</li>
+          <li>The grid lives only on the canvas: it isn't exported, isn't in snapshots and isn't written to the <code>.deck</code> file; its settings are kept in the plugin's own settings.</li>
         </ul>
       </details>
       <h4 data-tab="Groups &amp; layers">Soft groups</h4>
@@ -89,7 +90,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
         <li>The <b>Layout</b> tab always has three parts: position &amp; size, transform, arrange. Above X you can switch units between px / pt / cm; px is the default.</li>
         <li>The <b>Effects</b> tab holds hyperlinks and shadows. Tables don't have it — empty tabs are removed rather than left as a shell with nothing inside.</li>
         <li>The <b>actions</b> row is pinned to the very bottom of the right panel: format painter, duplicate, slide JSON, delete. It isn't part of any tab and is always there.</li>
-        <li>Whole-deck settings (slide size, fonts, page number, reserved zones, profile) aren't in the right panel but under <b>“Deck settings”</b> in the toolbar; the grid is a view setting of this browser, next to the grid button.</li>
+        <li>Whole-deck settings (slide size, fonts, page number, reserved zones, profile) aren't in the right panel but under <b>“Deck settings”</b> in the toolbar; the grid is a view setting, next to the grid button.</li>
       </ul>
       <h4 data-tab="Text">Editing in place</h4>
       <div data-fig="txt-inline"></div>
@@ -97,7 +98,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
         <li><b>Double-click</b> a text box or shape to start typing; bold, colors and highlights are <b>visible and editable</b>. Double-clicking a table cell edits its content; double-clicking a chart edits its option.</li>
         <li><b>Select a few characters and the formatting buttons in the right panel apply to just those</b>; with no selection they apply to the whole text box.</li>
         <li>Clicking buttons in the right panel while editing <b>doesn't end the editing</b>, and your selection stays — set one thing, then the next.</li>
-        <li><b>Keeping “2 GHz” or “F-42%” from being split across lines</b>: while editing text, <kbd>Cmd/Ctrl+Shift+Space</kbd> types a <b>no-break space</b> and <kbd>Cmd/Ctrl+Shift+Hyphen</kbd> a <b>no-break hyphen</b>, as in Word — table cells too. They look like an ordinary space and hyphen but hold the text together at line breaks; they are also the only way PowerPoint honors. <b>Where to use them</b>: when some text could be split, the status bar at the bottom shows “ℹ N spots may be split by a line break”; click it to jump to the next element and list the spots. It is only a hint; you can export without changing anything.</li>
+        <li><b>Keeping “2 GHz” or “F-42%” from being split across lines</b>: while editing text, <kbd>Cmd/Ctrl+Shift+Space</kbd> types a <b>no-break space</b> and <kbd>Cmd/Ctrl+Shift+Hyphen</kbd> a <b>no-break hyphen</b>, as in Word — table cells too. They look like an ordinary space and hyphen but hold the text together at line breaks; they are also the only way PowerPoint honors. <b>Where to use them</b>: when some text could be split, the floating bar under the canvas shows “ℹ N spots may be split by a line break”; click it to jump to the next element and list the spots. It is only a hint; you can export without changing anything.</li>
         <li>The <b>plain-text box</b> in the right panel is a shortcut for “replace the whole box” and clears mixed formatting inside it. When it detects mixed formatting it asks first. To keep formatting, edit in place on the canvas.</li>
       </ul>
       <h4>Character styles</h4>
@@ -191,7 +192,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
       <ul>
         <li>Copy a table from <b>Excel, PowerPoint, Word or a web page</b> and press <kbd>Cmd/Ctrl+V</kbd> on the canvas: it becomes an <b>editable native table</b>, not a picture. Merged cells, fills, text colors, bold/italic, alignment, super/subscript and in-cell highlights are kept, and column widths follow the source.</li>
         <li><b>Text size is always reset to 12pt</b> rather than inherited. Source text sizes are usually shrunk to squeeze the table into someone else's layout — their compromise, not the content's hierarchy. To resize everything, select the whole table and drag a handle with “Lock ratio” and “Scale text” on — column widths, row heights and text sizes shrink together and the structure holds.</li>
-        <li><b>Cells with no fill in the source become white.</b> Pasted text is usually dark, and a transparent table on a dark background would vanish. To let the background show through, turn off “White” under the gear (Preferences); for a table already pasted, select the whole table and change it in one go under “Cells → Fill” in the right panel.</li>
+        <li><b>Cells with no fill in the source become white.</b> Pasted text is usually dark, and a transparent table on a dark background would vanish. To change the fill, select the whole table and change it in one go under “Cells → Fill” in the right panel.</li>
         <li><b>Images inside cells become separate image elements</b>, bound to the table as a soft group. They follow when the group is moved or scaled proportionally, but not when you drag a single column's width. That's not a shortcut: PowerPoint cells can't hold images either, and its own “insert picture in a cell” is also a separate object floating over the table.</li>
       </ul>
       <details class="hAdv">
