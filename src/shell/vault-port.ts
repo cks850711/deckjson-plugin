@@ -1,7 +1,8 @@
 /* Obsidian's vault as the `VaultPort` the export folder rules (export-folder.ts) work on. Only the
  * Vault API is used, nothing from Node or Electron. */
-import type { TAbstractFile, TFolder, Vault } from "obsidian";
+import type { App, TAbstractFile, TFolder, Vault } from "obsidian";
 import type { VaultPort } from "./export-folder";
+import type { SaveVault } from "./save-file";
 
 /** The part of the vault the port uses; the real `app.vault` fits. */
 export type VaultLike = Pick<Vault, "getFolderByPath" | "getRoot" | "createFolder" | "createBinary" | "delete">;
@@ -24,5 +25,14 @@ export function vaultPort(vault: VaultLike): VaultPort {
 		async createFile(path, data) {
 			await vault.createBinary(path, data);
 		},
+	};
+}
+
+/** The vault and Obsidian's attachment setting as what saveIntoVault needs. */
+export function saveVaultOf(app: Pick<App, "fileManager"> & { vault: VaultLike & Pick<Vault, "configDir"> }): SaveVault {
+	return {
+		port: vaultPort(app.vault),
+		configDir: app.vault.configDir,
+		attachmentPath: (name, sourcePath) => app.fileManager.getAvailablePathForAttachment(name, sourcePath),
 	};
 }

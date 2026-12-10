@@ -8,6 +8,8 @@
 import type { Component, FileView, Plugin, Scope, TFile, WorkspaceLeaf } from "obsidian";
 import { EditorTab, type TabSettings } from "./editor-tab";
 import { registerEditorKeys } from "./editor-keys";
+import type { ShellKit } from "./kit";
+import { editorServices, type TabContext } from "./services";
 import type { SettingsStore } from "./settings";
 
 export const VIEW_TYPE_DECK = "deckjson-editor";
@@ -20,6 +22,9 @@ export interface ObsidianApi {
 	getLanguage(): string;
 	/** The plugin's settings; without it the editor starts from its own defaults and keeps nothing. */
 	readonly settings?: SettingsStore;
+	/** The dialogs, notices and vault the editor's services are built from (W04); without it the editor gets only
+	 *  what the settings give (the grid and the new-deck defaults) and its file, dialog and message features say so. */
+	readonly kit?: ShellKit;
 }
 
 /* A prefix of its own for each tab's ids; the load tag separates tabs drawn before a reload of the
@@ -76,18 +81,18 @@ class SelectionWatch {
 	}
 }
 
-/* What the editor gets from the plugin's settings: its start values, and the two places it reports changes to. */
-function tabSettings(store: SettingsStore | undefined): TabSettings | undefined {
-	if (!store) return undefined;
-	return {
-		settings: () => store.editorSettings(),
-		services: { saveGrid: (grid) => store.saveGrid(grid), rememberProfile: (profile) => store.rememberProfile(profile) },
-	};
+/* What the editor is mounted with: its start values from the plugin's settings, and the services (the places it reports
+   changes to, and what only the shell can do). `dispose` answers whatever the services still wait for. */
+function tabSettings(store: SettingsStore | undefined, kit: ShellKit | undefined, ctx: TabContext): { prefs: TabSettings; dispose: () => void } | undefined {
+	if (!store && !kit) return undefined;
+	const { services, dispose } = editorServices(store, kit, ctx);
+	return { prefs: { settings: () => store?.editorSettings() ?? {}, services }, dispose };
 }
 
 export function createDeckViewClass(api: ObsidianApi) {
 	return class DeckEditorView extends api.FileView {
 		private tab: EditorTab | null = null;
+		private disposeServices: (() => void) | null = null;
 		private readonly idPrefix = `deckjson-v${LOAD_TAG}-${String(++viewsMade)}`;
 		private readonly selection = new SelectionWatch(this, () => this.contentEl, () => this.tab?.handleSelectionChange());
 
@@ -114,23 +119,30 @@ export function createDeckViewClass(api: ObsidianApi) {
 			await super.onLoadFile(file);
 			this.contentEl.classList.add("deckjson-view");
 			this.selection.start();
-			const tab = this.tab ?? (this.tab = new EditorTab(editorRoot(this.contentEl), {
-				lang: api.getLanguage(),
-				idPrefix: this.idPrefix,
-				isActive: () => this.app.workspace.getActiveViewOfType(DeckEditorView) === this,
-				readFile: () => this.app.vault.readBinary(this.file ?? file),
-			}, tabSettings(api.settings)));
-			await tab.open();
+			if (!this.tab) {
+				const made = tabSettings(api.settings, api.kit, { doc: () => this.contentEl.ownerDocument, deckPath: () => this.file?.path ?? null });
+				this.disposeServices = made?.dispose ?? null;
+				this.tab = new EditorTab(editorRoot(this.contentEl), {
+					lang: api.getLanguage(),
+					idPrefix: this.idPrefix,
+					isActive: () => this.app.workspace.getActiveViewOfType(DeckEditorView) === this,
+					readFile: () => this.app.vault.readBinary(this.file ?? file),
+				}, made?.prefs);
+			}
+			await this.tab.open();
 		}
 
 		override async onUnloadFile(file: TFile): Promise<void> {
 			this.tab?.close();
+			this.disposeServices?.();
 			await super.onUnloadFile(file);
 		}
 
 		override async onClose(): Promise<void> {
 			this.selection.stop();
 			this.tab?.close();
+			this.disposeServices?.();
+			this.disposeServices = null;
 			this.tab = null;
 			this.contentEl.replaceChildren();
 			await super.onClose();
