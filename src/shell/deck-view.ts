@@ -28,6 +28,8 @@ export interface ObsidianApi extends SavingApi {
 	/** The dialogs, notices and vault the editor's services are built from (W04); without it the editor gets only
 	 *  what the settings give (the grid and the new-deck defaults) and its file, dialog and message features say so. */
 	readonly kit?: ShellKit;
+	/** The caller registers the `.deck` extension itself (claim-deck.ts, T06), also taking it from another plugin. */
+	readonly claimsExtension?: boolean;
 }
 
 /* A prefix of its own for each tab's ids; the load tag separates tabs drawn before a reload of the
@@ -170,6 +172,7 @@ export function registerDeckView(plugin: Plugin, api: ObsidianApi): void {
 			},
 		});
 	}
+	if (api.claimsExtension) return;
 	try {
 		plugin.registerExtensions([DECK_EXT], VIEW_TYPE_DECK);
 	} catch (e) {

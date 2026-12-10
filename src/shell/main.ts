@@ -1,9 +1,10 @@
 import { AbstractInputSuggest, FileView, Modal, Notice, Plugin, PluginSettingTab, Scope, Setting, getLanguage } from "obsidian";
+import { claimDeckFiles } from "./claim-deck";
 import { DeckEmbed } from "./deck-embed";
 import { VIEW_TYPE_DECK, registerDeckView } from "./deck-view";
 import { registerExportCommand } from "./export-run";
 import { DrawQueue } from "./draw-queue";
-import { registerEmbeds } from "./host-internals";
+import { dialogStringsFor } from "./dialog-i18n";
 import { createKit } from "./kit";
 import { startLeftovers } from "./leftover-host";
 import { SettingsStore } from "./settings";
@@ -36,9 +37,14 @@ export default class DeckJsonPlugin extends Plugin {
 		const recoveryDir = `${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/recovery`;
 		const copies = new FolderCopyStore(this.app.vault.adapter, recoveryDir);
 		const timers = { set: (fn: () => void, ms: number) => window.setTimeout(fn, ms), clear: (handle: unknown) => window.clearTimeout(handle as number) };
-		registerDeckView(this, { FileView, Scope, getLanguage, settings, kit, docs: { copies, timers } });
+		registerDeckView(this, { FileView, Scope, getLanguage, settings, kit, docs: { copies, timers }, claimsExtension: true });
 		registerExportCommand(this, { FileView, kit }, VIEW_TYPE_DECK);
 		startLeftovers(this, kit, recoveryDir, copies);
-		registerEmbeds(this, DECK_EXT, (ctx, file, subpath) => new DeckEmbed({ app: this.app, queue, live }, ctx.containerEl, file, subpath));
+		claimDeckFiles(this, {
+			ext: DECK_EXT,
+			viewType: VIEW_TYPE_DECK,
+			create: (ctx, file, subpath) => new DeckEmbed({ app: this.app, queue, live }, ctx.containerEl, file, subpath),
+			tell: () => kit.notice(dialogStringsFor(kit.lang()).takenOver),
+		});
 	}
 }

@@ -49,6 +49,8 @@ export interface DialogStrings {
 	leftoverUnreadable(path: string): string;
 	/** Name of the command and the header button that export the deck as a PowerPoint file (F07). */
 	exportCommand: string;
+	/** Another plugin had the `.deck` files (tabs and embeds); this plugin took them over (T06). */
+	takenOver: string;
 	/** The file was written to `path`; when something could not be written as it is, a second line says how many places. */
 	exported(path: string, degraded: DegradedCounts): string;
 	exportFailed(name: string, why: string): string;
@@ -121,6 +123,7 @@ const EN: DialogStrings = {
 	leftoverRecovered: (path) => `Saved the kept changes as “${path}”.`,
 	leftoverUnreadable: (path) => `The unsaved copy kept for “${path}” cannot be read and was skipped.`,
 	exportCommand: "Export to PowerPoint",
+	takenOver: "DeckJSON now opens and embeds .deck files, which another plugin handled before. They go back to that plugin if this one is disabled.",
 	exported: (path, d) => {
 		const parts = [
 			d.charts ? (d.charts === 1 ? "1 chart became a picture" : `${d.charts} charts became pictures`) : "",
@@ -180,6 +183,7 @@ const ZH: DialogStrings = {
 	leftoverRecovered: (path) => `已把留著的改動另存成「${path}」。`,
 	leftoverUnreadable: (path) => `「${path}」留下的未存副本讀不出來，已略過。`,
 	exportCommand: "匯出為 PowerPoint",
+	takenOver: "DeckJSON 現在負責開啟與嵌入 .deck 檔，原本是另一個外掛在處理。停用本外掛時會還給對方。",
 	exported: (path, d) => {
 		const parts = [
 			d.charts ? `圖表退成圖片 ${d.charts} 處` : "",

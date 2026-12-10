@@ -51,10 +51,24 @@ function creatorOf(registry: EmbedRegistry, ext: string): EmbedCreator | undefin
  * unload.
  */
 export function registerEmbeds(plugin: Plugin, ext: string, create: EmbedCreator): boolean {
+	return claimEmbeds(plugin, ext, create) !== null;
+}
+
+/** What `claimEmbeds` gives back. */
+export interface EmbedClaim {
+	/** Whether another plugin held the extension when this plugin took it. */
+	readonly tookOver: boolean;
+	/** Makes sure the embeds are this plugin's: registers them when nothing is registered, takes them from
+	 *  another plugin that registered since. True when it took them from another plugin. */
+	reclaim(): boolean;
+}
+
+/** `registerEmbeds` with a handle for taking the extension again later (T06). Null when the registry is not there. */
+export function claimEmbeds(plugin: Plugin, ext: string, create: EmbedCreator): EmbedClaim | null {
 	const registry = embedRegistry(plugin.app);
 	if (!registry) {
 		console.warn(`[deckjson] this version of Obsidian has no embed registry; .${ext} embeds are not drawn`);
-		return false;
+		return null;
 	}
 	/* Without the table, a registered extension is taken to be still ours. */
 	const isOurs = (): boolean => {
@@ -65,20 +79,28 @@ export function registerEmbeds(plugin: Plugin, ext: string, create: EmbedCreator
 	let wrapper: EmbedRegistry["unregisterExtension"] | undefined;
 	const original = registry.unregisterExtension.bind(registry);
 	const hadOwn = Object.prototype.hasOwnProperty.call(registry, "unregisterExtension");
-	if (registry.isExtensionRegistered(ext)) {
-		former = creatorOf(registry, ext);
-		registry.unregisterExtension(ext);
-		console.warn(`[deckjson] .${ext} embeds were registered by another plugin; this plugin draws them now`);
-		wrapper = (name: string): void => {
-			if (name === ext && isOurs()) {
-				former = undefined;
-				return;
+	const take = (): boolean => {
+		let took = false;
+		if (registry.isExtensionRegistered(ext) && !isOurs()) {
+			former = creatorOf(registry, ext);
+			original(ext);
+			console.warn(`[deckjson] .${ext} embeds were registered by another plugin; this plugin draws them now`);
+			took = true;
+			if (!wrapper) {
+				wrapper = (name: string): void => {
+					if (name === ext && isOurs()) {
+						former = undefined;
+						return;
+					}
+					original(name);
+				};
+				registry.unregisterExtension = wrapper;
 			}
-			original(name);
-		};
-		registry.unregisterExtension = wrapper;
-	}
-	registry.registerExtension(ext, create);
+		}
+		if (!registry.isExtensionRegistered(ext)) registry.registerExtension(ext, create);
+		return took;
+	};
+	const tookOver = take();
 	plugin.register(() => {
 		if (wrapper && registry.unregisterExtension === wrapper) {
 			if (hadOwn) registry.unregisterExtension = original;
@@ -88,5 +110,5 @@ export function registerEmbeds(plugin: Plugin, ext: string, create: EmbedCreator
 		if (isOurs()) original(ext);
 		if (former && !registry.isExtensionRegistered(ext)) registry.registerExtension(ext, former);
 	});
-	return true;
+	return { tookOver, reclaim: take };
 }
