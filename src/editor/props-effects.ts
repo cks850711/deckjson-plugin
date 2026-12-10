@@ -6,6 +6,7 @@
 import { SHADOW_DEF } from "../core/model/constants";
 import { layoutKind, linkText, newShadow, parseLink, shadowValue, type ShadowKey } from "../core/model/layout-props";
 import { NUM_FIELDS, type NumSpec } from "../core/model/text-props";
+import { isSafeUrl } from "../core/model/link-safety";
 import type { ElementLink, Shadow } from "../core/model/types";
 import type { EditorInstance } from "./instance";
 import { mutate } from "./props-layout";
@@ -73,11 +74,21 @@ const shadowField = (key: ShadowKey): Change => (ed, node) => {
 };
 
 export const EFFECT_CHANGES: ReadonlyMap<string, Change> = new Map<string, Change>([
-	["object-link", (ed, node) => mutate(ed, (el) => {
-		const link = parseLink(node.value, linkOf(el)?.tooltip);
-		if (link) Object.assign(el, { link });
-		else Reflect.deleteProperty(el, "link");
-	})],
+	["object-link", (ed, node) => {
+		const link = parseLink(node.value);
+		if (link?.url !== undefined && !isSafeUrl(link.url)) {
+			// Refused as a whole: the link and the field stay as they were (S06).
+			ed.services.notify?.(ed.t("這個連結位址不能用：只接受 http、https、mailto、tel，或「#頁碼」。已維持原樣。"));
+			const target = panelTarget(ed);
+			node.value = target ? linkText(linkOf(target)) : "";
+			return;
+		}
+		mutate(ed, (el) => {
+			const next = parseLink(node.value, linkOf(el)?.tooltip);
+			if (next) Object.assign(el, { link: next });
+			else Reflect.deleteProperty(el, "link");
+		});
+	}],
 	["object-link-tip", (ed, node) => mutate(ed, (el) => {
 		const link = linkOf(el);
 		const tip = node.value.trim();

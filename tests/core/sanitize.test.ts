@@ -141,8 +141,9 @@ describe("S01 foreign markup stays text", () => {
 		expect(byId(host, "s1")?.textContent).toBe(PAYLOADS.svg + PAYLOADS.img);
 		expect(byId(host, "tb1")?.textContent).toBe(PAYLOADS.img + PAYLOADS.script);
 		const linked = byId(host, "t1")?.querySelectorAll("span")[3];
-		expect(linked?.title).toContain(PAYLOADS.js);
-		expect(byId(host, "s1")?.title).toContain(PAYLOADS.img);
+		// S06 (authorized 2026-12-11): a javascript: link is dropped on opening, so the run has no link and no tooltip.
+		expect(linked?.title).toBe("");
+		expect(byId(host, "s1")?.title).toBe(""); // its link was javascript: too, so it and its tooltip are gone
 	});
 
 	it("S01 ids and types with markup are replaced or not drawn, never inserted", async () => {

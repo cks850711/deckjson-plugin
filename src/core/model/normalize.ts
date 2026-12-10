@@ -5,6 +5,7 @@ import { emptyReport, normMaps, type NormalizeReport } from "./chart";
 import { DATE_DEF, PAGENUM_DEF, TRANSITIONS } from "./constants";
 import { isCssColor } from "./css-color";
 import { DeckError } from "./errors";
+import { stripUnsafeLinks } from "./link-safety";
 import { looksLikeAssetRef } from "./normalize-media";
 import { elTypeOk, normEls, type ElementContext } from "./normalize-elements";
 import { FALLBACK_PROFILE_DEFAULTS, normProfile, type ProfileDefaults } from "./profile";
@@ -205,6 +206,10 @@ export function normalizeDeck(input: unknown, options: NormalizeOptions = {}): N
 	const ctx: PageContext = { el, masterIds, sections: new Set<string>() };
 	(d.pages as unknown[]).forEach((pg, i) => normPage(pg, i, ctx));
 	reportUnknown(d, report);
+	// After every element is normalized, so links made from markdown are checked too. Export and
+	// drawing both normalize, so an unsafe link reaches neither.
+	const done = d as unknown as Deck;
+	report.linksDropped = stripUnsafeLinks([...(done.master?.elements ?? []), ...done.pages.flatMap((p) => p.elements)]);
 	return { deck: d as unknown as Deck, report };
 }
 

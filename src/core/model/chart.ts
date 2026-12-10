@@ -15,9 +15,11 @@ export interface NormalizeReport {
 	mapNameBad: string[];
 	/** Elements whose type is not known; page 0 is the master. */
 	unknown: { page: number; id: string; type: string }[];
+	/** Hyperlinks dropped because their address is not http, https, mailto, tel or a relative one (S06). */
+	linksDropped: number;
 }
 
-export const emptyReport = (): NormalizeReport => ({ colorFixed: 0, colorBad: [], mapMissing: [], mapNameBad: [], unknown: [] });
+export const emptyReport = (): NormalizeReport => ({ colorFixed: 0, colorBad: [], mapMissing: [], mapNameBad: [], unknown: [], linksDropped: 0 });
 
 /** The option inserted for a chart element without one. `months` are the four category labels. */
 export function sampleChart(months: readonly string[]): Rec {

@@ -175,9 +175,9 @@ describe("S04 links", () => {
 	it("S04 a link of the deck that is already there is not touched by a paste", async () => {
 		const h = await open();
 		const odd = (els(h.ed)[0] as Rec & { paras: { runs: Rec[] }[] }).paras[0]?.runs[0];
-		if (odd) odd.link = { url: "notes://open/x" };
+		if (odd) odd.link = { url: "https://example.com/keep" };
 		await pasteIn(h.root, wrap(withLinks("https://example.com")));
-		expect((els(h.ed)[0] as Rec & { paras: { runs: Rec[] }[] }).paras[0]?.runs[0]?.link).toEqual({ url: "notes://open/x" });
+		expect((els(h.ed)[0] as Rec & { paras: { runs: Rec[] }[] }).paras[0]?.runs[0]?.link).toEqual({ url: "https://example.com/keep" });
 	});
 });
 
