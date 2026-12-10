@@ -4,6 +4,7 @@ import { registerDeckView } from "./deck-view";
 import { DrawQueue } from "./draw-queue";
 import { registerEmbeds } from "./host-internals";
 import { createKit } from "./kit";
+import { startLeftovers } from "./leftover-host";
 import { SettingsStore } from "./settings";
 import { createSettingsTabClass } from "./settings-tab";
 import { saveVaultOf } from "./vault-port";
@@ -31,9 +32,11 @@ export default class DeckJsonPlugin extends Plugin {
 		const kit = createKit({ Modal, Notice, app: this.app, getLanguage, vault: saveVaultOf(this.app) });
 		this.register(() => kit.dispose());
 		/* Unsaved edits are kept in the plugin's own folder, next to data.json (W05). */
-		const copies = new FolderCopyStore(this.app.vault.adapter, `${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/recovery`);
+		const recoveryDir = `${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/recovery`;
+		const copies = new FolderCopyStore(this.app.vault.adapter, recoveryDir);
 		const timers = { set: (fn: () => void, ms: number) => window.setTimeout(fn, ms), clear: (handle: unknown) => window.clearTimeout(handle as number) };
 		registerDeckView(this, { FileView, Scope, getLanguage, settings, kit, docs: { copies, timers } });
+		startLeftovers(this, kit, recoveryDir, copies);
 		registerEmbeds(this, DECK_EXT, (ctx, file, subpath) => new DeckEmbed({ app: this.app, queue, live }, ctx.containerEl, file, subpath));
 	}
 }

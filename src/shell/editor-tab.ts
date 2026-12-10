@@ -68,6 +68,21 @@ export class EditorTab {
 		return this.doc ? this.doc.save() : Promise.resolve("unchanged");
 	}
 
+	/** Whether the editor holds edits the file does not, looked at now. */
+	get hasUnsaved(): boolean {
+		return this.doc?.hasChanges() ?? false;
+	}
+
+	/** Before the tab is closed or shows another file: asks what to do with unsaved edits. True when leaving may go ahead. */
+	confirmLeave(): Promise<boolean> {
+		return this.doc ? this.doc.confirmLeave() : Promise.resolve(true);
+	}
+
+	/** The vault says the file was modified: shows the file again, or asks first when the tab has unsaved edits (T03). */
+	async onDiskChanged(): Promise<void> {
+		if ((await this.doc?.externalChange()) === "reload") await this.open();
+	}
+
 	/** Before the tab goes away or shows another file: brings the working copy up to date. Call it before close(). */
 	async shutdown(): Promise<void> {
 		/* Not waiting for `pending`: it may be a question the person has not answered, and ending the doc is what makes its answer count for nothing. */

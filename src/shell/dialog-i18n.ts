@@ -28,6 +28,25 @@ export interface DialogStrings {
 	/** Paragraphs of the question asked when the file is not the one the edits were made on. */
 	overwriteBody(name: string): string[];
 	overwriteYes: string;
+	/** Paragraphs of the question asked when the file changed outside while the tab holds unsaved edits. */
+	externalBody(name: string): string[];
+	externalKeep: string;
+	externalLoad: string;
+	/** Paragraphs of the question asked when a tab with unsaved edits is closed (or shows another file). */
+	leaveBody(name: string): string[];
+	leaveSave: string;
+	leaveDiscard: string;
+	/** Paragraphs of the start-up question about a working copy whose file is gone (`when`: a local date and time). */
+	leftoverMissingBody(path: string, when: string): string[];
+	/** The same for a copy whose deck has not been opened for a long time. */
+	leftoverStaleBody(path: string, when: string): string[];
+	leftoverRecover: string;
+	leftoverOpen: string;
+	leftoverDiscard: string;
+	leftoverLater: string;
+	/** A deck was made again from its working copy, at `path`. */
+	leftoverRecovered(path: string): string;
+	leftoverUnreadable(path: string): string;
 }
 
 /** The kinds in an `accept` list, written for a sentence. */
@@ -56,6 +75,29 @@ const EN: DialogStrings = {
 	restoreNo: "Discard the copy",
 	overwriteBody: (name) => [`“${name}” was changed by something else after it was last read or saved here.`, "Saving now replaces what the file holds with what is in this tab. Replace it?"],
 	overwriteYes: "Replace and save",
+	externalBody: (name) => [
+		`“${name}” was changed outside this tab, and the tab has changes that are not saved.`,
+		"Keep your version (the file on disk is replaced only when you save), or load the disk version and lose the unsaved changes?",
+	],
+	externalKeep: "Keep my version",
+	externalLoad: "Load the disk version",
+	leaveBody: (name) => [`“${name}” has changes that are not saved.`, "Save them before closing?"],
+	leaveSave: "Save",
+	leaveDiscard: "Don't save",
+	leftoverMissingBody: (path, when) => [
+		`“${path}” no longer exists, but unsaved changes to it were kept (${when}).`,
+		"Save them as a new file, or discard the copy?",
+	],
+	leftoverStaleBody: (path, when) => [
+		`“${path}” has unsaved changes that were kept ${when} and the deck has not been opened since.`,
+		"Open it? You are then asked whether to restore the changes.",
+	],
+	leftoverRecover: "Save as a new file",
+	leftoverOpen: "Open",
+	leftoverDiscard: "Discard the copy",
+	leftoverLater: "Later",
+	leftoverRecovered: (path) => `Saved the kept changes as “${path}”.`,
+	leftoverUnreadable: (path) => `The unsaved copy kept for “${path}” cannot be read and was skipped.`,
 };
 
 const ZH: DialogStrings = {
@@ -79,6 +121,29 @@ const ZH: DialogStrings = {
 	restoreNo: "丟掉副本",
 	overwriteBody: (name) => [`「${name}」在這裡上次讀取或存檔之後，被別的程式改過。`, "現在存檔，會用這個分頁的內容取代檔案目前的內容。要取代嗎？"],
 	overwriteYes: "取代並存檔",
+	externalBody: (name) => [
+		`「${name}」在這個分頁以外被改過，而分頁裡有還沒存檔的改動。`,
+		"要保留你的版本（存檔時才會取代磁碟上的檔案），還是載入磁碟版本、放棄未存的改動？",
+	],
+	externalKeep: "保留我的版本",
+	externalLoad: "載入磁碟版本",
+	leaveBody: (name) => [`「${name}」有還沒存檔的改動。`, "關閉之前要先存檔嗎？"],
+	leaveSave: "存檔",
+	leaveDiscard: "不存",
+	leftoverMissingBody: (path, when) => [
+		`「${path}」已經不存在，但留著它沒存檔的改動（留在 ${when}）。`,
+		"要把改動另存成新檔，還是丟掉副本？",
+	],
+	leftoverStaleBody: (path, when) => [
+		`「${path}」有沒存檔的改動（留在 ${when}），之後這份簡報一直沒再打開過。`,
+		"要現在打開嗎？打開後會再問你要不要還原改動。",
+	],
+	leftoverRecover: "另存成新檔",
+	leftoverOpen: "開啟",
+	leftoverDiscard: "丟掉副本",
+	leftoverLater: "稍後",
+	leftoverRecovered: (path) => `已把留著的改動另存成「${path}」。`,
+	leftoverUnreadable: (path) => `「${path}」留下的未存副本讀不出來，已略過。`,
 };
 
 export function dialogStringsFor(lang: string): DialogStrings {

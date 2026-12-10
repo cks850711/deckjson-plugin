@@ -104,6 +104,7 @@ export function createDeckViewClass(api: ObsidianApi) {
 			this.scope = new api.Scope(this.app.scope);
 			registerEditorKeys(this.scope, (e) => this.tab?.handleKey(e) ?? false);
 			this.registerSave();
+			this.registerGuards();
 		}
 
 		override getIcon(): string {

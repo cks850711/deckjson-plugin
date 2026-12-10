@@ -6,6 +6,7 @@ import type { Timers } from "./deck-doc";
 import { docUi } from "./doc-ui";
 import type { EditorTab, TabDocs } from "./editor-tab";
 import { registerSaveKey } from "./editor-keys";
+import { installGuards, type GuardHost } from "./view-guards";
 import type { ShellKit } from "./kit";
 import type { CopyStore } from "./working-copy";
 
@@ -41,6 +42,11 @@ export function savingView(api: SavingApi, viewType: string) {
 
 		protected registerSave(): void {
 			if (api.docs && api.kit && this.scope) registerSaveKey(this.scope, () => void this.save());
+		}
+
+		/** T03: asks before this tab is closed or shows another file with unsaved edits; follows changes of the file made outside. */
+		protected registerGuards(): void {
+			if (api.docs && api.kit) installGuards(this as unknown as GuardHost);
 		}
 
 		/** What the tab needs to save and keep working copies; `signal` ends the tab's questions when it goes away. */

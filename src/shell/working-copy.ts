@@ -71,6 +71,28 @@ export class FolderCopyStore implements CopyStore {
 	}
 }
 
+/** What the adapter needs to list a folder; the real `app.vault.adapter` fits it. */
+export interface ListPort {
+	list(path: string): Promise<{ files: string[] }>;
+}
+
+/** Which decks have a working copy in `dir`, and when each was kept. Copies whose marker file cannot be read are left out. */
+export async function listCopies(port: FilePort & ListPort, dir: string): Promise<{ path: string; savedAt: number }[]> {
+	if (!(await port.exists(dir))) return [];
+	const found: { path: string; savedAt: number }[] = [];
+	for (const file of (await port.list(dir)).files) {
+		const name = file.split("/").pop() ?? "";
+		if (!/^copy-.+\.json$/.test(name)) continue;
+		try {
+			const info: unknown = JSON.parse(await port.read(file));
+			if (isMeta(info) && (await port.exists(file.replace(/\.json$/, ".deck")))) found.push({ path: info.path, savedAt: info.savedAt });
+		} catch {
+			/* a marker that is not readable is not a copy */
+		}
+	}
+	return found;
+}
+
 function isMeta(v: unknown): v is { path: string; savedAt: number; baseHash: string } {
 	if (typeof v !== "object" || v === null) return false;
 	const m = v as Record<string, unknown>;

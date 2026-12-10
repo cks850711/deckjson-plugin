@@ -37,5 +37,27 @@ export function docUi(kit: ShellKit, path: () => string | null, where: () => Whe
 			});
 			return answer.key === "overwrite";
 		},
+		async askExternal() {
+			const s = strings();
+			/* Closing the question without choosing keeps what the person typed. */
+			const answer = await kit.dialogs.ask<"keep" | "load">(where(), {
+				title: s.title,
+				body: s.externalBody(baseName(path())),
+				choices: [{ key: "keep", label: s.externalKeep, cta: true }, { key: "load", label: s.externalLoad, warning: true }],
+				dismiss: "keep",
+			});
+			return answer.key;
+		},
+		async askLeave() {
+			const s = strings();
+			/* Closing the question without choosing is Cancel: the tab stays and nothing is lost. */
+			const answer = await kit.dialogs.ask<"save" | "discard" | "cancel">(where(), {
+				title: s.title,
+				body: s.leaveBody(baseName(path())),
+				choices: [{ key: "save", label: s.leaveSave, cta: true }, { key: "discard", label: s.leaveDiscard, warning: true }, { key: "cancel", label: s.cancel }],
+				dismiss: "cancel",
+			});
+			return answer.key;
+		},
 	};
 }

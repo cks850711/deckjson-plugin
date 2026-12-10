@@ -20,7 +20,8 @@
  * `shutdown()` is the one place that keeps or drops the copy when a tab goes away. */
 import { deckFromBytes, deckToBytes } from "../core/io/container";
 import type { EditorInstance } from "../editor/index";
-import { hashBytes, sameBytes } from "./hash";
+import { hashBytes } from "./hash";
+import { toBuffer, why, writeDeck } from "./deck-write";
 import type { CopyStore } from "./working-copy";
 
 export interface DocFile {
@@ -43,6 +44,10 @@ export interface DocUi {
 	askRestore(info: { savedAt: number; stale: boolean }): Promise<boolean>;
 	/** True to write over a file that is not the one the edits were made on. */
 	askOverwrite(): Promise<boolean>;
+	/** The file changed outside while the tab holds unsaved edits: keep the tab's version, or load the file's. */
+	askExternal(): Promise<"keep" | "load">;
+	/** The tab is to be closed with unsaved edits. Closing the question is "cancel". */
+	askLeave(): Promise<"save" | "discard" | "cancel">;
 }
 
 export interface DocDeps {
@@ -60,6 +65,9 @@ export interface DocDeps {
 
 export type SaveResult = "saved" | "unchanged" | "cancelled" | "failed";
 
+/** What the tab does about a change of its file outside: nothing, show the file's content again, or go on with its own. */
+export type DiskChange = "ignore" | "reload" | "keep";
+
 /** A working copy the person chose to put back. */
 export interface Restore {
 	readonly deck: unknown;
@@ -70,13 +78,13 @@ export interface Restore {
 export const LOOK_MS = 300;
 export const COPY_MS = 2000;
 
-const why = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-const toBuffer = (u: Uint8Array): ArrayBuffer => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
 
 export class DeckDoc {
 	private baseline: string | null = null;
 	private diskHash = "";
 	private dirty = false;
+	/** The question about a change outside is open: further notices of the same change wait for its answer. */
+	private asking = false;
 	/** A copy found at open is waiting for the person's answer: it must neither be rewritten nor removed. */
 	private holding = false;
 	/** A copy of this deck may be on disk. */
@@ -268,7 +276,7 @@ export class DeckDoc {
 			return "unchanged";
 		}
 		this.cancelCopy();
-		const written = await this.write(deck);
+		const written = await writeDeck({ file: this.d.file, ui: this.d.ui, knownHash: this.diskHash }, deck);
 		if (typeof written === "string") {
 			this.scheduleCopy();
 			return written;
@@ -280,42 +288,85 @@ export class DeckDoc {
 		return "saved";
 	}
 
-	/** The write itself; the fingerprint of what was written, or why it did not happen. */
-	private async write(deck: object): Promise<{ hash: string } | "cancelled" | "failed"> {
-		let before: ArrayBuffer;
-		try {
-			before = await this.d.file.read();
-		} catch (e) {
-			this.d.ui.saveFailed(why(e));
-			return "failed";
-		}
-		if (hashBytes(before) !== this.diskHash && !(await this.d.ui.askOverwrite())) return "cancelled";
-		let bytes: ArrayBuffer;
-		try {
-			bytes = toBuffer(await deckToBytes(deck));
-			await deckFromBytes(bytes);
-		} catch (e) {
-			this.d.ui.saveFailed(why(e));
-			return "failed";
-		}
-		try {
-			await this.d.file.write(bytes);
-			if (!sameBytes(await this.d.file.read(), bytes)) throw new Error("the file on disk is not what was written");
-		} catch (e) {
-			this.d.ui.saveFailed(why(e), !(await this.putBack(before)));
-			return "failed";
-		}
-		return { hash: hashBytes(bytes) };
+	/** Whether the editor holds something the file does not, looked at now (the marker follows with a delay). */
+	hasChanges(): boolean {
+		const now = this.serialize();
+		return now !== null && this.baseline !== null && now !== this.baseline;
 	}
 
-	/** After a failed write: the file as it was. False when that fails too (the edits are still in the tab and the working copy). */
-	private async putBack(before: ArrayBuffer): Promise<boolean> {
+	/** The vault says the file was modified. What the tab should do: nothing when the file is what the tab last read or
+	 *  wrote (its own save also makes the vault say so); show the file again when there is nothing unsaved; otherwise
+	 *  ask whether to load the file or keep the tab's version. Keeping counts as having seen that version of the file:
+	 *  saving then replaces it without a second question, and the same change is not asked about twice. */
+	async externalChange(): Promise<DiskChange> {
+		const mine = this.turn;
+		if (this.asking) return "ignore";
+		const seen = await this.queue(async () => {
+			if (this.baseline === null || this.holding || mine !== this.turn) return null;
+			let hash: string;
+			try {
+				hash = hashBytes(await this.d.file.read());
+			} catch {
+				return null;
+			}
+			if (hash === this.diskHash) return null;
+			return { hash, clean: !this.hasChanges() };
+		});
+		if (!seen || mine !== this.turn) return "ignore";
+		if (seen.clean) return "reload";
+		/* Asked outside the queue: a question nobody answers must not hold up saving or closing the tab. */
+		this.asking = true;
+		let keep: boolean;
 		try {
-			await this.d.file.write(before);
+			keep = (await this.d.ui.askExternal()) === "keep";
+		} finally {
+			this.asking = false;
+		}
+		if (mine !== this.turn) return "ignore";
+		return this.queue(async () => {
+			if (mine !== this.turn) return "ignore";
+			if (keep) {
+				this.diskHash = seen.hash;
+				return "keep";
+			}
+			await this.removeCopy();
+			return "reload";
+		});
+	}
+
+	/** The tab is to be closed or to show another file. True when that may go ahead: nothing is unsaved, or the person
+	 *  saved (and it worked), or said not to save. Closing the question, a refused or failed save: false, nothing lost. */
+	async confirmLeave(): Promise<boolean> {
+		if (!this.hasChanges()) return true;
+		const answer = await this.d.ui.askLeave();
+		if (answer === "cancel") return false;
+		if (answer === "discard") {
+			await this.discard();
 			return true;
+		}
+		await this.save();
+		return !this.hasChanges();
+	}
+
+	/** The edits are given up (the person said so): what the editor shows now counts as saved and the working copy goes. */
+	async discard(): Promise<void> {
+		this.stopTimers();
+		await this.queue(async () => {
+			const now = this.serialize();
+			if (now !== null) this.baseline = now;
+			this.setDirty(false);
+			await this.removeCopy();
+		});
+	}
+
+	private async removeCopy(): Promise<void> {
+		const path = this.d.path();
+		if (path === null) return;
+		try {
+			await this.d.copies.clear(path);
+			this.copyKnown = false;
 		} catch (e) {
-			console.error("[deckjson] cannot put the file back after a failed save", e);
-			return false;
+			console.error("[deckjson] cannot remove the working copy", e);
 		}
 	}
 

@@ -89,6 +89,10 @@ export class Say implements DocUi {
 	restoreAnswer: boolean | Promise<boolean> = true;
 	overwriteAnswer = false;
 	unsafe: boolean[] = [];
+	externalAsked = 0;
+	externalAnswer: "keep" | "load" | Promise<"keep" | "load"> = "keep";
+	leaveAsked = 0;
+	leaveAnswer: "save" | "discard" | "cancel" | Promise<"save" | "discard" | "cancel"> = "cancel";
 	saveFailed(reason: string, fileUnsafe = false): void {
 		this.failures.push(reason);
 		this.unsafe.push(fileUnsafe);
@@ -106,6 +110,14 @@ export class Say implements DocUi {
 	askOverwrite(): Promise<boolean> {
 		this.overwriteAsked++;
 		return Promise.resolve(this.overwriteAnswer);
+	}
+	askExternal(): Promise<"keep" | "load"> {
+		this.externalAsked++;
+		return Promise.resolve(this.externalAnswer);
+	}
+	askLeave(): Promise<"save" | "discard" | "cancel"> {
+		this.leaveAsked++;
+		return Promise.resolve(this.leaveAnswer);
 	}
 }
 
