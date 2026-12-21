@@ -8,7 +8,22 @@
  * being there, the master being on, the palette); the values of the controls are brought up to date
  * in place on every draw, so an undo or a change of page shows at once. */
 import { IMAGE_ACCEPT, isInsertableImageType } from "../core/model/image";
-import { clearPageBgImage, endSection, renameSection, setNotes, setPageBg, setPageBgImage, setPageFlag, SECTION_MAX, startSection } from "../core/model/page-props";
+import {
+	clearPageBgImage,
+	endSection,
+	renameSection,
+	setNotes,
+	setPageBg,
+	setPageBgImage,
+	setPageFlag,
+	setTransition,
+	setTransitionDur,
+	SECTION_MAX,
+	startSection,
+	transitionChoice,
+	MORPH_MAX_MS,
+	MORPH_MIN_MS,
+} from "../core/model/page-props";
 import type { Page } from "../core/model/types";
 import { h } from "./dom";
 import { decodeSize, readDataUrl } from "./images";
@@ -17,7 +32,7 @@ import type { PropsState } from "./props-state";
 import { mergeDeck } from "./merge";
 import { pageJsonButton } from "./page-json";
 import { colorRow, sub } from "./props-tabs";
-import { button, checkField, row, textField, unit, type Builder } from "./props-widgets";
+import { button, checkField, numberField, row, selectField, textField, unit, type Builder } from "./props-widgets";
 import { batchKey, batchPressed, batchRows, hasTools as hasToolTab, pageTabBar, shownPageTab, toolRows } from "./props-batch";
 import { openTemplates } from "./templates";
 import { isInput } from "./realm";
@@ -34,6 +49,22 @@ function styleSection(b: Builder, st: PropsState): HTMLElement[] {
 		row(b, null, button(b, { role: "page-bg-image", title: "選一張圖當本頁滿版背景（匯出為原生頁面背景）", text: b.ed.t("背景圖") }), ...clear),
 		...batchRows(b, "pagebg"),
 	];
+}
+
+/** The transition list (none, Morph, fade, push, wipe) and, only on a Morph page, the duration and the
+ *  note that says how Morph pairs elements. Reference order: after the background, before the flags. */
+const TRANSITION_NAMES: readonly (readonly [string, string])[] = [["", "無"], ["morph", "平滑（Morph）"], ["fade", "淡出"], ["push", "推入"], ["wipe", "擦去"]];
+
+function transitionSection(b: Builder): HTMLElement[] {
+	const out = [row(b, "轉場", selectField(b, "page-transition", TRANSITION_NAMES, () => transitionChoice(pageOf(b))))];
+	if (transitionChoice(pageOf(b)) !== "morph") return out;
+	const dur = numberField(b, "page-transition-dur", "時長", { min: MORPH_MIN_MS, max: MORPH_MAX_MS, step: 100 }, () => pageOf(b).transition?.dur ?? 0);
+	const note = h(b.ed.doc, "span", {
+		cls: "dje-prop-unit",
+		role: "page-transition-note",
+		text: b.ed.t("Morph 是看元素 id 去配對前一頁的同名元素，所以「複製此頁」會保留 id，就是為了讓它配得到。太舊的 PowerPoint 不支援 Morph，會自動退成淡出。"),
+	});
+	return [...out, row(b, "時長", dur, unit(b, "ms")), row(b, null, note)];
 }
 
 function flagsSection(b: Builder): HTMLElement[] {
@@ -73,7 +104,7 @@ function actionSection(b: Builder): HTMLElement[] {
 }
 
 /** The sections of the page panel, top to bottom. */
-export const PAGE_SECTIONS: readonly PageSection[] = [styleSection, flagsSection, sectionSection, notesSection, templateSection, actionSection];
+export const PAGE_SECTIONS: readonly PageSection[] = [styleSection, transitionSection, flagsSection, sectionSection, notesSection, templateSection, actionSection];
 
 /** The rows of the page panel for the page that is open: the page's own sections, and when there are
  *  pictures to compress a tab bar with the tools (the compression groups) on the second tab. */
@@ -87,7 +118,7 @@ export function pageRows(b: Builder, st: PropsState): HTMLElement[] {
 export function pageKey(ed: EditorInstance): string {
 	const st = ed.propsState;
 	const p = ed.page();
-	return JSON.stringify(["page", p.id, p.bgImage !== undefined, p.section !== undefined, ed.deck.master?.on === true, st.palette, st.paletteTab, shownPageTab(ed, st), batchKey(ed)]);
+	return JSON.stringify(["page", p.id, p.bgImage !== undefined, p.section !== undefined, transitionChoice(p), ed.deck.master?.on === true, st.palette, st.paletteTab, shownPageTab(ed, st), batchKey(ed)]);
 }
 
 /** Changes the open page as one undo step and draws again. */
@@ -165,6 +196,14 @@ export function pageChange(ed: EditorInstance, node: HTMLInputElement | HTMLText
 			return true;
 		case "page-notes":
 			void change(ed, (p) => setNotes(p, node.value));
+			return true;
+		case "page-transition":
+			void change(ed, (p) => setTransition(p, node.value));
+			return true;
+		case "page-transition-dur":
+			void change(ed, (p) => void setTransitionDur(p, Number(node.value))).then(() => void (node.value = String(ed.page().transition?.dur ?? node.value)));
+			/* Enter leaves the box, as the reference does, so a Ctrl+Z that follows undoes the deck and not the box's text. */
+			node.blur();
 			return true;
 		default:
 			return false;

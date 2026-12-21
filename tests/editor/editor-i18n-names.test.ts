@@ -249,4 +249,35 @@ describe("I02 the page panel and its dropdowns", () => {
 		expect(chinese(panel)).toEqual([]);
 		for (const o of Array.from(panel.querySelectorAll("option"))) expect(o.textContent).not.toMatch(HAN);
 	});
+
+	/* K44: the transition list and the Morph box. A Morph page shows the duration box and the note too. */
+	const morphDeck = (): Rec => ({ format: "deckjson", version: 1, lang: "zh-TW", pages: [{ id: "p1", transition: { type: "morph", dur: 900 }, elements: [] }] });
+	const transitionTexts = (root: HTMLElement): string[] => [
+		...Array.from(root.querySelectorAll<HTMLOptionElement>('[data-role="page-transition"] option')).map((o) => `${o.value}=${o.textContent ?? ""}`),
+		...[root.querySelector('[data-role="page-transition-dur"]')?.parentElement?.textContent ?? "", root.querySelector('[data-role="page-transition-note"]')?.textContent ?? ""],
+	];
+
+	it("I02 the English transition list, its label, the Duration box and the Morph note are English", async () => {
+		const h = await openDeck({ deck: morphDeck(), lang: "en" });
+		const panel = h.root.querySelector('[data-role="props"]') as HTMLElement;
+		expect(transitionTexts(panel)).toEqual([
+			"=None",
+			"morph=Morph",
+			"fade=Fade",
+			"push=Push",
+			"wipe=Wipe",
+			"Durationms",
+			"Morph matches elements with the same id on the previous slide, which is why “Duplicate this slide” keeps ids. PowerPoint versions too old for Morph fall back to a fade.",
+		]);
+		expect(seen(panel)).toContain("Transition");
+		expect(chinese(panel)).toEqual([]);
+	});
+
+	it("I02 the Chinese transition list, its label, the duration box and the Morph note are Chinese", async () => {
+		const h = await openDeck({ deck: morphDeck(), lang: "zh" });
+		const panel = h.root.querySelector('[data-role="props"]') as HTMLElement;
+		expect(transitionTexts(panel).slice(0, 6)).toEqual(["=無", "morph=平滑（Morph）", "fade=淡出", "push=推入", "wipe=擦去", "時長ms"]);
+		expect(seen(panel)).toContain("轉場");
+		expect(transitionTexts(panel)[6]).toMatch(/^Morph 是看元素 id/);
+	});
 });
