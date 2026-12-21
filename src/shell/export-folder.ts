@@ -43,15 +43,21 @@ const isRefused = (c: string): boolean => REFUSED.includes(c) || c < " " || c ==
 /* A drive letter followed by a separator or nothing ("C:\x", "C:"); "a:b" is a bad name instead. */
 const ABSOLUTE = /^([/\\~]|[A-Za-z]:([/\\]|$))/;
 
+/* What Obsidian's normalizePath() does to a name, minus the slash handling that folderSegments() does by
+   splitting: a no-break space is an ordinary space, and the name is in composed (NFC) form. macOS lists
+   a typed "Ü" as the two characters it stores, so a name that is not put in one form is not found in the
+   folder that is there. This module stays free of Obsidian, so it does the same itself. */
+const plain = (name: string): string => name.replace(/\u00A0/g, " ").normalize("NFC");
+
 /** The folders a typed name stands for; empty for the vault root. */
 export function folderSegments(raw: string): string[] {
-	return raw.trim().split(/[/\\]+/).filter((s) => s !== "");
+	return plain(raw).trim().split(/[/\\]+/).filter((s) => s !== "");
 }
 
 /** Why `raw`, as typed in the settings, cannot be an export folder; null when it can. `configDir` is the
  *  vault's settings folder, which is not the user's to fill. Looks at the text only. */
 export function exportFolderProblem(raw: string, configDir: string): FolderProblem | null {
-	const typed = raw.trim();
+	const typed = plain(raw).trim();
 	if (ABSOLUTE.test(typed)) return { code: "absolute" };
 	const parts = folderSegments(typed);
 	if (parts.some((s) => s === "." || s === "..")) return { code: "outside" };
@@ -71,10 +77,10 @@ const join = (folder: string, name: string): string => (folder ? `${folder}/${na
    that differ only in case (the first in name order when there are several). */
 function entryFor(port: VaultPort, folder: string, segment: string): { name: string; folder: boolean } | undefined {
 	const kids = port.children(folder);
-	const exact = kids.find((k) => k.name === segment);
+	const exact = kids.find((k) => k.name === segment) ?? kids.find((k) => plain(k.name) === segment);
 	if (exact) return exact;
 	const lower = segment.toLowerCase();
-	const same = kids.filter((k) => k.name.toLowerCase() === lower).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+	const same = kids.filter((k) => plain(k.name).toLowerCase() === lower).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 	return same.find((k) => k.folder) ?? same[0];
 }
 
