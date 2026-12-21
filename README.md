@@ -87,10 +87,11 @@ A `.deck` file from someone else is treated as data, never as code:
 
 - Nothing in a deck is run. Text is drawn as text; embedded HTML and chart options are cleaned
   before they reach the page.
-- **Links** in slides are kept only when they are web addresses (`http`, `https`), `mailto`,
-  `tel`, or a jump to another slide of the same deck. Every other kind (relative paths, `file:`,
-  `javascript:`, `data:`, ...) is removed when a deck is opened, and so it is also missing from an
-  exported file.
+- **Links** in slides are kept as written, the way PowerPoint keeps them (web addresses, `mailto`,
+  `tel`, jumps to another slide, paths to files, any other protocol), with one exception: addresses
+  starting with `javascript:`, `vbscript:` or `data:` are removed when a deck is opened or pasted,
+  refused in the link field, and so they are also missing from an exported file. The plugin never
+  opens a link itself.
 - Pictures, chart images and map definitions in a deck are never loaded from the network.
 - A deck that unpacks to more than 64 MiB of JSON or 256 MiB in total is refused.
 
@@ -121,7 +122,10 @@ A `.deck` file from someone else is treated as data, never as code:
   newer and fall back to a fade in older versions. The exported file has not been played in
   PowerPoint for every feature; the parts of an exported file are compared one by one with those
   the web version of DeckJSON writes.
-- **Links:** only the kinds listed under Safety are kept.
+- **Links:** a link is exported as typed, so one that points at a file only works on a computer
+  where that file exists, and one that points at a file on another computer (`\\server\share`) or at
+  a custom protocol is handed to the system when it is clicked in PowerPoint. The plugin does not warn
+  about these yet; check a deck from someone else before you send it on.
 
 ## Install
 
@@ -215,8 +219,9 @@ Obsidian 的按鍵照常。
 別人給你的 `.deck` 一律當資料，不當程式：
 
 - 簡報裡的內容不會被執行；文字當文字畫，內嵌的 HTML 與圖表選項會先清理。
-- **超連結**只保留網址（`http`、`https`）、`mailto`、`tel`，以及跳到同一份簡報其他頁的連結；其他種類（相對
-  路徑、`file:`、`javascript:`、`data:` 等）在打開簡報時就移除，匯出的檔案裡也不會有。
+- **超連結**照 PowerPoint 的做法原樣保留（網址、`mailto`、`tel`、跳頁、檔案路徑、其他協定），只有一種例外：
+  以 `javascript:`、`vbscript:`、`data:` 開頭的位址會在打開或貼上時移除、在連結欄打入時被拒絕，所以匯出的
+  檔案裡也不會有。外掛自己不會打開任何連結。
 - 簡報裡的圖片、圖表圖片與地圖定義不會從網路載入。
 - 解壓後 `deck.json` 超過 64 MiB、或整份超過 256 MiB 的簡報會被拒絕。
 
@@ -239,7 +244,9 @@ Obsidian 的按鍵照常。
 - **PowerPoint 匯出：** 沒有對應原生圖表的圖表匯出成圖片、PowerPoint 吃不下的方程式變成文字、本機影片只留
   封面。Morph 轉場要 PowerPoint 2019 以後，舊版退成淡出。不是每個功能都在真的 PowerPoint 裡放映過；匯出檔的
   各個部件有和 DeckJSON 網頁版寫出的逐一比對。
-- **超連結：** 只保留「安全」一節列的那幾種。
+- **超連結：** 連結原樣匯出，所以指向檔案的連結只在有那個檔案的電腦上有用，指向別台電腦的檔案
+  （`\\伺服器\共用`）或自訂協定的連結，在 PowerPoint 裡點下去會交給系統處理。外掛目前不會提醒這些；收到別人的
+  簡報要轉寄之前請先看一眼。
 
 ## 安裝
 
