@@ -1,13 +1,14 @@
 import "./scripts/env.mjs";
 import esbuild from "esbuild";
 import { execFileSync } from "node:child_process";
-import { builtinModules } from "node:module";
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundleStyles } from "./scripts/bundle-styles.mjs";
 import { checkVersion } from "./scripts/check-version.mjs";
 import { katexAssetsPlugin } from "./scripts/katex-assets.mjs";
+import { scanBundle } from "./scripts/scan-bundle.mjs";
+import { vendorPatchesPlugin } from "./scripts/vendor-patches.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ID = "deckjson";
@@ -60,8 +61,10 @@ const copyStatic = {
 const options = {
 	entryPoints: [join(here, "src/shell/main.ts")],
 	bundle: true,
-	// Provided by the host at runtime; bundling them breaks the plugin.
-	external: ["obsidian", "electron", "@codemirror/*", "@lezer/*", ...builtinModules],
+	/* Provided by the host at runtime; bundling them breaks the plugin. Node built-ins are not listed:
+	   a library that asks for one must be handled by its "browser" field or by scripts/vendor-patches.mjs,
+	   otherwise the build stops instead of shipping a require() that fails on mobile. */
+	external: ["obsidian", "electron", "@codemirror/*", "@lezer/*"],
 	format: "cjs",
 	target: "es2018",
 	// Without this, non-ASCII is escaped to \uXXXX and you cannot grep the output for a string.
@@ -76,8 +79,22 @@ const options = {
 	sourcemap: watch ? "inline" : false,
 	treeShaking: true,
 	outfile: join(OUT_DIR, "main.js"),
-	plugins: [copyStatic, katexAssetsPlugin],
+	plugins: [copyStatic, katexAssetsPlugin, vendorPatchesPlugin],
 };
 
+/* The scanner reads main.js, so so does the build: a pattern it rejects stops the release build here,
+   not at submission. Skipped in watch mode, where the output is not minified or meant for release. */
+function scanOutput() {
+	const { errors, residual } = scanBundle(readFileSync(join(OUT_DIR, "main.js"), "utf8"));
+	if (errors.length) {
+		console.error(`[${PLUGIN_ID}] main.js would be rejected by the community scanner:\n  ${errors.join("\n  ")}`);
+		process.exit(1);
+	}
+	console.log(`[${PLUGIN_ID}] bundle scan: 0 errors; left on purpose: ${Object.entries(residual).map(([k, v]) => `${k} ${v}`).join(", ")}`);
+}
+
 if (watch) await (await esbuild.context(options)).watch();
-else await esbuild.build(options);
+else {
+	await esbuild.build(options);
+	scanOutput();
+}

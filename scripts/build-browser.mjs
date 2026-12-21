@@ -17,6 +17,7 @@ import { copyFileSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { katexAssetsPlugin } from "./katex-assets.mjs";
+import { vendorPatchesPlugin } from "./vendor-patches.mjs";
 
 const here = dirname(dirname(fileURLToPath(import.meta.url)));
 function arg(name) {
@@ -35,7 +36,9 @@ const common = {
 	minify: false,
 	sourcemap: false,
 	logLevel: "warning",
-	plugins: [katexAssetsPlugin],
+	/* The same library patches as the shipped bundle (scripts/vendor-patches.mjs), so the comparison
+	   harness exercises the code Obsidian runs: jszip from lib/, ECharts with the GeoJSON patch. */
+	plugins: [katexAssetsPlugin, vendorPatchesPlugin],
 };
 
 await esbuild.build({
