@@ -1,7 +1,7 @@
 /* Chart data checks. The chart option is an ECharts option and is handed to ECharts unchanged,
  * except for the repairs below. Map registration with ECharts belongs to drawing; here only the
  * data is checked. */
-import { isObj, isRec, own, setOwn, str, type Rec } from "./util";
+import { hasOwn, isObj, isRec, own, setOwn, str, type Rec } from "./util";
 
 /** Problems found while normalizing; the caller decides whether and how to show them. */
 export interface NormalizeReport {
@@ -87,13 +87,22 @@ export function normChartColors(node: unknown, key: string, out: NormalizeReport
    A map series needs echarts.registerMap(name, GeoJSON), a runtime call outside the option, so the
    option alone cannot carry map geometry. The deck keeps GeoJSON in deck.maps, which makes map
    charts portable. Map series have no native PowerPoint equivalent and export as images. */
+/* registerMap() does not take only GeoJSON. A definition with an `svg` field is read as an SVG map,
+   and the <image> in that SVG is a picture the chart loads from its address, so opening the page
+   would send a request (S07). `geoJson` and `geoJSON` are the other two wrappers it unpacks. None of
+   the three is GeoJSON, so a definition that has one is not a map of this deck. */
+const MAP_WRAPPER_KEYS = ["svg", "geoJson", "geoJSON"];
+
+/** Whether `g` is GeoJSON itself and not one of ECharts' other ways to give a map. */
+export const isPlainGeoJson = (g: Rec): boolean => !MAP_WRAPPER_KEYS.some((k) => hasOwn(g, k));
+
 export function normMaps(m: unknown): Rec | null {
 	if (!isRec(m)) return null;
 	const o: Rec = {};
 	for (const k of Object.keys(m)) {
 		const g = m[k];
 		const name = str(k).trim().slice(0, 40);
-		if (!name || !isObj(g)) continue;
+		if (!name || !isObj(g) || !isPlainGeoJson(g)) continue;
 		// Only the two GeoJSON top-level shapes. registerMap accepts anything and fails later, while
 		// drawing, with an error that does not point back here.
 		const ok = g.type === "FeatureCollection" ? Array.isArray(g.features) : g.type === "GeometryCollection" ? Array.isArray(g.geometries) : false;

@@ -4,6 +4,7 @@
  * chartSafeOption() removes what would turn its strings into markup, script URLs, downloads or
  * requests for images before ECharts sees it. */
 import { init, registerMap } from "echarts/dist/echarts.esm.min.mjs";
+import { isPlainGeoJson } from "../model/chart";
 import type { ChartElement } from "../model/types";
 import { cloneJson, hasOwn, isObj, isRec, type Rec } from "../model/util";
 import { el, errorText, settle, type RenderContext } from "./context";
@@ -154,9 +155,12 @@ export function chartDropProtoTypes(op: unknown): unknown {
    names two open decks with a map of the same name would draw each other's geometry. */
 function mapName(maps: Readonly<Record<string, unknown>> | undefined, idPrefix: string, name: unknown): string | null {
 	if (typeof name !== "string" || !maps || !hasOwn(maps, name)) return null;
+	// Whatever opened the deck, only GeoJSON reaches registerMap (S07)
+	const geo = maps[name];
+	if (!isRec(geo) || !isPlainGeoJson(geo)) return null;
 	const key = `${idPrefix}:${name}`;
 	try {
-		registerMap(key, maps[name] as Parameters<typeof registerMap>[1]);
+		registerMap(key, geo as unknown as Parameters<typeof registerMap>[1]);
 	} catch {
 		return null; // invalid GeoJSON: leave the name alone, ECharts reports the missing map
 	}
