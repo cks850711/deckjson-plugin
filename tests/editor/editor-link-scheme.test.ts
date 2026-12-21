@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
-// S06: the panel's link field refuses an address that is not http, https, mailto, tel or a page
-// jump, says so, and leaves the link as it was; a paste drops such a link from what it brings.
+// S06: the panel's link field refuses a javascript:, vbscript: or data: address, says so, and leaves
+// the link as it was; a paste drops such a link from what it brings. Every other address is taken
+// and kept as typed.
 import { describe, expect, it } from "vitest";
 import { cleanUp, el, open, pasteIn, wrap } from "./clipboard-helpers";
 import { enter, pick, role, tab, value } from "./layout-helpers";
 
 cleanUp();
 
-const BAD = ["javascript:alert(1)", "  JaVaScRiPt:alert(1)", "file:///etc/passwd", "data:text/html,x", "vbscript:x", "java\tscript:x", "&#106;avascript:x"];
+const BAD = ["javascript:alert(1)", "  JaVaScRiPt:alert(1)", "data:text/html,x", "vbscript:x", "java\tscript:x", "&#106;avascript:x", "%6Aavascript:x"];
+const KEPT = ["file:///C:/a/b.pdf", "file://server/share/a.pdf", "\\\\server\\share\\a.pdf", "//server/share/a.pdf", "資料/報告.pdf", "../附件.xlsx", "C:\\Users\\a\\b.pdf", "ftp://a.example/b", "notes://open/x", "ms-msdt:id=x"];
 
 describe("S06 the panel link field", () => {
 	it.each(BAD)("S06 %j is refused: the link stays as it was, the field shows it, the person is told", async (url) => {
@@ -31,7 +33,7 @@ describe("S06 the panel link field", () => {
 		expect(h.notices).toHaveLength(1);
 	});
 
-	it.each(["https://a.example/x", "mailto:a@b.example", "tel:+886123"])("S06 %j is taken as before, with no notice", async (url) => {
+	it.each(["https://a.example/x", "mailto:a@b.example", "tel:+886123", ...KEPT])("S06 %j is taken as typed, with no notice", async (url) => {
 		const h = await open();
 		await pick(h.root, "s1");
 		await tab(h.root, "effects");
@@ -62,7 +64,18 @@ describe("S06 a paste", () => {
 		];
 		await pasteIn(h.root, wrap(list));
 		const text = JSON.stringify(h.ed.elements());
-		expect(text).not.toMatch(/javascript|vbscript|file:|data:text|&#106/i);
+		expect(text).not.toMatch(/javascript|vbscript|data:text|&#106|%6A/i);
 		expect(text).toContain("https://ok.example");
+	});
+
+	it.each(KEPT)("S06 %j in pasted links comes along as it was", async (url) => {
+		const h = await open();
+		const list = [
+			{ id: "n1", type: "shape", shape: "rect", x: 10, y: 10, w: 50, h: 30, link: { url } },
+			{ id: "n2", type: "text", x: 10, y: 60, w: 100, h: 30, paras: [{ runs: [{ text: "a", link: { url } }] }] },
+		];
+		await pasteIn(h.root, wrap(list));
+		const text = JSON.stringify(h.ed.elements());
+		expect(text.split(JSON.stringify(url).slice(1, -1)).length - 1).toBe(2);
 	});
 });

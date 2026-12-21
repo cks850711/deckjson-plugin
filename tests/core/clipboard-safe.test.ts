@@ -8,16 +8,13 @@ import type { PageElement } from "../../src/core/model/types";
 const el = (extra: object = {}): string => JSON.stringify({ type: "shape", x: 1, y: 1, ...extra });
 
 describe("S04 which addresses a link may have", () => {
-	it.each(["https://a.example/x", "HTTP://a.example", "mailto:a@b.c", "tel:+1", "#top", ""])("S04 %j is safe", (url) => {
+	// S06 (2026-12-22, as PowerPoint): only the three script protocols are refused; the relative path,
+	// the protocol-relative address, file:, blob:, ftp: and a custom protocol are kept again.
+	it.each(["https://a.example/x", "HTTP://a.example", "mailto:a@b.c", "tel:+1", "docs/page.html", "#top", "//a.example/x", "", "file:///x", "blob:https://a/b", "ftp://a/b", "x-custom:y"])("S04 %j is safe", (url) => {
 		expect(isSafeUrl(url)).toBe(true);
 	});
 
-	// S06 (authorized 2026-12-11): a relative or protocol-relative address points at a local file once exported.
-	it.each(["docs/page.html", "//a.example/x"])("S04 %j is not safe (S06)", (url) => {
-		expect(isSafeUrl(url)).toBe(false);
-	});
-
-	it.each(["javascript:x", "JAVASCRIPT:x", " \tjavascript:x", "java\r\nscript:x", "j a v a s c r i p t:x", "\u0000javascript:x", "\u0085javascript:x", "data:text/html,x", "vbscript:x", "file:///x", "blob:https://a/b", "ftp://a/b", "x-custom:y"])("S04 %j is not", (url) => {
+	it.each(["javascript:x", "JAVASCRIPT:x", " \tjavascript:x", "java\r\nscript:x", "j a v a s c r i p t:x", "\u0000javascript:x", "\u0085javascript:x", "data:text/html,x", "vbscript:x"])("S04 %j is not", (url) => {
 		expect(isSafeUrl(url)).toBe(false);
 	});
 });

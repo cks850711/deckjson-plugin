@@ -112,7 +112,7 @@ export const EN: LanguagePack = {
 	"置底": "Send to back",
 	"超連結（整個物件）": "Link (whole object)",
 	"連結": "Link",
-	"這個連結位址不能用：只接受 http、https、mailto、tel，或「#頁碼」。已維持原樣。": "That link address cannot be used: only http, https, mailto, tel or “#” and a slide number are accepted. The link is unchanged.",
+	"這個連結位址不能用：javascript:、vbscript:、data: 開頭的位址會被拒絕。已維持原樣。": "That link address cannot be used: addresses that start with javascript:, vbscript: or data: are refused. The link is unchanged.",
 	"提示": "Tooltip",
 	"填網址；或填「#頁碼」跳到本簡報該頁。整個物件變成可點擊。": "Enter an address, or “#” and a slide number to jump to that slide. The whole object becomes clickable.",
 	"https://… 或 #3": "https://… or #3",

@@ -238,11 +238,11 @@ describe("K38 the text that was typed belongs to the page it was read from", () 
 describe("K38 what is applied is outside content and is not trusted (S04)", () => {
 	const el = (extra: object) => JSON.stringify({ elements: [{ id: "x", type: "text", x: 1, y: 1, w: 100, h: 40, ...extra }] });
 
-	it("K38 a link to a script or a file is taken off, a web link stays, the text stays", async () => {
+	it("K38 a link to a script is taken off, a web link and (S06, as PowerPoint) a file link stay, the text stays", async () => {
 		const h = await open();
 		await writeAndApply(h, el({ paras: [{ runs: [{ text: "bad", link: { url: "javascript:alert(1)" } }, { text: "good", link: { url: "https://a.example/" } }] }], link: { url: "file:///etc/passwd" } }));
 		const x = elementsOf(h, 0)[0] as { link?: unknown; paras: { runs: { text: string; link?: { url: string } }[] }[] };
-		expect(x.link).toBeUndefined();
+		expect(x.link).toEqual({ url: "file:///etc/passwd" });
 		expect(x.paras[0]?.runs[0]).toMatchObject({ text: "bad" });
 		expect(x.paras[0]?.runs[0]?.link).toBeUndefined();
 		expect(x.paras[0]?.runs[1]?.link?.url).toBe("https://a.example/");

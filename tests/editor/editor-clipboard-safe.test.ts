@@ -122,9 +122,9 @@ describe("S04 links", () => {
 		"data:text/html,<script>alert(1)</script>",
 		"data:text/html;base64,PHNjcmlwdD4=",
 		"vbscript:msgbox(1)",
-		"file:///etc/passwd",
 	];
-	const SAFE = ["https://example.com/a?b=1", "http://example.com", "mailto:a@example.com", "tel:+886912345678"];
+	// S06 (2026-12-22, as PowerPoint): a file: address and a path are kept now.
+	const SAFE = ["https://example.com/a?b=1", "http://example.com", "mailto:a@example.com", "tel:+886912345678", "file:///etc/passwd", "docs/page.html"];
 	const urlsIn = (n: Rec): string[] => {
 		const out: string[] = [];
 		const link = (l: unknown): void => {
@@ -150,7 +150,7 @@ describe("S04 links", () => {
 		expect(added).toHaveLength(4);
 		expect(added.flatMap(urlsIn)).toEqual([]);
 		// A markdown link whose address does not parse stays literal text; that is not a link.
-		expect(JSON.stringify(added.map((n) => [n.link, ...((n.paras ?? []) as Rec[]).flatMap((p) => ((p.runs ?? []) as Rec[]).map((r) => r.link))]))).not.toMatch(/script:|data:|file:/i);
+		expect(JSON.stringify(added.map((n) => [n.link, ...((n.paras ?? []) as Rec[]).flatMap((p) => ((p.runs ?? []) as Rec[]).map((r) => r.link))]))).not.toMatch(/script:|data:/i);
 		const shown = (i: number): string => h.root.querySelector<HTMLElement>(`.el[data-id="${String(added[i]?.id)}"]`)?.textContent ?? "";
 		expect([shown(0), shown(2)]).toEqual(["run", "cell"]);
 		expect(shown(3)).toContain("md");
@@ -175,9 +175,9 @@ describe("S04 links", () => {
 	it("S04 a link of the deck that is already there is not touched by a paste", async () => {
 		const h = await open();
 		const odd = (els(h.ed)[0] as Rec & { paras: { runs: Rec[] }[] }).paras[0]?.runs[0];
-		if (odd) odd.link = { url: "https://example.com/keep" };
+		if (odd) odd.link = { url: "notes://open/x" };
 		await pasteIn(h.root, wrap(withLinks("https://example.com")));
-		expect((els(h.ed)[0] as Rec & { paras: { runs: Rec[] }[] }).paras[0]?.runs[0]?.link).toEqual({ url: "https://example.com/keep" });
+		expect((els(h.ed)[0] as Rec & { paras: { runs: Rec[] }[] }).paras[0]?.runs[0]?.link).toEqual({ url: "notes://open/x" });
 	});
 });
 

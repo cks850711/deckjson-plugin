@@ -78,7 +78,7 @@ export const EFFECT_CHANGES: ReadonlyMap<string, Change> = new Map<string, Chang
 		const link = parseLink(node.value);
 		if (link?.url !== undefined && !isSafeUrl(link.url)) {
 			// Refused as a whole: the link and the field stay as they were (S06).
-			ed.services.notify?.(ed.t("這個連結位址不能用：只接受 http、https、mailto、tel，或「#頁碼」。已維持原樣。"));
+			ed.services.notify?.(ed.t("這個連結位址不能用：javascript:、vbscript:、data: 開頭的位址會被拒絕。已維持原樣。"));
 			const target = panelTarget(ed);
 			node.value = target ? linkText(linkOf(target)) : "";
 			return;

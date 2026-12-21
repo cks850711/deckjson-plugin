@@ -8,7 +8,7 @@ const REFUSED = ["內容太大，沒有套用", "層次太深，沒有套用", "
 const told = (m: string | undefined): boolean => REFUSED.some((r) => m === `合併失敗：${r}`);
 
 describe("K39 a merged file is outside content: it is read, never run", () => {
-	it("K39 a link to a script, a page or a file is taken off the merged elements and the runs, a web link stays", async () => {
+	it("K39 a link to a script is taken off the merged elements and the runs, a web link and (S06, as PowerPoint) a file link stay", async () => {
 		const h = await open();
 		const page = {
 			id: "x",
@@ -23,8 +23,8 @@ describe("K39 a merged file is outside content: it is read, never run", () => {
 		const text0 = JSON.stringify(h.ed.deck.pages[1]);
 		expect(text0).not.toContain("javascript");
 		expect(text0).not.toContain("script:");
-		expect(text0).not.toContain("file://");
 		expect(text0).toContain("https://example.com/ok");
+		expect(text0).toContain("file:///etc/passwd");
 		expect(h.notices).toEqual(["已於本頁後附加 1 頁"]);
 	});
 
