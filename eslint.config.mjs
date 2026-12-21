@@ -84,7 +84,13 @@ export default defineConfig([
   {
     languageOptions: {
       parserOptions: {
-        projectService: { allowDefaultProject: NODE_SCRIPTS },
+        /* The project service refuses more than 8 files that only match allowDefaultProject; the
+           9th file in scripts/ (version-bump.mjs) tipped it over. Raising the ceiling does not
+           switch any rule off: those files are still linted with the same rules. */
+        projectService: {
+          allowDefaultProject: NODE_SCRIPTS,
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 24,
+        },
         tsconfigRootDir: import.meta.dirname,
       },
     },
