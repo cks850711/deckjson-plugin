@@ -15,7 +15,8 @@ export type DeckErrorCode =
 	| "manifestJson"
 	| "notContainer"
 	| "openDeck"
-	| "missingAsset";
+	| "missingAsset"
+	| "tooLarge";
 
 const MESSAGES: Readonly<Record<DeckErrorCode, string>> = {
 	notDeck: "Not a valid deck (pages are missing)",
@@ -33,6 +34,7 @@ const MESSAGES: Readonly<Record<DeckErrorCode, string>> = {
 	notContainer: "This is a zip file but not a DeckJSON container (deck.json is missing)",
 	openDeck: "This is an OpenDeck .deck (its manifest only has an entry pointing to {0}). DeckJSON reads a pages array; the two are not compatible.",
 	missingAsset: "The container is missing the asset file {0}",
+	tooLarge: "This file unpacks to more than {0}, so it was not opened (a damaged or hostile file can be small on disk and huge once unpacked)",
 };
 
 export class DeckError extends Error {

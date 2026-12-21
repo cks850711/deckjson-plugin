@@ -30,6 +30,7 @@ const DECK: Readonly<Partial<Record<DeckErrorCode, string>>> = {
 	videoAssetRef: "影片 {0} 的 cover 是資產引用「{1}」，但這份 JSON 不在容器裡——從 .deck 容器裡單獨挖出來的 deck.json 要連同 assets/ 一起開，不能只貼 JSON。",
 	tableShape: "表格 {0} 缺 colW/rowH/cells",
 	imageData: "圖片 {0} 缺 dataUrl",
+	tooLarge: "這個檔案解開後超過 {0}，沒有開啟",
 };
 
 const KIND: Readonly<Record<string, string>> = { image: "圖片", cover: "影片封面", bg: "背景圖" };
