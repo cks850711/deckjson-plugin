@@ -101,6 +101,11 @@ export class EditorTab {
 		if ((await this.doc?.externalChange()) === "reload") await this.open();
 	}
 
+	/** The tab's window is closing: whatever is being asked about the file is answered by nobody (deck-doc.ts). */
+	abandonQuestions(): void {
+		this.doc?.abandon();
+	}
+
 	/** Before the tab goes away or shows another file: brings the working copy up to date. Call it before close(). */
 	async shutdown(): Promise<void> {
 		/* Not waiting for `pending`: it may be a question the person has not answered, and ending the doc is what makes its answer count for nothing. */

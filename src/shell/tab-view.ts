@@ -36,6 +36,10 @@ export function tabView(api: ObsidianApi, viewType: string) {
 		private disposeServices: (() => void) | null = null;
 		private readonly idPrefix = `deckjson-v${LOAD_TAG}-${String(++viewsMade)}`;
 
+		abandonServices(): void {
+			this.disposeServices?.();
+		}
+
 		/** Reads `file` into the view's editor, making the editor tab the first time. */
 		protected async showDeck(file: TFile): Promise<void> {
 			if (!this.tab) {

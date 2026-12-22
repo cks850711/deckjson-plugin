@@ -12,8 +12,9 @@
  *  - Showing the same file again (Obsidian updates a leaf's state that way) is not leaving.
  *  - If Obsidian ever closes tabs some other way, nothing asks and the tab closes without a question; the unsaved edits
  *    are then in the working copy (deck-doc.ts), so nothing is lost, only the question is.
- *  - A pop-out window being closed detaches its tabs and then closes the window whatever the answer was; the same
- *    holds: the edits stay in the working copy.
+ *  - A pop-out window being closed is taken out of the workspace first, then its tabs are detached, then the window is
+ *    closed whatever those calls did (Obsidian 1.13.7). A question would be left in a closed window, so none is asked:
+ *    the tab is let go, the open questions of the tab are ended, and the edits stay in the working copy.
  *
  * It does not import Obsidian: the leaf is described by what it is used for here. */
 
@@ -34,6 +35,10 @@ export interface LeaveOwner {
 	path(): string | null;
 	/** Asks the person; true when leaving may go ahead (the edits were saved or given up). */
 	confirmLeave(): Promise<boolean>;
+	/** True when the leaf is out of the workspace already, so its window is closing and it cannot stay. */
+	isGone?(): boolean;
+	/** Ends what is still being asked for this tab, without counting any answer. */
+	abandon?(): void;
 	/** Null unless what the leaf is to show belongs in another tab (one-tab.ts); then true once that tab was shown,
 	 *  and the leaf is not left at all. */
 	jumpInstead?(state: { type?: string; state?: unknown }): Promise<boolean> | null;
@@ -59,7 +64,10 @@ export function guardLeaf(leaf: GuardedLeaf, owner: LeaveOwner): () => void {
 	};
 	const needsAsking = (): boolean => owner.isCurrent() && owner.hasUnsaved();
 	const guardedDetach = (): void => {
-		if (!needsAsking()) {
+		const gone = owner.isCurrent() && (owner.isGone?.() ?? false);
+		/* Before detach(): an answer that arrives from here on counts for nothing. */
+		if (gone) owner.abandon?.();
+		if (gone || !needsAsking()) {
 			detach();
 			return;
 		}

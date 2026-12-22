@@ -45,7 +45,6 @@ export interface Restore {
 export const LOOK_MS = 300;
 export const COPY_MS = 2000;
 
-
 export class DeckDoc {
 	/** The deck as it was loaded or last saved, a copy of its own; null before that. */
 	private baseline: unknown = null;
@@ -380,6 +379,9 @@ export class DeckDoc {
 			console.error("[deckjson] cannot remove the working copy", e);
 		}
 	}
+
+	/** Answers from now on are dropped (a closed window's too): a restore stays offered, an outside change unseen. */
+	abandon = (): void => void this.turn++;
 
 	/** The tab goes away (or shows another file): the working copy is brought up to date, once, and the timers stop. */
 	async shutdown(): Promise<void> {

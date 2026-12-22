@@ -1,7 +1,7 @@
 /* What a deck view does for T03, apart from the dialogs themselves: guards the tab's leaf against closing with unsaved
  * edits (leave-guard.ts) and tells the tab when the vault says its file was modified. A host without `register` or a
  * vault without events (a test DOM) simply gets neither. */
-import type { TFile, Vault } from "obsidian";
+import type { TFile, Vault, Workspace, WorkspaceLeaf } from "obsidian";
 import type { EditorTab } from "./editor-tab";
 import { guardLeaf, type GuardedLeaf } from "./leave-guard";
 import type { DeckTabs, TabLeaf } from "./one-tab";
@@ -9,11 +9,24 @@ import type { DeckTabs, TabLeaf } from "./one-tab";
 /** The part of the Obsidian view this uses. */
 export interface GuardHost {
 	readonly leaf: GuardedLeaf;
-	readonly app: { vault: Partial<Pick<Vault, "on">> };
+	readonly app: { vault: Partial<Pick<Vault, "on">>; workspace?: Partial<Pick<Workspace, "iterateAllLeaves">> };
 	readonly file: TFile | null;
 	readonly tab: EditorTab | null;
+	/** Ends the questions and file windows the tab's services still wait for. */
+	abandonServices?(): void;
 	register?(cb: () => void): void;
 	registerEvent?(ref: ReturnType<Vault["on"]>): void;
+}
+
+/* Whether the leaf is still in one of the windows' trees; true when that cannot be told. */
+function inWorkspace(host: GuardHost, leaf: GuardedLeaf): boolean {
+	const ws = host.app.workspace;
+	if (!ws?.iterateAllLeaves) return true;
+	let found = false;
+	ws.iterateAllLeaves((each: WorkspaceLeaf) => {
+		if ((each as unknown) === leaf) found = true;
+	});
+	return found;
 }
 
 export function installGuards(host: GuardHost, tabs?: DeckTabs): void {
@@ -24,6 +37,11 @@ export function installGuards(host: GuardHost, tabs?: DeckTabs): void {
 			hasUnsaved: () => host.tab?.hasUnsaved ?? false,
 			path: () => host.file?.path ?? null,
 			confirmLeave: () => host.tab?.confirmLeave() ?? Promise.resolve(true),
+			isGone: () => !inWorkspace(host, leaf),
+			abandon: () => {
+				host.tab?.abandonQuestions();
+				host.abandonServices?.();
+			},
 			jumpInstead: (state) => tabs?.jump(leaf as unknown as TabLeaf, { type: state.type ?? "", state: state.state }) ?? null,
 		}));
 	}

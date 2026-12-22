@@ -5,6 +5,9 @@
  *  - Every way a dialog can end (a button, Escape, the close button, a press outside, the window
  *    closing, the tab or the plugin going away) ends the promise with a value: the button's key, or
  *    the `dismiss` key. No promise is left waiting.
+ *  - A window that closes takes its question with it: the Modal is closed, which also gives back the
+ *    keyboard. Obsidian does that only for the window the Modal was opened in; for one moved to another
+ *    window (below) its key scope would stay on the first one, and no key would work there.
  *  - The dialog is drawn in the window the tab is in. Obsidian opens a Modal in the active window,
  *    which is not the tab's window when the tab was dragged into a pop-out window and the main window
  *    was the last one used; then the dialog is moved to the tab's document.
@@ -102,7 +105,8 @@ export class Dialogs {
 	private show<K extends string>(where: Where, spec: AskSpec<K>): Promise<Answer<K>> {
 		return new Promise((resolve) => {
 			const dismissed: Answer<K> = { key: spec.dismiss, text: "" };
-			if (this.stopped || where.signal?.aborted) {
+			const win = where.doc.defaultView;
+			if (this.stopped || where.signal?.aborted || !win || win.closed) {
 				resolve(dismissed);
 				return;
 			}
@@ -115,6 +119,7 @@ export class Dialogs {
 				settled = true;
 				this.open.delete(close);
 				where.signal?.removeEventListener("abort", close);
+				win.removeEventListener("pagehide", close);
 				resolve(picked ?? dismissed);
 			};
 			try {
@@ -122,6 +127,7 @@ export class Dialogs {
 				modal.onClose = finish;
 				this.open.add(close);
 				where.signal?.addEventListener("abort", close, { once: true });
+				win.addEventListener("pagehide", close, { once: true });
 				const focus = fill(modal, spec, (a) => ((picked = a), modal?.close()));
 				place(modal, where.doc);
 				focus();
