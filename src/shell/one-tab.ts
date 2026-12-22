@@ -71,6 +71,9 @@ export class DeckTabs {
 	private readonly waiting = new Set<DeckTabView>();
 	/** Leaves in the middle of being given a deck. */
 	private readonly arriving = new Map<TabLeaf, string>();
+	/** How often each leaf has been asked to show something. Going to another tab takes a while (a deferred tab
+	 *  loads), and a leaf asked for something else meanwhile is that request's, not ours to close or fill. */
+	private readonly asked = new WeakMap<TabLeaf, number>();
 
 	constructor(
 		private readonly ws: TabWorkspace,
@@ -82,6 +85,8 @@ export class DeckTabs {
 	 *  must then not be given the state. An empty leaf made for the request is closed; a leaf with other content keeps
 	 *  it. False when the tab could not be shown. */
 	jump(leaf: TabLeaf, state: TabState): Promise<boolean> | null {
+		const turn = (this.asked.get(leaf) ?? 0) + 1;
+		this.asked.set(leaf, turn);
 		try {
 			const path = state.type === this.viewType ? fileOf(state.state) : null;
 			if (path === null || !this.ws.layoutReady || !this.attached(leaf)) return null;
@@ -90,23 +95,27 @@ export class DeckTabs {
 			if (shows && now.type === this.viewType) return null;
 			const owner = this.ownerOf(path, leaf);
 			if (!owner) return null;
-			return this.goTo(owner, leaf, !leaf.pinned && (shows || leaf.view.getViewType() === "empty"));
+			/* A tab is surplus when it was made for this request, and still is after the wait. */
+			const surplus = !leaf.pinned && (shows || leaf.view.getViewType() === "empty");
+			const stillSurplus = () => surplus && !leaf.pinned && (leaf.view.getViewType() === "empty" || fileOf(leaf.getViewState().state) === path);
+			return this.goTo(owner, leaf, stillSurplus, () => this.asked.get(leaf) !== turn);
 		} catch (e) {
 			this.giveUp(e);
 			return null;
 		}
 	}
 
-	/* The other tab is shown before anything is closed, so a failure leaves the request as it was. */
-	private async goTo(owner: Owner, from: TabLeaf, surplus: boolean): Promise<boolean> {
+	/* The other tab is shown before anything is closed, so a failure leaves the request as it was, unless the
+	   leaf has been asked for something newer: then that stays. */
+	private async goTo(owner: Owner, from: TabLeaf, surplus: () => boolean, overtaken: () => boolean): Promise<boolean> {
 		try {
 			await this.show(owner.leaf);
 		} catch (e) {
 			this.giveUp(e);
-			return false;
+			return overtaken();
 		}
 		try {
-			if (surplus) {
+			if (!overtaken() && surplus()) {
 				from.detach();
 				await this.show(owner.leaf);
 			}

@@ -2,10 +2,10 @@
  * the editor holds something different, the working copy of the difference, and saving.
  *
  *  - "Different" is a comparison, not a flag: the deck the editor reports (EditorInstance.currentDeck(), with text
- *    that is still being typed) is turned into JSON and compared with the JSON it had right after it was loaded or
- *    last saved. Opening, paging, selecting and zooming change nothing in it, so they write nothing (F02); undoing
- *    everything back to the saved state is "not different" again. The editor's onChange only says "look again";
- *    saving and closing always look for themselves, so a missed notice cannot lose a change.
+ *    that is still being typed) is compared, as JSON would see it (same-json.ts), with the deck it was right after
+ *    it was loaded or last saved. Opening, paging, selecting and zooming change nothing in it, so they write nothing
+ *    (F02); undoing everything back to the saved state is "not different" again. The editor's onChange only says
+ *    "look again"; saving and closing always look for themselves, so a missed notice cannot lose a change.
  *  - Saving never writes when nothing is different. When something is, it writes the new .deck file, reads the
  *    file back and compares it byte for byte; if the write or the check fails the file is put back as it was and
  *    the person is told, and the edits stay in the tab and in the working copy.
@@ -21,6 +21,8 @@
  * file's last known fingerprint is `knownDiskHash`, `isDirty` says whether there is anything to lose, and
  * `shutdown()` is the one place that keeps or drops the copy when a tab goes away. */
 import { deckToBytes } from "../core/io/container";
+import { sameJson } from "../core/model/same-json";
+import { cloneJson } from "../core/model/util";
 import { keepAside, readCopyDeck } from "./copy-read";
 import type { DocDeps } from "./doc-types";
 import { hashBytes } from "./hash";
@@ -45,15 +47,18 @@ export const COPY_MS = 2000;
 
 
 export class DeckDoc {
-	private baseline: string | null = null;
+	/** The deck as it was loaded or last saved, a copy of its own; null before that. */
+	private baseline: unknown = null;
 	private diskHash = "";
 	private dirty = false;
 	/** The question about a change outside is open: further notices of the same change wait for its answer. */
 	private asking = false;
 	/** A copy found at open is waiting for the person's answer: it must neither be rewritten nor removed. */
 	private holding = false;
-	/** A copy that cannot be read is still in its slot: nothing writes over it or removes it. */
+	/** The slot holds a copy that is not this tab's (one that cannot be read, or another tab's): nothing writes over it or removes it. */
 	private blocked = false;
+	/** Another tab has this deck and keeps its working copy; the person is told at the first change. */
+	private elsewhere = false;
 	/** A copy of this deck may be on disk. */
 	private copyKnown = false;
 	private copyFailedShown = false;
@@ -80,15 +85,16 @@ export class DeckDoc {
 		return this.chain.then(() => undefined);
 	}
 
-	/** The editor was just filled from the file whose bytes these are: from here on "different" means different from this. */
-	begin(bytes: ArrayBuffer): void {
+	/** The editor was just filled from the file whose bytes these are: from here on "different" means different from
+	 *  this. `elsewhere`: another tab has this deck, so this one neither writes nor removes the working copy. */
+	begin(bytes: ArrayBuffer, elsewhere = false): void {
 		this.turn++;
 		this.stopTimers();
 		this.holding = false;
-		this.blocked = false;
+		this.blocked = this.elsewhere = elsewhere;
 		this.copyKnown = false;
 		this.diskHash = hashBytes(bytes);
-		this.baseline = this.serialize();
+		this.baseline = cloneJson(this.read() ?? null);
 		this.setDirty(false);
 	}
 
@@ -163,13 +169,14 @@ export class DeckDoc {
 		this.lookTimer = this.d.timers.set(() => this.look(), LOOK_MS);
 	}
 
-	private serialize(): string | null {
+	/** The deck as the editor holds it now; null when there is no editor, undefined when it cannot be read. */
+	private read(): unknown {
 		try {
 			const ed = this.d.editor();
-			return ed ? JSON.stringify(ed.currentDeck()) : null;
+			return ed ? ed.currentDeck() : null;
 		} catch (e) {
 			console.error("[deckjson] cannot read the deck from the editor", e);
-			return null;
+			return undefined;
 		}
 	}
 
@@ -182,9 +189,9 @@ export class DeckDoc {
 	/** Compares the editor with the saved state, updates the marker and the working copy's timer. */
 	private look(): boolean {
 		this.lookTimer = null;
-		const now = this.serialize();
-		if (now === null || this.baseline === null) return this.dirty;
-		this.setDirty(now !== this.baseline);
+		const now = this.read();
+		if (!now || this.baseline === null) return this.dirty;
+		this.setDirty(!sameJson(now, this.baseline));
 		if (this.holding) return this.dirty;
 		if (this.dirty) this.scheduleCopy();
 		else {
@@ -223,10 +230,11 @@ export class DeckDoc {
 	private async keepCopy(): Promise<void> {
 		const path = this.d.path();
 		const ed = this.d.editor();
-		if (path === null || !ed || this.holding || this.blocked || this.baseline === null) return;
-		const deck = ed.currentDeck();
-		if (JSON.stringify(deck) === this.baseline) return this.dropCopy();
+		if (path === null || !ed || this.holding || this.baseline === null) return;
+		if (this.blocked) return this.tellElsewhere();
 		try {
+			const deck = ed.currentDeck();
+			if (sameJson(deck, this.baseline)) return await this.dropCopy();
 			const bytes = toBuffer(await deckToBytes(deck));
 			await this.d.copies.write({ path, savedAt: this.d.now?.() ?? Date.now(), baseHash: this.diskHash, bytes });
 			this.copyKnown = true;
@@ -236,6 +244,13 @@ export class DeckDoc {
 			if (!this.copyFailedShown) this.d.ui.copyFailed(why(e));
 			this.copyFailedShown = true;
 		}
+	}
+
+	/** Once, when a tab that leaves the copy to another one holds its first change. */
+	private tellElsewhere(): void {
+		if (!this.elsewhere) return;
+		this.elsewhere = false;
+		this.d.ui.copyElsewhere?.();
 	}
 
 	private async dropCopy(): Promise<void> {
@@ -257,9 +272,15 @@ export class DeckDoc {
 	private async doSave(): Promise<SaveResult> {
 		const ed = this.d.editor();
 		if (!ed || this.baseline === null) return "unchanged";
-		const deck = ed.currentDeck();
-		const text = JSON.stringify(deck);
-		if (text === this.baseline) {
+		let deck;
+		try {
+			deck = ed.currentDeck();
+		} catch (e) {
+			console.error("[deckjson] cannot read the deck from the editor", e);
+			this.d.ui.saveFailed(why(e));
+			return "failed";
+		}
+		if (sameJson(deck, this.baseline)) {
 			this.look();
 			return "unchanged";
 		}
@@ -270,7 +291,7 @@ export class DeckDoc {
 			return written;
 		}
 		this.diskHash = written.hash;
-		this.baseline = text;
+		this.baseline = cloneJson(deck);
 		this.setDirty(false);
 		this.look();
 		return "saved";
@@ -278,8 +299,10 @@ export class DeckDoc {
 
 	/** Whether the editor holds something the file does not, looked at now (the marker follows with a delay). */
 	hasChanges(): boolean {
-		const now = this.serialize();
-		return now !== null && this.baseline !== null && now !== this.baseline;
+		const now = this.read();
+		if (now === null || this.baseline === null) return false;
+		/* A deck that cannot be read counts as changed: a question too many is better than edits dropped unasked. */
+		return now === undefined || !sameJson(now, this.baseline);
 	}
 
 	/** The vault says the file was modified. What the tab should do: nothing when the file is what the tab last read or
@@ -340,8 +363,8 @@ export class DeckDoc {
 	async discard(): Promise<void> {
 		this.stopTimers();
 		await this.queue(async () => {
-			const now = this.serialize();
-			if (now !== null) this.baseline = now;
+			const now = this.read();
+			if (now) this.baseline = cloneJson(now);
 			this.setDirty(false);
 			await this.removeCopy();
 		});
@@ -363,9 +386,9 @@ export class DeckDoc {
 		this.stopTimers();
 		await this.queue(async () => {
 			if (this.baseline === null || this.holding) return;
-			const now = this.serialize();
-			if (now === null) return;
-			if (now !== this.baseline) await this.keepCopy();
+			const now = this.read();
+			if (!now) return;
+			if (!sameJson(now, this.baseline)) await this.keepCopy();
 			else if (this.copyKnown) await this.dropCopy();
 		});
 		this.turn++;

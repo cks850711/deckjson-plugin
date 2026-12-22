@@ -60,18 +60,29 @@ export function dehydrate(deck: object): Dehydrated {
 	if (slots.some((s) => !String(s.holder[s.key]).startsWith("data:") && looksLikeAssetRef(String(s.holder[s.key])))) {
 		return { deck: d, assets };
 	}
+	/* A picture used on many pages is decoded and hashed once. Done per use, 40 uses of one 10 MiB
+	   picture took seconds at every save and working copy (measured in Node). */
+	const done = new Map<string, string | null>();
 	for (const s of slots) {
-		const a = canonicalAsset(String(s.holder[s.key]));
-		if (!a) continue;
-		const base = assetHash(a.bytes);
-		let name = `${base}.${a.ext}`;
-		// Same hash, different bytes: number the newcomer instead of overwriting
-		for (let n = 1, prev = assets.get(name); prev && !sameBytes(prev, a.bytes); prev = assets.get(name)) name = `${base}-${n++}.${a.ext}`;
-		assets.set(name, a.bytes);
-		s.holder[s.key] = name;
+		const value = String(s.holder[s.key]);
+		let name = done.get(value);
+		if (name === undefined) done.set(value, (name = addAsset(value, assets)));
+		if (name !== null) s.holder[s.key] = name;
 	}
 	if (assets.size) d.assetMode = "ref";
 	return { deck: d, assets };
+}
+
+/** Puts the bytes of `value` among `assets` and returns their file name; null for a value that stays inline. */
+function addAsset(value: string, assets: Map<string, Uint8Array>): string | null {
+	const a = canonicalAsset(value);
+	if (!a) return null;
+	const base = assetHash(a.bytes);
+	let name = `${base}.${a.ext}`;
+	// Same hash, different bytes: number the newcomer instead of overwriting
+	for (let n = 1, prev = assets.get(name); prev && !sameBytes(prev, a.bytes); prev = assets.get(name)) name = `${base}-${n++}.${a.ext}`;
+	assets.set(name, a.bytes);
+	return name;
 }
 
 /** Reads one asset file as base64, or null when the container has no such file. */

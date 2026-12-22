@@ -2,11 +2,11 @@
  *
  * A copy may hold more than opening a file may unpack (F04): a deck edited past that ceiling cannot be saved, so
  * its copy is the only place those edits are, and reading it back with the file's ceiling would lose them. The
- * copy's ceiling is larger and still finite. The longest string V8 builds is 536,870,888 characters (Node's
- * buffer.constants.MAX_STRING_LENGTH) and a tab turns its whole deck into one string, so what the plugin can write
- * holds under 400 MiB of pictures; 512 MiB reads all of it. Someone who can put another file into the copy folder
- * can also replace the plugin's own code beside it, so this is a guard against damage, not against them. It is
- * only ever used for copies: files, embeds and merges keep the F04 ceilings. */
+ * copy's ceiling is larger and still finite: 512 MiB unpacked, each picture counted once. A deck edited past even
+ * that still gets its copy written; reading it fails, and it is kept aside like any copy that cannot be read.
+ * Someone who can put another file into the copy folder can also replace the plugin's own code beside it, so this
+ * is a guard against damage, not against them. It is only ever used for copies: files, embeds and merges keep the
+ * F04 ceilings. */
 import { deckFromBytes, type OpenLimits } from "../core/io/container";
 import { MIB } from "../core/io/zip-read";
 import { DeckError } from "../core/model/errors";

@@ -44,6 +44,9 @@ export class EditorTab {
 	/** Bumped by every open() and close(): a read or mount that finishes under an old number is dropped. */
 	private turn = 0;
 	private broken = false;
+	/** Whether another tab had the deck when this one first read it. Kept while the tab has this file: reading it
+	 *  again (a change outside) must not take the copy away from the tab that had it first. */
+	private second: boolean | null = null;
 
 	constructor(
 		private readonly root: HTMLElement,
@@ -119,8 +122,9 @@ export class EditorTab {
 			const deck = await deckFromBytes(bytes);
 			if (mine !== this.turn || !(await this.mountDeck(deck, mine))) return;
 			if (this.doc) {
-				this.doc.begin(bytes);
-				this.pending = this.host.hasTwin?.() ? Promise.resolve() : this.offerRestore(mine);
+				const second = (this.second ??= this.host.hasTwin?.() ?? false);
+				this.doc.begin(bytes, second);
+				this.pending = second ? Promise.resolve() : this.offerRestore(mine);
 			}
 		} catch (e) {
 			if (mine !== this.turn) return;
@@ -167,6 +171,7 @@ export class EditorTab {
 	/** Takes the editor away and empties the tab. */
 	close(): void {
 		this.turn++;
+		this.second = null;
 		this.unmount();
 	}
 

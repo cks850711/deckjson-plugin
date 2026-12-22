@@ -20,6 +20,8 @@ export interface DocUi {
 	 *  `over`: the reason is that the deck unpacks to more than this ("256 MiB"), so nothing was written. */
 	saveFailed(reason: string, fileUnsafe?: boolean, over?: string): void;
 	copyFailed(reason: string): void;
+	/** This tab holds a change that no working copy keeps: the copy of this deck is another tab's. */
+	copyElsewhere?(): void;
 	/** The copy found at open cannot be read; `kept` says where it is. */
 	copyUnreadable(kept?: KeptCopy): void;
 	/** True to put the working copy's edits back into the tab, false to throw them away. */

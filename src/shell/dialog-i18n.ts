@@ -20,6 +20,8 @@ export interface DialogStrings {
 	deckSaveFailed(name: string, why: string, fileUnsafe: boolean): string;
 	/** The working copy could not be written. */
 	copyFailed(why: string): string;
+	/** The reason given to copyFailed() by a second tab of one deck, which leaves the copy to the first. */
+	copyInOtherTab: string;
 	copyUnreadable(name: string): string;
 	/** The deck was not written because it would not open: it unpacks to more than `limit` ("256 MiB"). */
 	deckTooLarge(name: string, limit: string): string;
@@ -97,7 +99,8 @@ const EN: DialogStrings = {
 	saveCommand: "Save deck",
 	deckSaveFailed: (name, why, unsafe) => `Could not save “${name}”: ${why}\nYour changes are still in the tab; nothing was lost. Try saving again.${unsafe ? "\nThe file may be damaged: the old content could not be put back either. Copy what you need from this tab before closing it." : ""}`,
 	copyFailed: (why) => `Could not write the working copy: ${why}\nUntil you save, closing the tab or a crash loses your unsaved changes.`,
-	copyUnreadable: (name) => `The unsaved copy left for “${name}” cannot be read and was skipped.`,
+	copyInOtherTab: "this deck is also open in another tab, and the working copy belongs to that tab",
+	copyUnreadable:(name) => `The unsaved copy left for “${name}” cannot be read and was skipped.`,
 	deckTooLarge: (name, limit) => `Could not save “${name}”: it unpacks to more than ${limit} and could not be opened again, so the file was not written.\nYour changes are still in the tab. Use smaller pictures or remove some, then save again.`,
 	copyKeptBody: (name, at) => [
 		`The unsaved changes kept for “${name}” cannot be read (damaged, too large, or not enough memory), so they were not restored.`,
@@ -173,7 +176,8 @@ const ZH: DialogStrings = {
 	saveCommand: "儲存簡報",
 	deckSaveFailed: (name, why, unsafe) => `無法儲存「${name}」：${why}\n改動還留在分頁裡，沒有丟失，請再存一次。${unsafe ? "\n檔案可能已損壞：原本的內容也沒能寫回去。關掉這個分頁之前，請先把需要的內容複製出來。" : ""}`,
 	copyFailed: (why) => `無法寫入工作副本：${why}\n存檔之前，關掉分頁或當機會丟掉未存的改動。`,
-	copyUnreadable: (name) => `「${name}」上次留下的未存副本讀不出來，已略過。`,
+	copyInOtherTab: "這份簡報也開在另一個分頁，工作副本歸那個分頁",
+	copyUnreadable:(name) => `「${name}」上次留下的未存副本讀不出來，已略過。`,
 	deckTooLarge: (name, limit) => `無法儲存「${name}」：簡報解開後超過 ${limit}，存下去會打不開，所以沒有寫入檔案。\n改動還在分頁裡。把圖片換小一點或刪掉一些，再存一次。`,
 	copyKeptBody: (name, at) => [
 		`「${name}」上次留下的未存改動讀不回來（副本損壞、太大，或記憶體不足），所以沒有還原。`,
