@@ -4,6 +4,21 @@ import type { EditorInstance } from "../editor/index";
 import type { DeckLimits, KeptCopy } from "./copy-read";
 import type { CopyStore } from "./working-copy";
 
+/** Quiet time after a change before the tab looks at it, and before the working copy is written. */
+export const LOOK_MS = 300;
+export const COPY_MS = 2000;
+
+export type SaveResult = "saved" | "unchanged" | "cancelled" | "failed";
+
+/** What the tab does about a change of its file outside: nothing, show the file's content again, or go on with its own. */
+export type DiskChange = "ignore" | "reload" | "keep";
+
+/** A working copy the person chose to put back. */
+export interface Restore {
+	readonly deck: unknown;
+	readonly baseHash: string;
+}
+
 export interface DocFile {
 	read(): Promise<ArrayBuffer>;
 	write(bytes: ArrayBuffer): Promise<void>;

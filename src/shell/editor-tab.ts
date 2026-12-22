@@ -106,6 +106,11 @@ export class EditorTab {
 		this.doc?.abandon();
 	}
 
+	/** The app is quitting: the working copy is brought up to date and the tab goes on; null when there is nothing to do. */
+	flushCopy(): Promise<void> | null {
+		return this.doc?.flush() ?? null;
+	}
+
 	/** Before the tab goes away or shows another file: brings the working copy up to date. Call it before close(). */
 	async shutdown(): Promise<void> {
 		/* Not waiting for `pending`: it may be a question the person has not answered, and ending the doc is what makes its answer count for nothing. */

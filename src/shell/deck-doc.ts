@@ -11,8 +11,8 @@
  *    the person is told, and the edits stay in the tab and in the working copy.
  *  - Saving never replaces a file that is not the one the edits were made on without the person saying so: before
  *    the write the file is read again, and if it is not what was last read or written, a question is asked.
- *  - The working copy is written a couple of seconds after the last change, when the tab closes and when the plugin
- *    unloads, and removed when the editor is back to the saved state. It is offered once, when the deck is opened.
+ *  - The working copy is written a couple of seconds after the last change, when the tab closes, the plugin unloads or
+ *    the app quits, and removed when the editor is back to the saved state. It is offered once, when the deck is opened.
  *  - A copy that cannot be read is kept (copy-read.ts): moved out of the way, so that later changes get a copy of
  *    their own, or, when that fails, left where it is with nothing written over it.
  *
@@ -23,27 +23,14 @@
 import { deckToBytes } from "../core/io/container";
 import { sameJson } from "../core/model/same-json";
 import { cloneJson } from "../core/model/util";
-import { keepAside, readCopyDeck } from "./copy-read";
-import type { DocDeps } from "./doc-types";
+import { copyBehind, keepAside, readCopyDeck } from "./copy-read";
+import { COPY_MS, LOOK_MS, type DiskChange, type DocDeps, type Restore, type SaveResult } from "./doc-types";
 import { hashBytes } from "./hash";
 import { toBuffer, why, writeDeck } from "./deck-write";
+import { Turns } from "./turns";
 
-export type { DocDeps, DocFile, DocUi, Timers } from "./doc-types";
-
-export type SaveResult = "saved" | "unchanged" | "cancelled" | "failed";
-
-/** What the tab does about a change of its file outside: nothing, show the file's content again, or go on with its own. */
-export type DiskChange = "ignore" | "reload" | "keep";
-
-/** A working copy the person chose to put back. */
-export interface Restore {
-	readonly deck: unknown;
-	readonly baseHash: string;
-}
-
-/** Quiet time after a change before the tab looks at it, and before the working copy is written. */
-export const LOOK_MS = 300;
-export const COPY_MS = 2000;
+export { COPY_MS, LOOK_MS } from "./doc-types";
+export type { DiskChange, DocDeps, DocFile, DocUi, Restore, SaveResult, Timers } from "./doc-types";
 
 export class DeckDoc {
 	/** The deck as it was loaded or last saved, a copy of its own; null before that. */
@@ -60,11 +47,12 @@ export class DeckDoc {
 	private elsewhere = false;
 	/** A copy of this deck may be on disk. */
 	private copyKnown = false;
+	/** The deck the copy on disk was last written from; null when that is not known. */
+	private copied: unknown = null;
 	private copyFailedShown = false;
 	private lookTimer: unknown = null;
 	private copyTimer: unknown = null;
-	/** Saves and copy writes one after the other, so a copy write cannot land after a save that removed it. */
-	private chain: Promise<unknown> = Promise.resolve();
+	private readonly turns = new Turns();
 	/** Bumped when the tab loads another file or goes away: answers that arrive for an older one are dropped. */
 	private turn = 0;
 
@@ -81,7 +69,7 @@ export class DeckDoc {
 
 	/** Resolves when the saves and working-copy writes started so far are over. */
 	idle(): Promise<void> {
-		return this.chain.then(() => undefined);
+		return this.turns.idle();
 	}
 
 	/** The editor was just filled from the file whose bytes these are: from here on "different" means different from
@@ -92,6 +80,7 @@ export class DeckDoc {
 		this.holding = false;
 		this.blocked = this.elsewhere = elsewhere;
 		this.copyKnown = false;
+		this.copied = null;
 		this.diskHash = hashBytes(bytes);
 		this.baseline = cloneJson(this.read() ?? null);
 		this.setDirty(false);
@@ -195,7 +184,7 @@ export class DeckDoc {
 		if (this.dirty) this.scheduleCopy();
 		else {
 			this.cancelCopy();
-			if (this.copyKnown) void this.queue(() => this.dropCopy());
+			if (this.copyKnown) void this.turns.queue(() => this.dropCopy());
 		}
 		return this.dirty;
 	}
@@ -204,7 +193,7 @@ export class DeckDoc {
 		if (this.copyTimer !== null) this.d.timers.clear(this.copyTimer);
 		this.copyTimer = this.d.timers.set(() => {
 			this.copyTimer = null;
-			void this.queue(() => this.keepCopy());
+			void this.turns.queue(() => this.keepCopy());
 		}, COPY_MS);
 	}
 
@@ -219,12 +208,6 @@ export class DeckDoc {
 		this.lookTimer = null;
 	}
 
-	private queue<T>(run: () => Promise<T>): Promise<T> {
-		const next = this.chain.then(run, run);
-		this.chain = next.then(() => undefined, () => undefined);
-		return next;
-	}
-
 	/** Writes the working copy, or removes it when the editor is back to the saved state. */
 	private async keepCopy(): Promise<void> {
 		const path = this.d.path();
@@ -237,6 +220,7 @@ export class DeckDoc {
 			const bytes = toBuffer(await deckToBytes(deck));
 			await this.d.copies.write({ path, savedAt: this.d.now?.() ?? Date.now(), baseHash: this.diskHash, bytes });
 			this.copyKnown = true;
+			this.copied = deck;
 			this.copyFailedShown = false;
 		} catch (e) {
 			console.error("[deckjson] cannot write the working copy", e);
@@ -258,6 +242,7 @@ export class DeckDoc {
 		try {
 			await this.d.copies.clear(path);
 			this.copyKnown = false;
+			this.copied = null;
 		} catch (e) {
 			console.error("[deckjson] cannot remove the working copy", e);
 		}
@@ -265,7 +250,7 @@ export class DeckDoc {
 
 	/** Writes the tab's deck into the file, if it is different from it. */
 	save(): Promise<SaveResult> {
-		return this.queue(() => this.doSave());
+		return this.turns.queue(() => this.doSave());
 	}
 
 	private async doSave(): Promise<SaveResult> {
@@ -284,7 +269,7 @@ export class DeckDoc {
 			return "unchanged";
 		}
 		this.cancelCopy();
-		const written = await writeDeck({ file: this.d.file, ui: this.d.ui, knownHash: this.diskHash, limits: this.d.limits }, deck);
+		const written = await writeDeck({ file: this.d.file, ui: this.d.ui, turns: this.turns, knownHash: this.diskHash, limits: this.d.limits }, deck);
 		if (typeof written === "string") {
 			this.scheduleCopy();
 			return written;
@@ -311,7 +296,7 @@ export class DeckDoc {
 	async externalChange(): Promise<DiskChange> {
 		const mine = this.turn;
 		if (this.asking) return "ignore";
-		const seen = await this.queue(async () => {
+		const seen = await this.turns.queue(async () => {
 			if (this.baseline === null || this.holding || mine !== this.turn) return null;
 			let hash: string;
 			try {
@@ -333,7 +318,7 @@ export class DeckDoc {
 			this.asking = false;
 		}
 		if (mine !== this.turn) return "ignore";
-		return this.queue(async () => {
+		return this.turns.queue(async () => {
 			if (mine !== this.turn) return "ignore";
 			if (keep) {
 				this.diskHash = seen.hash;
@@ -361,7 +346,7 @@ export class DeckDoc {
 	/** The edits are given up (the person said so): what the editor shows now counts as saved and the working copy goes. */
 	async discard(): Promise<void> {
 		this.stopTimers();
-		await this.queue(async () => {
+		await this.turns.queue(async () => {
 			const now = this.read();
 			if (now) this.baseline = cloneJson(now);
 			this.setDirty(false);
@@ -375,6 +360,7 @@ export class DeckDoc {
 		try {
 			await this.d.copies.clear(path);
 			this.copyKnown = false;
+			this.copied = null;
 		} catch (e) {
 			console.error("[deckjson] cannot remove the working copy", e);
 		}
@@ -383,16 +369,28 @@ export class DeckDoc {
 	/** Answers from now on are dropped (a closed window's too): a restore stays offered, an outside change unseen. */
 	abandon = (): void => void this.turn++;
 
+	/** Writes the working copy if the editor is not at the saved state, removes it if it is. */
+	private async settleCopy(): Promise<void> {
+		if (this.baseline === null || this.holding) return;
+		const now = this.read();
+		if (!now) return;
+		if (!sameJson(now, this.baseline)) await this.keepCopy();
+		else if (this.copyKnown) await this.dropCopy();
+	}
+
+	/** The app is quitting: brings the working copy up to date now, without waiting for a question, and the tab goes on.
+	 *  Null when there is nothing to write or to wait for, so that quitting is not held up. */
+	flush(): Promise<void> | null {
+		const state = { now: this.baseline === null || this.holding ? null : this.read(), baseline: this.baseline, copied: this.copied, onDisk: this.copyKnown, blocked: this.blocked };
+		if (!this.turns.busy && !copyBehind(state)) return null;
+		this.cancelCopy();
+		return this.turns.unheld(() => this.settleCopy());
+	}
+
 	/** The tab goes away (or shows another file): the working copy is brought up to date, once, and the timers stop. */
 	async shutdown(): Promise<void> {
 		this.stopTimers();
-		await this.queue(async () => {
-			if (this.baseline === null || this.holding) return;
-			const now = this.read();
-			if (!now) return;
-			if (!sameJson(now, this.baseline)) await this.keepCopy();
-			else if (this.copyKnown) await this.dropCopy();
-		});
+		await this.turns.queue(() => this.settleCopy());
 		this.turn++;
 		this.baseline = null;
 		this.dirty = false;

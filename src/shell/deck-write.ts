@@ -7,6 +7,7 @@ import { DeckError } from "../core/model/errors";
 import type { DeckLimits } from "./copy-read";
 import type { DocFile, DocUi } from "./doc-types";
 import { hashBytes, sameBytes } from "./hash";
+import type { Turns } from "./turns";
 
 export const why = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 export const toBuffer = (u: Uint8Array): ArrayBuffer => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
@@ -15,6 +16,8 @@ export const toBuffer = (u: Uint8Array): ArrayBuffer => u.buffer.slice(u.byteOff
 export interface WriteDeps {
 	file: DocFile;
 	ui: DocUi;
+	/** The question is put through this, so that what cannot wait for the answer is not held up by it. */
+	turns: Pick<Turns, "ask">;
 	knownHash: string;
 	/** A file is only written when it opens under these (the F04 ceilings unless a test says otherwise). */
 	limits?: DeckLimits | undefined;
@@ -29,7 +32,7 @@ export async function writeDeck(w: WriteDeps, deck: object): Promise<{ hash: str
 		w.ui.saveFailed(why(e));
 		return "failed";
 	}
-	if (hashBytes(before) !== w.knownHash && !(await w.ui.askOverwrite())) return "cancelled";
+	if (hashBytes(before) !== w.knownHash && !(await w.turns.ask(() => w.ui.askOverwrite()))) return "cancelled";
 	let bytes: ArrayBuffer;
 	try {
 		bytes = toBuffer(await deckToBytes(deck));

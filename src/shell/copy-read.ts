@@ -10,6 +10,7 @@
 import { deckFromBytes, type OpenLimits } from "../core/io/container";
 import { MIB } from "../core/io/zip-read";
 import { DeckError } from "../core/model/errors";
+import { sameJson } from "../core/model/same-json";
 import type { CopyStore } from "./working-copy";
 
 export const COPY_LIMITS: OpenLimits = { jsonMax: 512 * MIB, totalMax: 512 * MIB };
@@ -33,6 +34,14 @@ export async function opensAsFile(bytes: ArrayBuffer, limits?: DeckLimits): Prom
 		if (e instanceof DeckError && e.code === "tooLarge") return false;
 		throw e;
 	}
+}
+
+/** Whether the copy on disk is not what bringing it up to date would leave there. `now`: the editor's deck, null when
+ *  the copy is not to be touched; `copied`: what the copy was last written from; `blocked`: the slot is not the tab's. */
+export function copyBehind(s: { now: unknown; baseline: unknown; copied: unknown; onDisk: boolean; blocked: boolean }): boolean {
+	if (!s.now) return false;
+	if (sameJson(s.now, s.baseline)) return s.onDisk;
+	return !s.blocked && !sameJson(s.now, s.copied);
 }
 
 /** Where a copy that could not be read is now. Not `moved`: it is still in its slot and must not be written over. */
