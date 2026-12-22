@@ -186,7 +186,7 @@ const ZH: DialogStrings = {
 	],
 	copyStuckBody: (name, at) => [
 		`「${name}」上次留下的未存改動讀不回來，也沒辦法移到別處保留。`,
-		`為了不蓋掉它（「${at}」），這個分頁暫時不做工作副本：有改動請馬上按 Mod+S 存檔。`,
+		`為了不蓋掉它（「${at}」），這個分頁暫時不做工作副本：有改動請馬上按 Cmd/Ctrl+S 存檔。`,
 		"請把那個檔案複製到安全的地方；它是 zip 檔，裡面有圖片和 deck.json。",
 	],
 	restoreBody: (name, when, stale) => [

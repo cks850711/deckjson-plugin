@@ -53,7 +53,7 @@ describe("F09 the words", () => {
 		ui("zh-TW").copyUnreadable({ at: "rec/copy-1.deck", moved: false });
 		await until(() => FakeModal.made.length === 1);
 		expect(modal().shown.lines.join()).toContain("不做工作副本");
-		expect(modal().shown.lines.join()).toContain("Mod+S");
+		expect(modal().shown.lines.join()).toContain("Cmd/Ctrl+S");
 		modal().close();
 		ui("en").copyUnreadable({ at: "rec/copy-1.deck", moved: false });
 		await until(() => FakeModal.made.length === 2);
