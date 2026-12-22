@@ -1718,6 +1718,13 @@
 .deckjson-editor .dje-chart.dje-chart-moved {
   right: auto;
 }
+/* Never seen: fills the box a floating panel is placed in, to measure it (panel-drag.ts). */
+.deckjson-editor .dje-drag-frame {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
 .deckjson-editor .dje-chart[hidden] {
   display: none;
 }

@@ -5,9 +5,9 @@
  * It is for one chart, remembered as a page id and an element id; selecting something else does not move
  * it, changing the page closes it. It follows the deck: when the chart's option was changed another way
  * (undo) the visual page is drawn again; when the chart or its page is gone the window closes. */
-import { clampPanel } from "../core/model/layers";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
+import { attachPanelDrag, keepPanelInFrame } from "./panel-drag";
 import { fieldChanged, pageClicked } from "./chart-actions";
 import { chartTarget, chartUis, formKey, type ChartTab, type ChartUi } from "./chart-state";
 import { syncCode } from "./palette";
@@ -85,35 +85,6 @@ export function syncChartModal(ed: EditorInstance): void {
 	if (ui.tab === "json") writeMapList(ed, ui);
 }
 
-function attachDrag(ed: EditorInstance, head: HTMLElement, modal: HTMLElement): void {
-	let drag: { id: number; dx: number; dy: number; w: number; h: number } | null = null;
-	ed.listen(head, "pointerdown", (e) => {
-		if (e.button !== 0 || (isElement(e.target) && e.target.closest("button"))) return;
-		const r = modal.getBoundingClientRect();
-		drag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height };
-		/* From here on only left and top place it (the stylesheet's default is right and top). */
-		modal.classList.add("dje-chart-moved");
-		modal.style.left = `${String(r.left)}px`;
-		modal.style.top = `${String(r.top)}px`;
-		try {
-			head.setPointerCapture(e.pointerId);
-		} catch {
-			/* Without capture the drag still works while the pointer stays over the title bar. */
-		}
-	});
-	ed.listen(head, "pointermove", (e) => {
-		if (!drag || e.pointerId !== drag.id) return;
-		const at = clampPanel({ left: e.clientX - drag.dx, top: e.clientY - drag.dy }, { w: drag.w, h: drag.h }, { w: ed.win.innerWidth, h: ed.win.innerHeight });
-		modal.style.left = `${String(at.left)}px`;
-		modal.style.top = `${String(at.top)}px`;
-	});
-	const end = (e: PointerEvent): void => {
-		if (drag && e.pointerId === drag.id) drag = null;
-	};
-	ed.listen(head, "pointerup", end);
-	ed.listen(head, "pointercancel", end);
-}
-
 function build(ed: EditorInstance): ChartUi {
 	const d = ed.doc;
 	const btn = (role: string, text: string, attrs: Record<string, string> = {}, cls = "dje-json-btn"): HTMLButtonElement => h(d, "button", { cls, role, text, attrs: { type: "button", ...attrs } });
@@ -129,7 +100,7 @@ function build(ed: EditorInstance): ChartUi {
 	const modal = h(d, "div", { cls: "dje-chart", role: "chart-modal", attrs: { hidden: "" } }, [head, h(d, "div", { cls: "dje-chart-tabs" }, [tabs.vis, tabs.json]), vis, json, foot]);
 	const ui: ChartUi = { modal, tag, tabs, vis, json, area, maps, apply, target: null, tab: "vis", key: "", palette: null, fields: new Map() };
 	ed.root.appendChild(modal);
-	attachDrag(ed, head, modal);
+	attachPanelDrag(ed, head, modal, "dje-chart-moved");
 	ed.listen(modal, "click", (e) => {
 		const node = isElement(e.target) ? e.target.closest<HTMLElement>("[data-role]") : null;
 		const role = node?.dataset.role;
@@ -161,4 +132,6 @@ export function openChart(ed: EditorInstance, el: { id: string }): void {
 	ui.tag.textContent = ed.t("圖表：{0}", el.id);
 	ui.modal.hidden = false;
 	setTab(ed, ui, "vis");
+	/* After the page is drawn: the window has its height then. */
+	keepPanelInFrame(ed, ui.modal);
 }

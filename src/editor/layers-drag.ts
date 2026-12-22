@@ -3,11 +3,11 @@
  * press is still a click; while dragging, a line on the row under the pointer shows whether the
  * element would go over or under it. Letting go moves the element as one undo step. Listeners are on
  * the list and the title bar, and pointer capture keeps the moves coming when the pointer leaves them.
- * The panel's place is clamped to the window, each side on its own: a panel dragged out of the window
- * could never be got back. */
-import { clampPanel, dropRow, reorderLayer } from "../core/model/layers";
+ * Moving the panel itself is shared with the chart window (panel-drag.ts). */
+import { dropRow, reorderLayer } from "../core/model/layers";
 import type { EditorInstance } from "./instance";
-import { isElement, isNode } from "./realm";
+import { attachPanelDrag } from "./panel-drag";
+import { isElement } from "./realm";
 
 const DRAG_START_PX = 4;
 
@@ -83,46 +83,7 @@ function rowEnd(ed: EditorInstance, e: PointerEvent, cancelled: boolean): void {
 	}
 }
 
-interface PanelDrag {
-	pointerId: number;
-	dx: number;
-	dy: number;
-	w: number;
-	h: number;
-}
-
-function attachPanelMove(ed: EditorInstance, head: HTMLElement, close: HTMLElement): void {
-	let drag: PanelDrag | null = null;
-	const panel = ed.layersState.panel;
-	if (!panel) return;
-	ed.listen(head, "pointerdown", (e) => {
-		if (e.button !== 0 || (isNode(e.target) && close.contains(e.target))) return;
-		const r = panel.getBoundingClientRect();
-		drag = { pointerId: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height };
-		/* From here on only left and top place it (the stylesheet's default is right and top). */
-		panel.classList.add("dje-layers-moved");
-		panel.style.left = `${String(r.left)}px`;
-		panel.style.top = `${String(r.top)}px`;
-		try {
-			head.setPointerCapture(e.pointerId);
-		} catch {
-			/* Without capture the drag still works while the pointer stays over the title bar. */
-		}
-	});
-	ed.listen(head, "pointermove", (e) => {
-		if (!drag || e.pointerId !== drag.pointerId) return;
-		const at = clampPanel({ left: e.clientX - drag.dx, top: e.clientY - drag.dy }, { w: drag.w, h: drag.h }, { w: ed.win.innerWidth, h: ed.win.innerHeight });
-		panel.style.left = `${String(at.left)}px`;
-		panel.style.top = `${String(at.top)}px`;
-	});
-	const end = (e: PointerEvent): void => {
-		if (drag && e.pointerId === drag.pointerId) drag = null;
-	};
-	ed.listen(head, "pointerup", end);
-	ed.listen(head, "pointercancel", end);
-}
-
-export function attachLayersDrag(ed: EditorInstance, head: HTMLElement, list: HTMLElement, close: HTMLElement): void {
+export function attachLayersDrag(ed: EditorInstance, head: HTMLElement, list: HTMLElement): void {
 	ed.listen(list, "pointerdown", (e) => {
 		if (e.button !== 0 || ed.layersState.drag) return;
 		const target = isElement(e.target) ? e.target : null;
@@ -140,5 +101,6 @@ export function attachLayersDrag(ed: EditorInstance, head: HTMLElement, list: HT
 	ed.listen(list, "pointercancel", (e) => {
 		rowEnd(ed, e, true);
 	});
-	attachPanelMove(ed, head, close);
+	const panel = ed.layersState.panel;
+	if (panel) attachPanelDrag(ed, head, panel, "dje-layers-moved");
 }

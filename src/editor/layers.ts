@@ -13,6 +13,7 @@ import type { PageElement } from "../core/model/types";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { attachLayersDrag, endRowDrag, type RowDrag } from "./layers-drag";
+import { keepPanelInFrame } from "./panel-drag";
 import { shapeName } from "./shape-names";
 import { commitTextEdit } from "./text-edit";
 import { isElement } from "./realm";
@@ -109,17 +110,7 @@ export function toggleLayers(ed: EditorInstance): void {
 	ed.layout.toolbar.querySelector('[data-role="layers-toggle"]')?.classList.toggle("dje-on", !p.hidden);
 	if (p.hidden) return;
 	drawLayers(ed);
-	keepInWindow(ed, p);
-}
-
-/** A window that got smaller while the panel was closed must not leave it out of reach. */
-function keepInWindow(ed: EditorInstance, p: HTMLElement): void {
-	if (p.style.left === "") return;
-	const r = p.getBoundingClientRect();
-	const left = Math.max(0, Math.min(ed.win.innerWidth - r.width, r.left));
-	const top = Math.max(0, Math.min(ed.win.innerHeight - r.height, r.top));
-	p.style.left = `${String(left)}px`;
-	p.style.top = `${String(top)}px`;
+	keepPanelInFrame(ed, p);
 }
 
 function pick(ed: EditorInstance, el: PageElement): void {
@@ -159,7 +150,7 @@ export function attachLayers(ed: EditorInstance): void {
 		if (button) flip(ed, el, button.dataset.role === "layer-eye" ? "hidden" : "locked");
 		else pick(ed, el);
 	});
-	attachLayersDrag(ed, head, list, close);
+	attachLayersDrag(ed, head, list);
 }
 
 /** Stops a row drag in progress. */
