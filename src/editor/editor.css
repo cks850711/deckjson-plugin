@@ -560,6 +560,11 @@
   border-top: 1px solid var(--dje-line);
   opacity: 0.6;
 }
+/* Without a tab bar the first heading is the top of the panel: nothing to divide it from. */
+.deckjson-editor .dje-props > .dje-prop-sub:first-child {
+  margin-top: 0;
+  border-top: 0;
+}
 .deckjson-editor .dje-prop-size {
   width: 64px;
   padding: 2px 4px;
