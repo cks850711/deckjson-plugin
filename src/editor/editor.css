@@ -808,7 +808,6 @@
 }
 .deckjson-editor .dje-master-item.dje-on {
   font-weight: 600;
-  color: #c08a33;
 }
 /* Layer panel (K27): floats above the editor at a fixed place in the window, so it can be dragged anywhere
    inside it. The default sits left of the property panel; layers-drag.ts switches to left and top. */
@@ -964,7 +963,12 @@
 }
 .deckjson-editor .dje-font-warn {
   flex: 0 1 auto;
-  color: #e0b34d;
+  color: var(--dje-fg);
+}
+/* Text is in the theme's text colour: written in an amber colour it was unreadable in the light theme. The warning
+   sign alone keeps the warning colour. */
+.deckjson-editor .dje-warn-icon {
+  color: var(--text-warning, #e0b34d);
 }
 .deckjson-editor .dje-break-hint[hidden],
 .deckjson-editor .dje-font-warn[hidden],
@@ -986,7 +990,7 @@
   min-width: 0;
   overflow: hidden;
   font-size: 11px;
-  color: #e0b34d;
+  color: var(--dje-fg);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -1043,12 +1047,18 @@
   flex: none;
   color: var(--dje-dim, var(--dje-fg));
 }
+/* The property panel shows the sign at the start of the sentence under the link field, not on a line of its own
+   beside the field. */
 .deckjson-editor .dje-link-mark {
-  flex: none;
-  color: #e0b34d;
+  display: none;
 }
-.deckjson-editor .dje-link-flag {
-  color: #e0b34d;
+.deckjson-editor .dje-prop-unit.dje-link-flag {
+  color: var(--dje-fg);
+  opacity: 1;
+}
+.deckjson-editor .dje-link-flag::before {
+  content: "⚠ ";
+  color: var(--text-warning, #e0b34d);
 }
 .deckjson-editor .dje-vb {
   min-width: 26px;
@@ -1816,8 +1826,8 @@
   margin-left: 2px;
   padding: 0 3px;
   font-size: 10px;
-  color: #e8b339;
-  border: 1px solid currentColor;
+  color: var(--dje-fg);
+  border: 1px solid var(--text-warning, #e8b339);
   border-radius: 3px;
 }
 .deckjson-editor .dje-chart-note,
@@ -1828,7 +1838,7 @@
   opacity: 0.75;
 }
 .deckjson-editor .dje-chart-lock {
-  color: #e8b339;
+  color: var(--dje-fg);
   opacity: 1;
 }
 /* In the window the palette sits in the flow under its row (the properties panel draws it over the rows). */

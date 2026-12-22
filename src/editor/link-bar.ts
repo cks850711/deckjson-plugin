@@ -10,7 +10,7 @@
  * Counting walks the deck, so it runs after the changes stop (break-hint.ts calls updateLinkBar). */
 import { removeLink, removeRiskLinks, scanLinks, type DroppedLink, type RiskSpot } from "../core/model/link-scan";
 import type { NormalizeReport } from "../core/model/chart";
-import { h } from "./dom";
+import { h, setWarningText } from "./dom";
 import type { EditorInstance } from "./instance";
 import { isElement } from "./realm";
 import { commitTextEdit } from "./text-edit";
@@ -60,7 +60,7 @@ export function updateLinkBar(ed: EditorInstance): void {
 	if (!st || ed.isDestroyed()) return;
 	const kept = scanLinks(ed.deck);
 	const txt = st.skipped ? "" : barText(ed, kept, st.dropped.length);
-	st.text.textContent = txt;
+	setWarningText(ed.doc, st.text, txt);
 	st.bar.hidden = !txt;
 	st.removeAll.hidden = !kept.length;
 	if (!txt) st.list.hidden = true;

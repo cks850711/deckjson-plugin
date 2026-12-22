@@ -10,7 +10,7 @@
  * instead of running on every drag step or key. State is per editor instance, in a WeakMap.
  * The link reminder (S09, link-bar.ts) is in the same row and counted in the same pause. */
 import { breakScan, type BreakSpot } from "../core/model/break-lint";
-import { h } from "./dom";
+import { h, setWarningText } from "./dom";
 import { fontAvailable } from "./env";
 import type { NormalizeReport } from "../core/model/chart";
 import type { EditorInstance } from "./instance";
@@ -60,7 +60,7 @@ function showFonts(ed: EditorInstance, st: HintState): void {
 	const f = ed.deck.fonts;
 	const names = [...new Set([f.ea, f.latin, f.tableLatin])];
 	const missing = names.filter((n) => !fontAvailable(ed.doc, n));
-	st.font.textContent = missing.length ? ed.t("⚠ 本機未安裝 {0}：畫布以替代字體預覽（折行位置可能不同），匯出仍寫原字體名", missing.join(ed.t("、"))) : "";
+	setWarningText(ed.doc, st.font, missing.length ? ed.t("⚠ 本機未安裝 {0}：畫布以替代字體預覽（折行位置可能不同），匯出仍寫原字體名", missing.join(ed.t("、"))) : "");
 	st.font.title = missing.length ? ed.t("安裝該字體、或在「全簡報設定 → 字體」改成本機已有的字體，預覽就會與輸出一致") : "";
 	st.font.hidden = !missing.length;
 }

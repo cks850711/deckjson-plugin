@@ -21,6 +21,13 @@ export function h<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, 
 	return node;
 }
 
+/** Writes a reminder into `node`; a warning sign it begins with goes into a part of its own, which alone has the
+ *  warning colour (editor.css). The text of `node` is `text` either way. */
+export function setWarningText(doc: Document, node: HTMLElement, text: string): void {
+	if (!text.startsWith("⚠")) node.textContent = text;
+	else node.replaceChildren(h(doc, "span", { cls: "dje-warn-icon", text: "⚠" }), doc.createTextNode(text.slice(1)));
+}
+
 /** First node with `data-role` = `role` under `scope`. */
 export function byRole(scope: ParentNode, role: string): HTMLElement | null {
 	return scope.querySelector<HTMLElement>(`[data-role="${role}"]`);
