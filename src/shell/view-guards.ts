@@ -4,6 +4,7 @@
 import type { TFile, Vault } from "obsidian";
 import type { EditorTab } from "./editor-tab";
 import { guardLeaf, type GuardedLeaf } from "./leave-guard";
+import type { DeckTabs, TabLeaf } from "./one-tab";
 
 /** The part of the Obsidian view this uses. */
 export interface GuardHost {
@@ -15,7 +16,7 @@ export interface GuardHost {
 	registerEvent?(ref: ReturnType<Vault["on"]>): void;
 }
 
-export function installGuards(host: GuardHost): void {
+export function installGuards(host: GuardHost, tabs?: DeckTabs): void {
 	const { leaf } = host;
 	if (typeof leaf.detach === "function" && typeof host.register === "function") {
 		host.register(guardLeaf(leaf, {
@@ -23,6 +24,7 @@ export function installGuards(host: GuardHost): void {
 			hasUnsaved: () => host.tab?.hasUnsaved ?? false,
 			path: () => host.file?.path ?? null,
 			confirmLeave: () => host.tab?.confirmLeave() ?? Promise.resolve(true),
+			jumpInstead: (state) => tabs?.jump(leaf as unknown as TabLeaf, { type: state.type ?? "", state: state.state }) ?? null,
 		}));
 	}
 	const { vault } = host.app;

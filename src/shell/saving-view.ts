@@ -10,6 +10,7 @@ import type { EditorTab, TabDocs } from "./editor-tab";
 import { registerSaveKey } from "./editor-keys";
 import { installGuards, type GuardHost } from "./view-guards";
 import type { ShellKit } from "./kit";
+import type { DeckTabs } from "./one-tab";
 import type { CopyStore } from "./working-copy";
 
 export interface SavingApi {
@@ -22,6 +23,8 @@ export interface SavingApi {
 		readonly copies: CopyStore;
 		readonly timers: Timers;
 	};
+	/** Keeps a deck to one tab (F08); without it every opening makes its own. */
+	readonly tabs?: DeckTabs;
 }
 
 /** What the view gives to the tab's saving: the app's vault, the file and window as they are at each call. */
@@ -85,7 +88,7 @@ export function savingView(api: SavingApi, viewType: string) {
 
 		/** T03: asks before this tab is closed or shows another file with unsaved edits; follows changes of the file made outside. */
 		protected registerGuards(): void {
-			if (api.docs && api.kit) installGuards(this as unknown as GuardHost);
+			if (api.docs && api.kit) installGuards(this as unknown as GuardHost, api.tabs);
 		}
 
 		/** What the tab needs to save and keep working copies; `signal` ends the tab's questions when it goes away. */

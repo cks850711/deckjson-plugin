@@ -20,6 +20,9 @@ export interface TabHost {
 	/** Whether this tab's view is the active one: keys and selection changes are only for it. */
 	isActive(): boolean;
 	readFile(): Promise<ArrayBuffer>;
+	/** True when another tab already has this deck (one-tab.ts could not keep it to one): the working copy is that
+	 *  tab's, so this one does not ask about it and cannot throw it away. */
+	hasTwin?(): boolean;
 }
 
 /** What the plugin's settings give the editor. Kept apart from TabHost: the host is everything the tab can
@@ -40,6 +43,7 @@ export class EditorTab {
 	private pending: Promise<void> = Promise.resolve();
 	/** Bumped by every open() and close(): a read or mount that finishes under an old number is dropped. */
 	private turn = 0;
+	private broken = false;
 
 	constructor(
 		private readonly root: HTMLElement,
@@ -48,6 +52,11 @@ export class EditorTab {
 		docs?: TabDocs,
 	) {
 		this.doc = docs ? new DeckDoc({ ...docs, editor: () => this.ed }) : null;
+	}
+
+	/** Whether the tab shows that the deck could not be read, in place of an editor. */
+	get failed(): boolean {
+		return this.broken;
 	}
 
 	/** Resolves when what open() started in the background is over: the question about an unsaved copy, and putting it back. */
@@ -103,6 +112,7 @@ export class EditorTab {
 	 *  message in its place. */
 	async open(): Promise<void> {
 		const mine = ++this.turn;
+		this.broken = false;
 		this.unmount();
 		try {
 			const bytes = await this.host.readFile();
@@ -110,7 +120,7 @@ export class EditorTab {
 			if (mine !== this.turn || !(await this.mountDeck(deck, mine))) return;
 			if (this.doc) {
 				this.doc.begin(bytes);
-				this.pending = this.offerRestore(mine);
+				this.pending = this.host.hasTwin?.() ? Promise.resolve() : this.offerRestore(mine);
 			}
 		} catch (e) {
 			if (mine !== this.turn) return;
@@ -174,6 +184,7 @@ export class EditorTab {
 	}
 
 	private showError(reason: string): void {
+		this.broken = true;
 		const msg = this.root.ownerDocument.createElement("div");
 		msg.className = "deckjson-view-error";
 		msg.textContent = stringsFor(this.host.lang).failed(reason);

@@ -8,12 +8,11 @@
  * passes the real ones. */
 import type { Component, FileView, Plugin, Scope, TFile, WorkspaceLeaf } from "obsidian";
 import { dialogStringsFor } from "./dialog-i18n";
-import { EditorTab, type TabSettings } from "./editor-tab";
 import { registerEditorKeys } from "./editor-keys";
-import { savingView, type SavingApi } from "./saving-view";
+import type { SavingApi } from "./saving-view";
 import type { ShellKit } from "./kit";
-import { editorServices, type TabContext } from "./services";
 import type { SettingsStore } from "./settings";
+import { tabView } from "./tab-view";
 
 export const VIEW_TYPE_DECK = "deckjson-editor";
 export const DECK_EXT = "deck";
@@ -30,19 +29,6 @@ export interface ObsidianApi extends SavingApi {
 	readonly kit?: ShellKit;
 	/** The caller registers the `.deck` extension itself (claim-deck.ts, T06), also taking it from another plugin. */
 	readonly claimsExtension?: boolean;
-}
-
-/* A prefix of its own for each tab's ids; the load tag separates tabs drawn before a reload of the
-   plugin from those drawn after. */
-const LOAD_TAG = Date.now().toString(36);
-let viewsMade = 0;
-
-/* The editor gets an element of its own inside the view's content, so the view's classes and
-   whatever Obsidian puts there stay apart from the editor's. */
-function editorRoot(contentEl: HTMLElement): HTMLElement {
-	const root = contentEl.ownerDocument.createElement("div");
-	contentEl.replaceChildren(root);
-	return root;
 }
 
 /* Obsidian adds onWindowMigrated to every node; a host without it (a test DOM) just never tells the view. */
@@ -86,18 +72,8 @@ class SelectionWatch {
 	}
 }
 
-/* What the editor is mounted with: its start values from the plugin's settings, and the services (the places it reports
-   changes to, and what only the shell can do). `dispose` answers whatever the services still wait for. */
-function tabSettings(store: SettingsStore | undefined, kit: ShellKit | undefined, ctx: TabContext): { prefs: TabSettings; dispose: () => void; signal: () => AbortSignal } | undefined {
-	if (!store && !kit) return undefined;
-	const { services, dispose, signal } = editorServices(store, kit, ctx);
-	return { prefs: { settings: () => store?.editorSettings() ?? {}, services }, dispose, signal };
-}
-
 export function createDeckViewClass(api: ObsidianApi) {
-	return class DeckEditorView extends savingView(api, VIEW_TYPE_DECK) {
-		private disposeServices: (() => void) | null = null;
-		private readonly idPrefix = `deckjson-v${LOAD_TAG}-${String(++viewsMade)}`;
+	return class DeckEditorView extends tabView(api, VIEW_TYPE_DECK) {
 		private readonly selection = new SelectionWatch(this, () => this.contentEl, () => this.tab?.handleSelectionChange());
 
 		constructor(leaf: WorkspaceLeaf) {
@@ -121,34 +97,13 @@ export function createDeckViewClass(api: ObsidianApi) {
 			await super.onLoadFile(file);
 			this.contentEl.classList.add("deckjson-view");
 			this.selection.start();
-			if (!this.tab) {
-				const made = tabSettings(api.settings, api.kit, { doc: () => this.contentEl.ownerDocument, deckPath: () => this.file?.path ?? null });
-				this.disposeServices = made?.dispose ?? null;
-				this.tab = new EditorTab(editorRoot(this.contentEl), {
-					lang: api.getLanguage(),
-					idPrefix: this.idPrefix,
-					isActive: () => this.app.workspace.getActiveViewOfType(DeckEditorView) === this,
-					readFile: () => this.app.vault.readBinary(this.file ?? file),
-				}, made?.prefs, made ? this.docsFor(made.signal) : undefined);
-			}
-			await this.tab.open();
-		}
-
-		override async onUnloadFile(file: TFile): Promise<void> {
-			await this.tab?.shutdown();
-			this.tab?.close();
-			this.disposeServices?.();
-			await super.onUnloadFile(file);
+			/* Another tab has this deck: this one reads nothing, not even the working copy, and is closed (one-tab.ts). */
+			if (!this.tab && api.tabs?.claim(this) === false) return;
+			await this.showDeck(file);
 		}
 
 		override async onClose(): Promise<void> {
 			this.selection.stop();
-			await this.tab?.shutdown();
-			this.tab?.close();
-			this.disposeServices?.();
-			this.disposeServices = null;
-			this.tab = null;
-			this.contentEl.replaceChildren();
 			await super.onClose();
 		}
 	};

@@ -1,4 +1,4 @@
-import { AbstractInputSuggest, FileView, Modal, Notice, Plugin, PluginSettingTab, Scope, Setting, getLanguage } from "obsidian";
+import { AbstractInputSuggest, FileView, Modal, Notice, Plugin, PluginSettingTab, Scope, Setting, WorkspaceLeaf, getLanguage } from "obsidian";
 import { claimDeckFiles } from "./claim-deck";
 import { DeckEmbed } from "./deck-embed";
 import { VIEW_TYPE_DECK, registerDeckView } from "./deck-view";
@@ -7,6 +7,7 @@ import { DrawQueue } from "./draw-queue";
 import { dialogStringsFor } from "./dialog-i18n";
 import { createKit } from "./kit";
 import { startLeftovers } from "./leftover-host";
+import { DeckTabs, interceptOpens } from "./one-tab";
 import { SettingsStore } from "./settings";
 import { createSettingsTabClass } from "./settings-tab";
 import { saveVaultOf } from "./vault-port";
@@ -37,7 +38,13 @@ export default class DeckJsonPlugin extends Plugin {
 		const recoveryDir = `${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/recovery`;
 		const copies = new FolderCopyStore(this.app.vault.adapter, recoveryDir);
 		const timers = { set: (fn: () => void, ms: number) => window.setTimeout(fn, ms), clear: (handle: unknown) => window.clearTimeout(handle as number) };
-		registerDeckView(this, { FileView, Scope, getLanguage, settings, kit, docs: { copies, timers }, claimsExtension: true });
+		/* One tab per deck (F08). This replaces WorkspaceLeaf.setViewState on the class until the plugin unloads: it is
+		   the only point every way of opening passes before the tab's own content is gone (one-tab.ts). */
+		const tabs = new DeckTabs(this.app.workspace, VIEW_TYPE_DECK, (fn) => window.setTimeout(fn, 0));
+		this.register(interceptOpens(WorkspaceLeaf.prototype, tabs));
+		this.registerEvent(this.app.workspace.on("layout-change", () => tabs.sweep()));
+		this.app.workspace.onLayoutReady(() => tabs.sweep());
+		registerDeckView(this, { FileView, Scope, getLanguage, settings, kit, docs: { copies, timers }, tabs, claimsExtension: true });
 		registerExportCommand(this, { FileView, kit }, VIEW_TYPE_DECK);
 		startLeftovers(this, kit, recoveryDir, copies);
 		claimDeckFiles(this, {

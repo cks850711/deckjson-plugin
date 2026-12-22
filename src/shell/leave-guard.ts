@@ -6,6 +6,8 @@
  *
  *  - Only the instance of this leaf is touched, never the prototype, and it is put back when the view unloads, unless
  *    something else wrapped the method since (it is then left alone: undoing someone else's wrapper would remove it).
+ *    A method the leaf had from its class is taken off the instance again, not assigned back: a bound copy would
+ *    keep later hooks on the class (one-tab.ts after a reload of the plugin) away from this leaf.
  *  - One question at a time per leaf: a second `detach()` while the question is open is the same closing, not another.
  *  - Showing the same file again (Obsidian updates a leaf's state that way) is not leaving.
  *  - If Obsidian ever closes tabs some other way, nothing asks and the tab closes without a question; the unsaved edits
@@ -32,10 +34,15 @@ export interface LeaveOwner {
 	path(): string | null;
 	/** Asks the person; true when leaving may go ahead (the edits were saved or given up). */
 	confirmLeave(): Promise<boolean>;
+	/** Null unless what the leaf is to show belongs in another tab (one-tab.ts); then true once that tab was shown,
+	 *  and the leaf is not left at all. */
+	jumpInstead?(state: { type?: string; state?: unknown }): Promise<boolean> | null;
 }
 
 /** Wraps the leaf's `detach` and `setViewState`; the returned function puts them back. */
 export function guardLeaf(leaf: GuardedLeaf, owner: LeaveOwner): () => void {
+	const putBackDetach = putBack(leaf, "detach");
+	const putBackSetViewState = putBack(leaf, "setViewState");
 	const detach = leaf.detach.bind(leaf);
 	const setViewState = leaf.setViewState.bind(leaf);
 	let asking: Promise<boolean> | null = null;
@@ -65,12 +72,23 @@ export function guardLeaf(leaf: GuardedLeaf, owner: LeaveOwner): () => void {
 	const guardedSetViewState: GuardedLeaf["setViewState"] = (state, eState) => {
 		const file = (state.state as { file?: unknown } | undefined)?.file;
 		if (!needsAsking() || file === owner.path()) return setViewState(state, eState);
-		return ask().then((ok) => (ok ? setViewState(state, eState) : undefined));
+		const leave = () => ask().then((ok) => (ok ? setViewState(state, eState) : undefined));
+		const jumped = owner.jumpInstead?.(state);
+		return jumped ? jumped.then((ok) => (ok ? undefined : leave())) : leave();
 	};
 	leaf.detach = guardedDetach;
 	leaf.setViewState = guardedSetViewState;
 	return () => {
-		if (leaf.detach === guardedDetach) leaf.detach = detach;
-		if (leaf.setViewState === guardedSetViewState) leaf.setViewState = setViewState;
+		if (leaf.detach === guardedDetach) putBackDetach();
+		if (leaf.setViewState === guardedSetViewState) putBackSetViewState();
+	};
+}
+
+/** Remembers how `leaf` has the method now; the returned function makes it so again. */
+function putBack(leaf: GuardedLeaf, name: "detach" | "setViewState"): () => void {
+	const own = Object.getOwnPropertyDescriptor(leaf, name);
+	return () => {
+		if (own) Object.defineProperty(leaf, name, own);
+		else Reflect.deleteProperty(leaf, name);
 	};
 }
