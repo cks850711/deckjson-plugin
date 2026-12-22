@@ -12,26 +12,31 @@ const root = resolve(__dirname, "../..");
 const manifest = readFileSync(join(root, "manifest.json"), "utf8");
 const versions = readFileSync(join(root, "versions.json"), "utf8");
 const current = (JSON.parse(manifest) as { version: string }).version;
+const listed = Object.keys(JSON.parse(versions) as object);
+// One patch above the live version: a fixed number would stop being new once the plugin reaches it.
+const next = current.replace(/\d+$/, (n) => String(Number(n) + 1));
 
 describe("W16 version-bump: carryVersion", () => {
 	it("W16 writes the new version into manifest and adds one versions entry with minAppVersion", () => {
-		const out = carryVersion(manifest, versions, "0.2.0");
+		const out = carryVersion(manifest, versions, next);
 		const m = JSON.parse(out.manifest) as Record<string, string>;
 		const v = JSON.parse(out.versions) as Record<string, string>;
-		expect(m.version).toBe("0.2.0");
-		expect(v["0.2.0"]).toBe(m.minAppVersion);
+		expect(m.version).toBe(next);
+		expect(Object.keys(v)).toEqual([...listed, next]);
+		expect(v[next]).toBe(m.minAppVersion);
 		expect(v[current]).toBe(m.minAppVersion);
 	});
 	it("W16 keeps every other manifest field and the two-space layout with a final newline", () => {
 		const before = JSON.parse(manifest) as Record<string, unknown>;
-		const after = JSON.parse(carryVersion(manifest, versions, "0.2.0").manifest) as Record<string, unknown>;
+		const after = JSON.parse(carryVersion(manifest, versions, next).manifest) as Record<string, unknown>;
 		expect({ ...after, version: before.version }).toEqual(before);
 		expect(carryVersion(manifest, versions, current).manifest).toBe(manifest);
 		expect(carryVersion(manifest, versions, current).versions).toBe(versions);
 	});
 	it("W16 records the same entry even when minAppVersion did not move", () => {
-		const a = JSON.parse(carryVersion(manifest, versions, "0.1.1").versions) as Record<string, string>;
-		expect(a["0.1.1"]).toBe(a[current]);
+		const a = JSON.parse(carryVersion(manifest, versions, next).versions) as Record<string, string>;
+		expect(a[next]).toBeTruthy();
+		expect(a[next]).toBe(a[current]);
 	});
 	it("W16 refuses anything that is not x.y.z (a beta never goes into the default branch)", () => {
 		for (const bad of ["0.2.0-beta.1", "v0.2.0", "0.2", "1.0.0+b", "", "01.2.3"])
@@ -45,7 +50,7 @@ describe("W16 version-bump: carryVersion", () => {
 	});
 	it("W16 refuses a manifest without minAppVersion instead of writing undefined", () => {
 		const broken = JSON.stringify({ ...(JSON.parse(manifest) as object), minAppVersion: undefined });
-		expect(() => carryVersion(broken, versions, "0.2.0")).toThrow(/minAppVersion/);
+		expect(() => carryVersion(broken, versions, next)).toThrow(/minAppVersion/);
 	});
 });
 
@@ -64,22 +69,23 @@ describe("W16 version-bump: the script as npm runs it", () => {
 	};
 	it("W16 reads npm_package_version and rewrites both files in the working folder", () => {
 		const dir = setup();
-		run(dir, "0.4.2");
-		expect((JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as { version: string }).version).toBe("0.4.2");
-		expect(Object.keys(JSON.parse(readFileSync(join(dir, "versions.json"), "utf8")) as object)).toEqual([current, "0.4.2"]);
+		run(dir, next);
+		expect((JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as { version: string }).version).toBe(next);
+		expect(Object.keys(JSON.parse(readFileSync(join(dir, "versions.json"), "utf8")) as object)).toEqual([...listed, next]);
 	});
 	it("W16 exits non-zero and writes nothing when not run through npm or given a bad number", () => {
 		const dir = setup();
 		expect(() => run(dir, undefined)).toThrow();
-		expect(() => run(dir, "0.4.2-rc.1")).toThrow();
+		expect(() => run(dir, `${next}-rc.1`)).toThrow();
 		expect(readFileSync(join(dir, "manifest.json"), "utf8")).toBe(manifest);
 		expect(readFileSync(join(dir, "versions.json"), "utf8")).toBe(versions);
 	});
 	it("W16 bumpFiles leaves the manifest version and its versions.json entry in agreement", () => {
 		const dir = setup();
-		bumpFiles(dir, "0.5.0");
+		bumpFiles(dir, next);
 		const m = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as Record<string, string>;
 		const v = JSON.parse(readFileSync(join(dir, "versions.json"), "utf8")) as Record<string, string>;
+		expect(m.version).toBe(next);
 		expect(v[m.version as string]).toBe(m.minAppVersion);
 	});
 });
