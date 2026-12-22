@@ -8,6 +8,8 @@
  *   "manual"   a zoom chosen by hand: the slide stays centred when the window changes, the zoom stays
  *   "fitW"     fit width: when the window changes the zoom is worked out again and the slide centred
  *   "fitH"     the same for the height
+ *   "page"     how a tab opens a deck (openView): the whole slide, the smaller of the two fits and never
+ *              over 100%, followed like a fit until the person chooses something else
  * The reference only works a fit out once; following the window is added here. The editor watches its
  * own scroll area with a ResizeObserver (made from its root's window, never a global).
  *
@@ -20,7 +22,14 @@ import type { EditorInstance } from "./instance";
 import { applyStage } from "./layout";
 import { isElement } from "./realm";
 
-export type ViewMode = "initial" | "manual" | "fitW" | "fitH";
+export type ViewMode = "initial" | "manual" | "fitW" | "fitH" | "page";
+
+/** A view the person chose, for a tab to hand to the next editor it mounts on the same file. */
+export interface ChosenView {
+	mode: "manual" | "fitW" | "fitH";
+	/** In percent. */
+	pct: number;
+}
 
 export interface ViewState {
 	mode: ViewMode;
@@ -94,15 +103,22 @@ function setZoom(ed: EditorInstance, pct: number, mode: ViewMode, anchor = false
 	v.area = areaOf(ed);
 }
 
+/** The zoom of a fit in an area; "page" is the whole slide, not enlarged. */
+function fitOf(mode: "fitW" | "fitH" | "page", area: { w: number; h: number }, stage: { w: number; h: number }): number {
+	const w = fitPercent(area.w, stage.w);
+	const height = fitPercent(area.h, stage.h);
+	if (mode === "page") return Math.min(w, height, 100);
+	return mode === "fitW" ? w : height;
+}
+
 /** Works the zoom out for the fit the view is following, places the slide and centres it. */
 function refit(ed: EditorInstance): void {
 	const v = ed.viewState;
-	if (v.mode !== "fitW" && v.mode !== "fitH") return;
+	if (v.mode === "initial" || v.mode === "manual") return;
 	const { stage } = ed.deck;
 	for (let i = 0; i < SETTLE; i++) {
 		const before = areaOf(ed);
-		const pct = v.mode === "fitW" ? fitPercent(before.w, stage.w) : fitPercent(before.h, stage.h);
-		setZoom(ed, roundZoom(pct) ?? v.pct, v.mode);
+		setZoom(ed, roundZoom(fitOf(v.mode, before, stage)) ?? v.pct, v.mode);
 		const after = areaOf(ed);
 		if (after.w === before.w && after.h === before.h) break;
 	}
@@ -139,6 +155,25 @@ function areaChanged(ed: EditorInstance): void {
 	if (v.mode === "manual") setZoom(ed, v.pct, "manual");
 	else refit(ed);
 	v.area = areaOf(ed);
+}
+
+/** The view the person chose in this editor; null while it is still the one it started with. */
+export function chosenView(ed: EditorInstance): ChosenView | null {
+	const { mode, pct } = ed.viewState;
+	return mode === "initial" || mode === "page" ? null : { mode, pct };
+}
+
+/** Puts a newly mounted editor on the view a tab wants: the one the person had chosen on this file,
+ *  else the whole slide. A tab without a size yet (in the background) is placed when it gets one. */
+export function openView(ed: EditorInstance, chosen: ChosenView | null): void {
+	const v = ed.viewState;
+	v.mode = chosen?.mode ?? "page";
+	v.pct = chosen?.pct ?? v.pct;
+	v.area = { w: 0, h: 0 };
+	ed.zoom = v.pct / 100;
+	applyView(ed);
+	showZoom(ed);
+	areaChanged(ed);
 }
 
 function wheel(ed: EditorInstance, e: WheelEvent): void {

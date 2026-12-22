@@ -124,7 +124,7 @@ export function contentRows(b: Builder, st: PropsState): HTMLElement[] {
 		fieldRow(b, "字級", size, "pt"),
 		fieldRow(b, "行距", numberField(b, "line-spacing", "行距", NUM_FIELDS.lineSpacing, (_s, el) => el.lineSpacing || 1.2), b.ed.t("×字級")),
 		styleButtons(b),
-		...colorRow(b, st, "text-color", "文字", "文字顏色", (s) => s.color),
+		...colorRow(b, st, "text-color", "文字\u0004color", "文字顏色", (s) => s.color),
 		...colorRow(b, st, "text-highlight", "高亮", "高亮", (s) => s.highlight, [none]),
 		segment(b, "text-align", "data-align", [["left", "左"], ["center", "中"], ["right", "右"]], (s, _el, v) => s.align === v),
 		segment(b, "text-valign", "data-valign", [["top", "上"], ["middle", "中"], ["bottom", "下"]], (_s, el, v) => (el.valign || "top") === v),

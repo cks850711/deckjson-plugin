@@ -17,6 +17,7 @@ import type { MountOptions } from "./types";
 export type { EditorDebugState } from "./instance";
 export type { EditorInstance } from "./instance";
 export type { EditorServices, EditorSettings, MountOptions } from "./types";
+export { chosenView, openView, type ChosenView } from "./view";
 
 /** Builds an editor inside `root` (replacing its children) and draws the first page. */
 export async function mount(root: HTMLElement, options: MountOptions): Promise<EditorInstance> {

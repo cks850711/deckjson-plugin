@@ -2,7 +2,9 @@
  * reference implementation's language packs, so a pack can be compared with it line by line and
  * a missing translation shows the source text instead of a blank. `{0}`, `{1}`, ... are arguments.
  * The language is fixed when the instance is created (the shell passes Obsidian's setting); two
- * tabs never share or switch each other's language. */
+ * tabs never share or switch each other's language.
+ * One Chinese word that needs two English ones takes two keys: what follows \u0004 in a key (the
+ * gettext separator) says which meaning it is and is never shown. */
 import { EN } from "./i18n/en";
 
 export type Translate = (key: string, ...args: readonly (string | number)[]) => string;
@@ -29,6 +31,6 @@ export function translator(lang: string | undefined): Translate {
 	const pack = code === "zh" ? undefined : PACKS[code];
 	return (key, ...args) => {
 		const s = pack && Object.prototype.hasOwnProperty.call(pack, key) ? pack[key] : undefined;
-		return fill(s ?? key, args);
+		return fill(s ?? (key.split("\u0004")[0] as string), args);
 	};
 }

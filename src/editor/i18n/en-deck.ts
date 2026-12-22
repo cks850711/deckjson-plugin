@@ -33,7 +33,7 @@ export const EN_DECK: LanguagePack = {
 	"內容": "Text",
 	"固定顯示的文字": "Text to show",
 	"字級": "Size",
-	"文字": "Color",
+	"文字\u0004color": "Color",
 	"首頁不顯示": "Not on the first page",
 	"畫布上的{0}只是預覽，點不到也選不起來，匯出時是 PowerPoint 原生的佔位符。": "The {0} on the canvas is only a preview and cannot be clicked or selected; on export it is a native PowerPoint placeholder.",
 	"切到「母版繼承」之後，位置與字級會改由目的端母版的頁尾決定；畫布上顯示的，是這個檔自己打開時的樣子。": "With “Inherit from master”, the position and size come from the footer of the master it is pasted onto; the canvas shows how this file looks when opened by itself.",

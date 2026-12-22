@@ -7,10 +7,11 @@
  * unsaved edits, saving, and the working copy with its offer to restore when the deck is opened. */
 import { deckFromBytes } from "../core/io/container";
 import type { Deck } from "../core/model/types";
-import { mount, type EditorInstance } from "../editor/index";
+import { chosenView, mount, openView, type ChosenView, type EditorInstance } from "../editor/index";
 import type { EditorServices, EditorSettings } from "../editor/types";
 import { DeckDoc, type DocDeps, type SaveResult } from "./deck-doc";
 import { stringsFor } from "./i18n";
+import { keepClearOfStatusBar, type StatusBarRoom } from "./status-bar-room";
 
 export interface TabHost {
 	/** Obsidian's interface language as its full code (for example "zh-TW"). */
@@ -47,6 +48,10 @@ export class EditorTab {
 	/** Whether another tab had the deck when this one first read it. Kept while the tab has this file: reading it
 	 *  again (a change outside) must not take the copy away from the tab that had it first. */
 	private second: boolean | null = null;
+	/** The zoom or fit the person chose on this file, kept while the editor is mounted again (K30). */
+	private view: ChosenView | null = null;
+	/** Room for Obsidian's status bar over the tab's corner; watched while the tab has an editor. */
+	private room: StatusBarRoom | null = null;
 
 	constructor(
 		private readonly root: HTMLElement,
@@ -149,6 +154,8 @@ export class EditorTab {
 			return false;
 		}
 		this.ed = ed;
+		(this.room ??= keepClearOfStatusBar(this.root)).measure();
+		openView(ed, this.view);
 		return true;
 	}
 
@@ -173,6 +180,9 @@ export class EditorTab {
 		this.turn++;
 		this.second = null;
 		this.unmount();
+		this.view = null;
+		this.room?.stop();
+		this.room = null;
 	}
 
 	/** A key Obsidian's Scope received; true when the editor used it. */
@@ -185,6 +195,7 @@ export class EditorTab {
 	}
 
 	private unmount(): void {
+		if (this.ed) this.view = chosenView(this.ed);
 		this.ed?.destroy();
 		this.ed = null;
 		this.root.replaceChildren();

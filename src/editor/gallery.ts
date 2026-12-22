@@ -88,5 +88,5 @@ export function toggleGallery(ed: EditorInstance): void {
 		...section(ed, ed.t("自訂幾何"), ["custGeom"]),
 	]);
 	ed.gallery = h(ed.doc, "div", { cls: "dje-gallery", role: "shape-gallery" }, [top, body]);
-	ed.root.appendChild(ed.gallery);
+	ed.layout.stagecol.parentElement?.appendChild(ed.gallery);
 }

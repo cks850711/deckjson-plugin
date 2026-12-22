@@ -49,14 +49,14 @@ export function buildLayout(root: HTMLElement, t: Translate): Layout {
 	const outer = h(doc, "div", { cls: "dje-stage-outer" }, [slide]);
 	const scroll = h(doc, "div", { cls: "dje-stage-scroll", role: "stage-scroll" }, [outer]);
 	const viewbar = h(doc, "div", { cls: "dje-viewbar", role: "view-bar" });
-	const stagecol = h(doc, "div", { cls: "dje-stagecol" }, [scroll, viewbar]);
+	const masterBar = buildMasterBar(doc, t);
+	const stagecol = h(doc, "div", { cls: "dje-stagecol" }, [scroll, viewbar, masterBar]);
 	const toolbar = h(doc, "div", { cls: "dje-toolbar", role: "toolbar", attrs: { "aria-label": t("工具列") } });
 	const pages = h(doc, "div", { cls: "dje-pages", role: "page-panel", attrs: { "aria-label": t("頁面清單") } });
 	const props = h(doc, "div", { cls: "dje-props", role: "props", attrs: { "aria-label": t("屬性面板") } });
-	const masterBar = buildMasterBar(doc, t);
 	const masterSlot = h(doc, "div", { cls: "dje-master-slot" });
 	const pageCol = h(doc, "div", { cls: "dje-pagecol" }, [pages, masterSlot]);
-	const main = h(doc, "div", { cls: "dje-main" }, [pageCol, stagecol, props, masterBar]);
+	const main = h(doc, "div", { cls: "dje-main" }, [pageCol, stagecol, props]);
 	root.classList.add(ROOT_CLASS, EDITOR_CLASS);
 	root.replaceChildren(toolbar, main);
 	return { toolbar, pages, scroll, stagecol, viewbar, outer, slide, host, overlay, props, masterFrame, masterSlot, masterBar };

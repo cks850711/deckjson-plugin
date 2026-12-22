@@ -109,12 +109,12 @@ const EN: DialogStrings = {
 	],
 	copyStuckBody: (name, at) => [
 		`The unsaved changes kept for “${name}” cannot be read, and they could not be moved elsewhere.`,
-		`So that they are not overwritten (“${at}”), this tab makes no working copy for now: save with Mod+S as soon as you have changed something.`,
+		`So that they are not overwritten (“${at}”), this tab makes no working copy for now: save with Cmd/Ctrl+S as soon as you have changed something.`,
 		"Copy that file somewhere safe; it is a zip file with the pictures and deck.json inside.",
 	],
 	restoreBody: (name, when, stale) => [
 		`“${name}” has changes that were not saved (kept ${when}).`,
-		"Restore them? They come back marked as unsaved; they go into the file only when you save (Mod+S).",
+		"Restore them? They come back marked as unsaved; they go into the file only when you save (Cmd/Ctrl+S).",
 		...(stale ? ["Note: the file has been changed since then. The restored edits were made on the older content, and saving will ask before it replaces the newer content."] : []),
 	],
 	restoreYes: "Restore",
@@ -191,7 +191,7 @@ const ZH: DialogStrings = {
 	],
 	restoreBody: (name, when, stale) => [
 		`「${name}」有沒存檔的改動（留在 ${when}）。`,
-		"要還原嗎？還原後內容會標成未存檔，按 Mod+S 才會寫進檔案。",
+		"要還原嗎？還原後內容會標成未存檔，按 Cmd/Ctrl+S 才會寫進檔案。",
 		...(stale ? ["注意：檔案在那之後被改過。還原的是在舊內容上做的改動，存檔時會先問你，才會蓋掉較新的內容。"] : []),
 	],
 	restoreYes: "還原",

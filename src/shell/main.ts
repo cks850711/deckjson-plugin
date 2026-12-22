@@ -8,6 +8,7 @@ import { dialogStringsFor } from "./dialog-i18n";
 import { createKit } from "./kit";
 import { startLeftovers } from "./leftover-host";
 import { DeckTabs, interceptOpens } from "./one-tab";
+import { releaseStyles } from "./release-styles";
 import { SettingsStore } from "./settings";
 import { createSettingsTabClass } from "./settings-tab";
 import { saveVaultOf } from "./vault-port";
@@ -17,6 +18,8 @@ const DECK_EXT = "deck";
 
 export default class DeckJsonPlugin extends Plugin {
 	override async onload(): Promise<void> {
+		/* Registered first so that it runs last: after the tabs and embeds that draw slides are gone. */
+		this.register(() => releaseStyles(this.app.workspace));
 		const settings = await SettingsStore.open({
 			load: () => this.loadData() as Promise<unknown>,
 			save: (data) => this.saveData(data),

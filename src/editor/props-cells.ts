@@ -102,7 +102,7 @@ function styleRows(b: Builder, st: PropsState): HTMLElement[] {
 		fieldRow(b, "字級", size, "pt"),
 		fieldRow(b, "行距", numberField(b, "line-spacing", "行距", NUM_FIELDS.lineSpacing, (_s, el) => firstCell(b.ed, el)?.lineSpacing || 1.2), b.ed.t("×字級")),
 		row(b, null, bold("bold", "text-bold", "粗體", "B"), bold("italic", "text-italic", "斜體", "I")),
-		...colorRow(b, st, "text-color", "文字", "文字顏色", (_s, el) => textStyle(b.ed, el).color),
+		...colorRow(b, st, "text-color", "文字\u0004color", "文字顏色", (_s, el) => textStyle(b.ed, el).color),
 		pair(b, "text-align", "data-align", [["left", "左"], ["center", "中"], ["right", "右"]], (c, v) => (c?.align || "left") === v),
 		pair(b, "text-valign", "data-valign", [["top", "上"], ["middle", "中"], ["bottom", "下"]], (c, v) => (c?.valign || "middle") === v),
 		...colorRow(b, st, "fill-color", "底色", "底色", (_s, el) => firstCell(b.ed, el)?.fill ?? undefined, [none]),

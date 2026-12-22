@@ -33,6 +33,7 @@
 }
 .deckjson-editor .dje-toolbar {
   display: flex;
+  flex-wrap: wrap; /* a narrow window has no room for one row: every button stays in reach */
   align-items: center;
   gap: 6px;
   min-height: 40px;
@@ -434,15 +435,17 @@
   z-index: 3;
 }
 /* Shape gallery: a panel under the toolbar, scrolling inside itself. */
+/* Inside the area under the toolbar, so it never covers the buttons, however many rows they take. */
 .deckjson-editor .dje-gallery {
   position: absolute;
-  top: 44px;
+  top: 4px;
   left: 160px;
   z-index: 60;
   display: flex;
   flex-direction: column;
   width: 560px;
-  max-height: 70%;
+  max-width: calc(100% - 168px);
+  max-height: 80%;
   background: var(--dje-panel);
   border: 1px solid var(--dje-line);
   border-radius: 6px;
@@ -509,11 +512,13 @@
 /* Property panel (K14). Buttons are compact so the 220 px panel needs no scrolling for them. */
 .deckjson-editor .dje-props {
   position: relative;
-  padding: 8px;
+  /* The host says how much of the panel lies under Obsidian's status bar; the last row scrolls above it. */
+  padding: 8px 8px calc(8px + var(--dje-under-bar-y, 0px));
   font-size: 12px;
 }
 .deckjson-editor .dje-prop-tabs {
   display: flex;
+  flex-wrap: wrap; /* the English names do not fit one row of the 220 pixel panel */
   gap: 2px;
   margin-bottom: 8px;
   border-bottom: 1px solid var(--dje-line);
@@ -555,9 +560,6 @@
   border-top: 1px solid var(--dje-line);
   opacity: 0.6;
 }
-.deckjson-editor .dje-prop-wide {
-  width: 110px;
-}
 .deckjson-editor .dje-prop-size {
   width: 64px;
   padding: 2px 4px;
@@ -566,12 +568,25 @@
   border: 1px solid var(--dje-line);
   border-radius: 4px;
 }
+/* Text fields and drop-downs: .dje-prop-wide alone loses to the rule above. */
+.deckjson-editor .dje-prop-size.dje-prop-wide {
+  width: 140px;
+}
+/* Obsidian takes the arrow off every select, which then looks like a text field. */
+.deckjson-editor select {
+  appearance: auto;
+}
 .deckjson-editor .dje-prop-unit {
   opacity: 0.6;
 }
 .deckjson-editor .dje-prop-range {
   width: 84px;
   margin: 0;
+}
+/* In Obsidian a slider with tick marks (a list) drew its thumb half below the track. */
+.deckjson-view .deckjson-editor .dje-prop-range[list]::-webkit-slider-container {
+  height: var(--slider-track-height, 4px);
+  min-block-size: 0;
 }
 .deckjson-editor .dje-prop-btn {
   min-width: 28px;
@@ -609,11 +624,13 @@
   opacity: 0.75;
   white-space: nowrap;
 }
+/* Colour chips take a stronger edge than other controls: a black chip on a dark panel (a white one on a
+   light panel) would otherwise have none. */
 .deckjson-editor .dje-prop-swatch {
   width: 36px;
   height: 22px;
   padding: 0;
-  border: 1px solid var(--dje-line);
+  border: 1px solid var(--text-faint, #7a828e);
   border-radius: 4px;
   cursor: pointer;
 }
@@ -688,7 +705,7 @@
   height: 22px;
   min-width: 0;
   padding: 0;
-  border: 1px solid var(--dje-line);
+  border: 1px solid var(--text-faint, #7a828e);
   border-radius: 3px;
   cursor: pointer;
 }
@@ -720,22 +737,27 @@
 .deckjson-editor .dje-master-bar[hidden] {
   display: none;
 }
+/* At the bottom of the canvas's cell, like the popups: above the bar under the canvas, however tall. */
 .deckjson-editor .dje-master-bar {
-  position: absolute;
-  left: 50%;
-  bottom: 18px;
+  position: relative;
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: center;
   z-index: 5;
+  box-sizing: border-box;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 12px;
+  gap: 4px 12px;
   max-width: calc(100% - 40px);
+  margin: 0 20px 8px;
   padding: 7px 8px 7px 14px;
   font-size: 13px;
   color: #fff;
   background: #c08a33;
   border-radius: 7px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
-  transform: translateX(-50%);
 }
 .deckjson-editor .dje-master-text {
   display: flex;
@@ -877,16 +899,19 @@
 /* View bar and grid (K30). The scroll area sits in a column of its own with the view bar docked under it,
    like the status strip under DJA's canvas: the bar never covers the slide, and the area that fit height
    measures is the same height as in DJA. The grid panel opens above the bar. */
+/* The canvas over the bar. The link list and the grid popup share the canvas's cell and sit at its bottom,
+   so they stay above the bar however tall it is. The bar's rules ask for this column's own width. */
 .deckjson-editor .dje-stagecol {
   position: relative;
-  display: flex;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   flex: 1 1 0;
-  flex-direction: column;
   min-width: 0;
   min-height: 0;
+  container-type: inline-size;
 }
 .deckjson-editor .dje-stagecol > .dje-stage-scroll {
-  flex: 1 1 0;
+  grid-area: 1 / 1;
   min-height: 0;
 }
 /* A slide that has been zoomed or fitted is placed by margins inside the scroll content (view.ts), so the
@@ -900,9 +925,10 @@
   flex: none;
   align-items: center;
   justify-content: flex-end;
+  grid-area: 2 / 1;
   gap: 4px;
   height: 28px;
-  padding: 0 10px;
+  padding: 0 calc(10px + var(--dje-under-bar-x, 0px)) 0 10px;
   font-size: 12px;
   background: var(--dje-panel);
   border-top: 1px solid var(--dje-line);
@@ -972,13 +998,15 @@
   cursor: pointer;
 }
 .deckjson-editor .dje-link-list {
-  position: absolute;
-  bottom: 36px;
-  left: 14px;
+  position: relative;
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: start;
   z-index: 40;
   box-sizing: border-box;
+  margin: 0 14px 8px;
   max-width: calc(100% - 28px);
-  max-height: 240px;
+  max-height: min(240px, calc(100% - 16px));
   padding: 6px 8px;
   overflow: auto;
   font-size: 12px;
@@ -1052,11 +1080,17 @@
   display: none;
 }
 .deckjson-editor .dje-gridpop {
-  position: absolute;
-  right: 14px;
-  bottom: 36px;
+  position: relative;
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: end;
   z-index: 40;
-  width: 280px;
+  box-sizing: border-box;
+  width: 300px;
+  max-width: calc(100% - 28px);
+  max-height: calc(100% - 16px);
+  margin: 0 14px 8px;
+  overflow: auto;
   padding: 8px 10px;
   font-size: 12px;
   background: var(--dje-panel);
@@ -1067,6 +1101,41 @@
 .deckjson-editor .dje-gridpop .dje-palette {
   position: static;
   margin: 4px 0;
+}
+/* Narrow enough for "minor lines" and "major lines" to stay on one row of the popup. */
+.deckjson-editor .dje-gridpop .dje-prop-size[type="number"] {
+  width: 56px;
+}
+/* A canvas column under 900 pixels cannot hold the notes and the zoom controls in one row: each note gets
+   a row of its own, with all of its text, and the controls follow on the last one. */
+@container (max-width: 899px) {
+  .deckjson-editor .dje-viewbar {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    height: auto;
+    min-height: 28px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  .deckjson-editor .dje-viewbar > [data-role="link-bar"],
+  .deckjson-editor .dje-viewbar > [data-role="font-warn"],
+  .deckjson-editor .dje-viewbar > [data-role="break-hint"] {
+    flex: 1 1 100%;
+    height: auto;
+    min-height: 20px;
+    justify-content: flex-start;
+    line-height: 1.4;
+    text-align: left;
+    white-space: normal;
+    box-shadow: none;
+  }
+  .deckjson-editor .dje-viewbar > [data-role="link-bar"] {
+    flex-wrap: wrap;
+  }
+  .deckjson-editor .dje-viewbar [data-role="link-bar-text"] {
+    flex: 1 1 100%;
+    white-space: normal;
+  }
 }
 .deckjson-editor .dje-gridpop .dje-prop-check.dje-off {
   opacity: 0.45;
@@ -1596,7 +1665,8 @@
   margin: 2px 0 6px;
 }
 .deckjson-editor .dje-ds-body .dje-prop-wide {
-  width: 200px;
+  width: 300px;
+  max-width: 100%;
 }
 .deckjson-editor .dje-ds-body .dje-prop-size[type="number"] {
   width: 78px;
@@ -1720,7 +1790,7 @@
   width: 24px;
   height: 20px;
   padding: 0;
-  border: 1px solid var(--dje-line);
+  border: 1px solid var(--text-faint, #7a828e);
   border-radius: 4px;
   cursor: pointer;
 }

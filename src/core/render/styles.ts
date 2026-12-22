@@ -100,6 +100,15 @@ function adopt(target: DocumentOrShadowRoot, sheet: CSSStyleSheet): void {
 	target.adoptedStyleSheets = [...target.adoptedStyleSheets, sheet];
 }
 
+/** Takes this copy of the module's sheets out of `win`'s document again. An adopted sheet stays until
+ *  someone removes it, so the host calls this when it unloads. */
+export function releaseSlideStyles(win: Window): void {
+	const sheets = SHEETS.get(win);
+	const doc = win.document;
+	if (!sheets || !Array.isArray(doc.adoptedStyleSheets)) return;
+	doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter((s) => s !== sheets.rules && s !== sheets.fonts);
+}
+
 /* Styles go to the tree the host lives in: the document, or the shadow root an embed may wrap the
    host in (then the rules stay inside it). No <style> element is created and nothing is added
    when the sheets are already adopted. Environments without constructable stylesheets (some test
