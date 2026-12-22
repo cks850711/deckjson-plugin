@@ -44,10 +44,11 @@ describe("K45 help text matches the plugin", () => {
 		expect(found).toEqual([]);
 	});
 
-	it.each(HELP_LANGS)("K45 the %s Saving section says save is Cmd+S or the save command, and that nothing saves by itself", (lang) => {
+	it.each(HELP_LANGS)("K45 the %s Saving section says save is Cmd/Ctrl+S or the save command, and that nothing saves by itself", (lang) => {
 		const { text } = section(lang, SAVE[lang]);
-		expect(text).toContain("Cmd+S");
-		expect(text).not.toContain("Ctrl+S");
+		expect(text).toContain("Cmd/Ctrl+S");
+		/* Neither key alone: the plugin takes Cmd on macOS and Ctrl elsewhere. */
+		expect(text.split("Cmd/Ctrl+S").join("")).not.toMatch(/(?:Cmd|Ctrl)\+S/);
 		expect(text).toContain(lang === "zh" ? "儲存簡報" : "Save deck");
 		expect(text).toMatch(lang === "zh" ? /不會自動存檔/ : /not saved automatically/i);
 	});
@@ -71,7 +72,7 @@ describe("K45 help text matches the plugin", () => {
 	it.each(HELP_LANGS)("K45 the %s limits section is about saving and recovery, not the browser", (lang) => {
 		const { text } = section(lang, LIMITS[lang]);
 		expect(text).toContain("recovery");
-		expect(text).toContain("Cmd+S");
+		expect(text).toContain("Cmd/Ctrl+S");
 	});
 
 	it("K45 the two manuals have the same headings in the same number, and the same number of list items under the three sections", () => {

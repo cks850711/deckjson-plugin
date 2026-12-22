@@ -5,7 +5,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
       <h4>What's on screen</h4>
       <div data-fig="ui-layout"></div>
       <ul>
-        <li><b>Toolbar at the top</b>: insert (text, table, image, shape, chart, video), followed by deck settings, layers, JSON, snapshot and help. Undo and redo are <kbd>Cmd+Z</kbd> and <kbd>Cmd+Shift+Z</kbd>; saving and exporting are not on this toolbar, see “Saving” and “Export behavior” below.</li>
+        <li><b>Toolbar at the top</b>: insert (text, table, image, shape, chart, video), followed by deck settings, layers, JSON, snapshot and help. Undo and redo are <kbd>Cmd/Ctrl+Z</kbd> and <kbd>Cmd/Ctrl+Shift+Z</kbd>; saving and exporting are not on this toolbar, see “Saving” and “Export behavior” below.</li>
         <li><b>Slide list on the left</b>: slide thumbnails you can drag to reorder, with “New slide” and “Master” at the bottom.</li>
         <li><b>Canvas in the middle</b>: the slide itself. Things dragged past the edge stay there, semi-transparent; they don't disappear.</li>
         <li><b>Properties panel on the right</b>: its content follows <b>what you selected</b> — an element shows its settings; with nothing selected it shows the slide's properties.</li>
@@ -13,8 +13,8 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
       </ul>
       <h4>Saving</h4>
       <ul>
-        <li><b>Changes are not saved automatically.</b> They stay in the tab, and a <b>●</b> before the tab title means there are unsaved changes. Press <kbd>Cmd+S</kbd>, or run “Save deck” from the command palette, to write them back to this <code>.deck</code> file; with no changes, nothing is written. If saving fails, a notice says why and your changes stay in the tab.</li>
-        <li><b>Working copy</b>: about 2 seconds after your last change, the plugin keeps a copy of the unsaved changes in its own folder (<code>recovery</code>); your <code>.deck</code> file is not touched. The next time you open that deck, if the copy is still there, you are asked to <b>Restore</b> it or <b>Discard the copy</b>; a restored deck is still marked unsaved, and only <kbd>Cmd+S</kbd> writes it into the file. A successful save clears the copy.</li>
+        <li><b>Changes are not saved automatically.</b> They stay in the tab, and a <b>●</b> before the tab title means there are unsaved changes. Press <kbd>Cmd/Ctrl+S</kbd>, or run “Save deck” from the command palette, to write them back to this <code>.deck</code> file; with no changes, nothing is written. If saving fails, a notice says why and your changes stay in the tab.</li>
+        <li><b>Working copy</b>: about 2 seconds after your last change, the plugin keeps a copy of the unsaved changes in its own folder (<code>recovery</code>); your <code>.deck</code> file is not touched. The next time you open that deck, if the copy is still there, you are asked to <b>Restore</b> it or <b>Discard the copy</b>; a restored deck is still marked unsaved, and only <kbd>Cmd/Ctrl+S</kbd> writes it into the file. A successful save clears the copy.</li>
         <li><b>Closing a tab</b>: with unsaved changes, closing the tab (or opening another file in it) first asks whether to <b>Save</b>, <b>Don't save</b> or cancel; cancel leaves you where you were.</li>
         <li><b>The file changed elsewhere</b>: if another program changes the file while the tab has unsaved changes, you are asked whether to keep your version or load the disk version; and if the file turns out newer than what you opened when you save, you are asked before it is replaced.</li>
       </ul>
@@ -22,7 +22,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
       <div data-fig="edit-select"></div>
       <ul>
         <li><b>One item</b>: just click it. Drag to move (it snaps magnetically near the slide's center lines and edges), resize with the eight handles on the corners and edge midpoints, nudge with the arrow keys (hold <kbd>Shift</kbd> for 10px steps), <kbd>Delete</kbd> removes it, <kbd>Cmd/Ctrl+D</kbd> duplicates it.</li>
-        <li><b>Several items</b>: <kbd>Shift</kbd>- or Cmd-click to add and remove, or drag on empty space to <b>marquee-select</b> — everything the box touches gets selected.</li>
+        <li><b>Several items</b>: <kbd>Shift</kbd>- or <kbd>Cmd/Ctrl</kbd>-click to add and remove, or drag on empty space to <b>marquee-select</b> — everything the box touches gets selected.</li>
         <li>With several selected, dragging a <b>corner</b> scales the whole set proportionally, positions, sizes and text sizes included; dragging the body moves them together. The right panel takes a scale percentage directly and can align them too.</li>
         <li>Objects dragged off the slide don't disappear; they <b>stay there, semi-transparent</b>, ready to be dragged back. That area is just a parking lot: export writes them at their coordinates and gives you a <b>runs off the slide</b> warning.</li>
         <li>Every element except tables has a <b>faint dashed outline</b> showing the box's real size — especially useful for text boxes with no fill, where you otherwise can't tell how big they are.</li>

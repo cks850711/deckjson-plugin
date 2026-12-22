@@ -232,9 +232,9 @@ export const HELP_ZH_B = String.raw`      <h4 data-tab="自訂幾何">自訂幾�
       </ul>
       <h4>存檔與還原</h4>
       <ul class="dim">
-        <li>工作副本放在這台電腦的外掛資料夾（<code>recovery</code>），每份簡報只留最新一份，沒有版本歷史；它是防意外用的，不是備份。重要進度請按 <kbd>Cmd+S</kbd> 存進 <code>.deck</code> 檔，那才是可備份、可轉移、可貼給 AI 的形式。</li>
+        <li>工作副本放在這台電腦的外掛資料夾（<code>recovery</code>），每份簡報只留最新一份，沒有版本歷史；它是防意外用的，不是備份。重要進度請按 <kbd>Cmd/Ctrl+S</kbd> 存進 <code>.deck</code> 檔，那才是可備份、可轉移、可貼給 AI 的形式。</li>
         <li>工作副本寫不進去時會跳通知說明原因，不會靜默失敗；存檔之前關掉分頁或當機，會丟掉未存的改動。</li>
-        <li>匯出不會存檔：匯出之後分頁的 ● 記號照舊，要存仍須按 <kbd>Cmd+S</kbd>。</li>
+        <li>匯出不會存檔：匯出之後分頁的 ● 記號照舊，要存仍須按 <kbd>Cmd/Ctrl+S</kbd>。</li>
       </ul>
       <h4>轉場</h4>
       <ul class="dim">

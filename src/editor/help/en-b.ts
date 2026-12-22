@@ -232,9 +232,9 @@ export const HELP_EN_B = String.raw`      <h4 data-tab="Custom geometry">Custom 
       </ul>
       <h4>Saving and recovery</h4>
       <ul class="dim">
-        <li>The working copy lives in the plugin's folder on this computer (<code>recovery</code>); only the latest copy of each deck is kept, with no version history. It guards against accidents and is not a backup. Press <kbd>Cmd+S</kbd> to put anything important into the <code>.deck</code> file — that is the form you can back up, move and paste to an AI.</li>
+        <li>The working copy lives in the plugin's folder on this computer (<code>recovery</code>); only the latest copy of each deck is kept, with no version history. It guards against accidents and is not a backup. Press <kbd>Cmd/Ctrl+S</kbd> to put anything important into the <code>.deck</code> file — that is the form you can back up, move and paste to an AI.</li>
         <li>If the working copy can't be written, a notice says why instead of failing silently; closing the tab or a crash before you save loses the unsaved changes.</li>
-        <li>Export does not save: after an export the tab's ● mark stays as it was, and saving still takes <kbd>Cmd+S</kbd>.</li>
+        <li>Export does not save: after an export the tab's ● mark stays as it was, and saving still takes <kbd>Cmd/Ctrl+S</kbd>.</li>
       </ul>
       <h4>Transitions</h4>
       <ul class="dim">
