@@ -16,6 +16,7 @@ slide, templates, snapshots and undo.
 
 Click a `.deck` file in the file explorer and it opens in a tab with the slide editor. You can drag
 the tab into its own window; the editor's keys follow it.
+A deck has one tab only: opening it again goes to the tab it is already in.
 
 - **Objects:** text boxes with rich text, shapes (including an editable path editor and a pen),
   tables (paste a table from Excel, PowerPoint, Word or a web page and it stays an editable table),
@@ -127,7 +128,8 @@ A `.deck` file from someone else is treated as data, never as code:
   a custom protocol is handed to the system when it is clicked in PowerPoint. The plugin reminds you
   about these (and about links it removed as scripts): a bar under the canvas counts them when a deck
   is opened and lets you list and remove them, the link field of the panel is marked, and a paste and
-  an export say how many there are. Paths on your own computer are not mentioned.
+  an export say how many there are. A path on your own computer written without a protocol is not
+  mentioned; a local file written as `file:` is.
 
 ## Install
 
@@ -176,6 +178,7 @@ GPL-3.0-or-later. See [LICENSE](LICENSE).
 ### 打開與編輯 `.deck`
 
 在檔案總管點 `.deck` 檔，會在分頁裡以投影片編輯器打開。分頁可以拖成獨立視窗。
+同一份簡報只會開一個分頁，再打開就跳到原本的分頁。
 
 - **物件：** 文字框（含格式）、圖形（含可編輯路徑與鋼筆）、表格（從 Excel、PowerPoint、Word 或網頁
   貼上仍是可編輯的表格）、圖片（可裁切）、圖表、方程式（LaTeX）、影片佔位。
@@ -249,7 +252,8 @@ Obsidian 的按鍵照常。
 - **超連結：** 連結原樣匯出，所以指向檔案的連結只在有那個檔案的電腦上有用，指向別台電腦的檔案
   （`\\伺服器\共用`）或自訂協定的連結，在 PowerPoint 裡點下去會交給系統處理。外掛會提醒這些（以及被當成
   腳本移除的連結）：打開簡報時畫布下方的提示列會寫出各有幾個，可以查看、逐個移除或全部移除；選到帶這類連結的
-  物件時連結欄旁有標記；貼上與匯出完成的通知也會寫出數量。本機路徑不提醒。
+  物件時連結欄旁有標記；貼上與匯出完成的通知也會寫出數量。不帶協定的本機路徑不提醒，用 `file:` 寫的本機
+  檔案會提醒。
 
 ## 安裝
 
