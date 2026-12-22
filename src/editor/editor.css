@@ -936,8 +936,86 @@
   color: #e0b34d;
 }
 .deckjson-editor .dje-break-hint[hidden],
-.deckjson-editor .dje-font-warn[hidden] {
+.deckjson-editor .dje-font-warn[hidden],
+.deckjson-editor .dje-link-bar[hidden],
+.deckjson-editor .dje-link-list[hidden],
+.deckjson-editor .dje-link-btn[hidden] {
   display: none;
+}
+/* The link reminder (S09): the text gives way first (it ends in an ellipsis, the whole sentence is its tooltip),
+   the three buttons keep their size. */
+.deckjson-editor .dje-link-bar {
+  display: inline-flex;
+  flex: 0 1 auto;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+}
+.deckjson-editor .dje-link-text {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  color: #e0b34d;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.deckjson-editor .dje-link-btn,
+.deckjson-editor .dje-link-remove {
+  flex: none;
+  height: 20px;
+  padding: 0 6px;
+  font-size: 11px;
+  color: var(--dje-fg);
+  background: transparent;
+  border: 1px solid var(--dje-line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.deckjson-editor .dje-link-list {
+  position: absolute;
+  bottom: 36px;
+  left: 14px;
+  z-index: 40;
+  box-sizing: border-box;
+  max-width: calc(100% - 28px);
+  max-height: 240px;
+  padding: 6px 8px;
+  overflow: auto;
+  font-size: 12px;
+  background: var(--dje-panel);
+  border: 1px solid var(--dje-line);
+  border-radius: 8px;
+  box-shadow: 0 6px 28px rgba(0, 0, 0, 0.5);
+}
+.deckjson-editor .dje-link-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 0;
+}
+.deckjson-editor .dje-link-page {
+  flex: none;
+  min-width: 52px;
+  color: var(--dje-dim, var(--dje-fg));
+}
+.deckjson-editor .dje-link-url {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.deckjson-editor .dje-link-gone {
+  flex: none;
+  color: var(--dje-dim, var(--dje-fg));
+}
+.deckjson-editor .dje-link-mark {
+  flex: none;
+  color: #e0b34d;
+}
+.deckjson-editor .dje-link-flag {
+  color: #e0b34d;
 }
 .deckjson-editor .dje-vb {
   min-width: 26px;

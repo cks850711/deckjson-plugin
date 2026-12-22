@@ -7,7 +7,9 @@ import { SHADOW_DEF } from "../core/model/constants";
 import { layoutKind, linkText, newShadow, parseLink, shadowValue, type ShadowKey } from "../core/model/layout-props";
 import { NUM_FIELDS, type NumSpec } from "../core/model/text-props";
 import { isSafeUrl } from "../core/model/link-safety";
+import { linkFlag } from "../core/model/link-scan";
 import type { ElementLink, Shadow } from "../core/model/types";
+import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { mutate } from "./props-layout";
 import type { PropsState } from "./props-state";
@@ -32,11 +34,21 @@ function shadowShown(el: Editable, key: ShadowKey): number {
 	return s?.[key] ?? SHADOW_DEF[key];
 }
 
+/** The sentence under the link field for a link that deserves a look (S09); "" for any other. */
+function flagText(b: Builder, el: Editable): string {
+	const flag = linkFlag(linkOf(el));
+	if (flag === "network") return b.ed.t("指向別台電腦上的檔案：Windows 開啟時可能自動送出登入資訊，換一台電腦也多半打不開。連結照原樣保留與匯出。");
+	return flag === "unusual" ? b.ed.t("使用特殊協定：點下去會交給系統裡對應的程式處理，只在裝了該程式的電腦上有用。連結照原樣保留與匯出。") : "";
+}
+
 function linkRows(b: Builder, el: Editable): HTMLElement[] {
+	const why = flagText(b, el);
+	const mark = why ? [h(b.ed.doc, "span", { cls: "dje-link-mark", role: "link-mark", text: "⚠", attrs: { title: why } })] : [];
 	const out = [
 		sub(b, "超連結（整個物件）"),
-		row(b, "連結", textField(b, "object-link", "填網址；或填「#頁碼」跳到本簡報該頁。整個物件變成可點擊。", "https://… 或 #3", (_s, e) => linkText(linkOf(e)))),
+		row(b, "連結", textField(b, "object-link", "填網址；或填「#頁碼」跳到本簡報該頁。整個物件變成可點擊。", "https://… 或 #3", (_s, e) => linkText(linkOf(e))), ...mark),
 	];
+	if (why) out.push(h(b.ed.doc, "div", { cls: "dje-prop-unit dje-link-flag", role: "link-flag", text: why }));
 	if (linkOf(el)) out.push(row(b, "提示", textField(b, "object-link-tip", "PowerPoint 中滑鼠停在物件上顯示的提示文字（OOXML hlinkClick 的 tooltip）", "滑過時顯示（選填）", (_s, e) => linkOf(e)?.tooltip ?? "")));
 	return out;
 }

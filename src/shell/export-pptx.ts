@@ -9,6 +9,7 @@
  * Nothing here writes the deck or changes it: the deck is the copy the tab gives out (currentDeck()). */
 import type { ExportOptions, ExportProblem, ExportResult } from "../core/export/pptx";
 import { exportPptx } from "../core/export/pptx";
+import { countRiskLinks } from "../core/model/link-scan";
 import { dialogStringsFor, type DegradedCounts } from "./dialog-i18n";
 import type { ShellKit } from "./kit";
 import { SaveProblem, safeSaveName, saveIntoVault } from "./save-file";
@@ -59,7 +60,7 @@ export async function exportDeck(job: ExportJob): Promise<"exported" | "failed">
 		const { bytes } = result;
 		const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 		const path = await saveIntoVault(kit.vault, { location: job.setting.exportLocation, folder: job.setting.exportFolder, deckPath: job.deckPath }, safeSaveName(name), data);
-		kit.notice(s.exported(path, degradedCounts(result.problems)));
+		kit.notice(s.exported(path, degradedCounts(result.problems), countRiskLinks(job.deck)));
 		return "exported";
 	} catch (e) {
 		if (!(e instanceof SaveProblem)) console.error(`[deckjson] cannot export ${name}`, e);

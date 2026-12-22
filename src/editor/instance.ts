@@ -145,7 +145,8 @@ export class EditorInstance {
 		this.viewState = newViewState(this.zoom);
 		this.gridState = newGridState(this.settings.grid);
 		this.defaults = { eaFont: defaultEaFont(this.doc) };
-		this.deck = normalizeForView(options.deck, win, { lang: this.envLang, defaults: this.defaults }).deck;
+		const opened = normalizeForView(options.deck, win, { lang: this.envLang, defaults: this.defaults });
+		this.deck = opened.deck;
 		this.pageId = this.deck.pages[0]?.id ?? "";
 		this.layout = buildLayout(root, this.t);
 		buildToolbar(this);
@@ -164,7 +165,7 @@ export class EditorInstance {
 		attachJsonView(this);
 		attachTemplates(this);
 		attachSnapshot(this);
-		attachBreakHint(this);
+		attachBreakHint(this, opened.report);
 		/* A paste goes to the focused node, so the editor has to be able to hold focus itself. */
 		root.tabIndex = -1;
 		this.notifyChange = attachChange(this, options.onChange);

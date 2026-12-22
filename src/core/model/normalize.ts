@@ -5,7 +5,7 @@ import { emptyReport, normMaps, type NormalizeReport } from "./chart";
 import { DATE_DEF, PAGENUM_DEF, TRANSITIONS } from "./constants";
 import { isCssColor } from "./css-color";
 import { DeckError } from "./errors";
-import { stripUnsafeLinks } from "./link-safety";
+import { dropUnsafeLinks } from "./link-scan";
 import { looksLikeAssetRef } from "./normalize-media";
 import { elTypeOk, normEls, type ElementContext } from "./normalize-elements";
 import { FALLBACK_PROFILE_DEFAULTS, normProfile, type ProfileDefaults } from "./profile";
@@ -209,7 +209,8 @@ export function normalizeDeck(input: unknown, options: NormalizeOptions = {}): N
 	// After every element is normalized, so links made from markdown are checked too. Export and
 	// drawing both normalize, so a javascript:, vbscript: or data: link reaches neither.
 	const done = d as unknown as Deck;
-	report.linksDropped = stripUnsafeLinks([...(done.master?.elements ?? []), ...done.pages.flatMap((p) => p.elements)]);
+	report.linksDroppedAt = dropUnsafeLinks(done);
+	report.linksDropped = report.linksDroppedAt.length;
 	return { deck: d as unknown as Deck, report };
 }
 

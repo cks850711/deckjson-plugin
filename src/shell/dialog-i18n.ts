@@ -52,7 +52,7 @@ export interface DialogStrings {
 	/** Another plugin had the `.deck` files (tabs and embeds); this plugin took them over (T06). */
 	takenOver: string;
 	/** The file was written to `path`; when something could not be written as it is, a second line says how many places. */
-	exported(path: string, degraded: DegradedCounts): string;
+	exported(path: string, degraded: DegradedCounts, links?: number): string;
 	exportFailed(name: string, why: string): string;
 	/** The button was pressed while an export was still running. */
 	exportBusy: string;
@@ -124,14 +124,14 @@ const EN: DialogStrings = {
 	leftoverUnreadable: (path) => `The unsaved copy kept for “${path}” cannot be read and was skipped.`,
 	exportCommand: "Export to PowerPoint",
 	takenOver: "DeckJSON now opens and embeds .deck files, which another plugin handled before. They go back to that plugin if this one is disabled.",
-	exported: (path, d) => {
+	exported: (path, d, links = 0) => {
 		const parts = [
 			d.charts ? (d.charts === 1 ? "1 chart became a picture" : `${d.charts} charts became pictures`) : "",
 			d.equations ? (d.equations === 1 ? "1 equation became text" : `${d.equations} equations became text`) : "",
 			d.videos ? (d.videos === 1 ? "1 local video was exported as its cover" : `${d.videos} local videos were exported as their covers`) : "",
 			d.unknown ? (d.unknown === 1 ? "1 unknown element was left out" : `${d.unknown} unknown elements were left out`) : "",
 		].filter((p) => p !== "");
-		return `Exported to ${path}${degradedLine(parts, "Note: ", "; ")}`;
+		return `Exported to ${path}${degradedLine(parts, "Note: ", "; ")}${links ? `\nLinks to a file on another computer or with an unusual protocol: ${String(links)} (exported as they are)` : ""}`;
 	},
 	exportFailed: (name, why) => `Could not export “${name}”: ${why}`,
 	exportBusy: "An export is already running; please wait",
@@ -184,14 +184,14 @@ const ZH: DialogStrings = {
 	leftoverUnreadable: (path) => `「${path}」留下的未存副本讀不出來，已略過。`,
 	exportCommand: "匯出為 PowerPoint",
 	takenOver: "DeckJSON 現在負責開啟與嵌入 .deck 檔，原本是另一個外掛在處理。停用本外掛時會還給對方。",
-	exported: (path, d) => {
+	exported: (path, d, links = 0) => {
 		const parts = [
 			d.charts ? `圖表退成圖片 ${d.charts} 處` : "",
 			d.equations ? `方程式變成文字 ${d.equations} 處` : "",
 			d.videos ? `本機影片只匯出封面 ${d.videos} 處` : "",
 			d.unknown ? `未知元素沒有匯出 ${d.unknown} 處` : "",
 		].filter((p) => p !== "");
-		return `已匯出到「${path}」${degradedLine(parts, "注意：", "；")}`;
+		return `已匯出到「${path}」${degradedLine(parts, "注意：", "；")}${links ? `\n指向別台電腦的檔案或使用特殊協定的連結：${String(links)} 個（照原樣匯出）` : ""}`;
 	},
 	exportFailed: (name, why) => `無法匯出「${name}」：${why}`,
 	exportBusy: "正在匯出，請稍候",

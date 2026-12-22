@@ -7,12 +7,15 @@
  *    may break elsewhere than in PowerPoint; the export still writes the original font name.
  *
  * Counting scans the whole deck, so it waits until the changes stop (each draw restarts the wait)
- * instead of running on every drag step or key. State is per editor instance, in a WeakMap. */
+ * instead of running on every drag step or key. State is per editor instance, in a WeakMap.
+ * The link reminder (S09, link-bar.ts) is in the same row and counted in the same pause. */
 import { breakScan, type BreakSpot } from "../core/model/break-lint";
 import { h } from "./dom";
 import { fontAvailable } from "./env";
+import type { NormalizeReport } from "../core/model/chart";
 import type { EditorInstance } from "./instance";
 import { layerLabel } from "./layers";
+import { attachLinkBar, destroyLinkBar, updateLinkBar } from "./link-bar";
 
 const PAUSE_MS = 300;
 const SHOWN_FRAGMENTS = 3;
@@ -73,6 +76,7 @@ export function updateBreakHint(ed: EditorInstance): void {
 	st.hint.textContent = txt;
 	st.hint.hidden = !txt;
 	showFonts(ed, st);
+	updateLinkBar(ed);
 }
 
 /** Counts after the changes stop; every call restarts the wait. */
@@ -99,7 +103,7 @@ async function nextBreakHint(ed: EditorInstance, st: HintState): Promise<void> {
 	updateBreakHint(ed);
 }
 
-export function attachBreakHint(ed: EditorInstance): void {
+export function attachBreakHint(ed: EditorInstance, opened: NormalizeReport): void {
 	const font = h(ed.doc, "span", { cls: "dje-font-warn", role: "font-warn", attrs: { hidden: "" } });
 	const tip = ed.t("數字與單位、數字範圍、字母接數字、比較符號之間若是一般空白、dash 或連字號，換行時可能被拆到兩行，PowerPoint 裡也一樣。按一下跳到下一個元素。要黏住就把它換成不斷行字元：Cmd/Ctrl+Shift+空白（不斷行空白）、Cmd/Ctrl+Shift+連字號（不斷行連字號）；範圍改寫成「2 至 18」並在「至」兩側用不斷行空白。只是提醒，不改也能匯出。");
 	const hint = h(ed.doc, "button", { cls: "dje-break-hint", role: "break-hint", attrs: { type: "button", hidden: "", title: tip } });
@@ -107,6 +111,7 @@ export function attachBreakHint(ed: EditorInstance): void {
 	const st: HintState = { hint, font, list: [], curId: null, curPage: null, cur: -1, timer: 0 };
 	states.set(ed, st);
 	ed.listen(hint, "click", () => void nextBreakHint(ed, st));
+	attachLinkBar(ed, opened);
 	scheduleBreakHint(ed);
 }
 
@@ -114,4 +119,5 @@ export function destroyBreakHint(ed: EditorInstance): void {
 	const st = states.get(ed);
 	if (st) ed.win.clearTimeout(st.timer);
 	states.delete(ed);
+	destroyLinkBar(ed);
 }

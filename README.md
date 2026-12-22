@@ -124,8 +124,10 @@ A `.deck` file from someone else is treated as data, never as code:
   the web version of DeckJSON writes.
 - **Links:** a link is exported as typed, so one that points at a file only works on a computer
   where that file exists, and one that points at a file on another computer (`\\server\share`) or at
-  a custom protocol is handed to the system when it is clicked in PowerPoint. The plugin does not warn
-  about these yet; check a deck from someone else before you send it on.
+  a custom protocol is handed to the system when it is clicked in PowerPoint. The plugin reminds you
+  about these (and about links it removed as scripts): a bar under the canvas counts them when a deck
+  is opened and lets you list and remove them, the link field of the panel is marked, and a paste and
+  an export say how many there are. Paths on your own computer are not mentioned.
 
 ## Install
 
@@ -245,8 +247,9 @@ Obsidian 的按鍵照常。
   封面。Morph 轉場要 PowerPoint 2019 以後，舊版退成淡出。不是每個功能都在真的 PowerPoint 裡放映過；匯出檔的
   各個部件有和 DeckJSON 網頁版寫出的逐一比對。
 - **超連結：** 連結原樣匯出，所以指向檔案的連結只在有那個檔案的電腦上有用，指向別台電腦的檔案
-  （`\\伺服器\共用`）或自訂協定的連結，在 PowerPoint 裡點下去會交給系統處理。外掛目前不會提醒這些；收到別人的
-  簡報要轉寄之前請先看一眼。
+  （`\\伺服器\共用`）或自訂協定的連結，在 PowerPoint 裡點下去會交給系統處理。外掛會提醒這些（以及被當成
+  腳本移除的連結）：打開簡報時畫布下方的提示列會寫出各有幾個，可以查看、逐個移除或全部移除；選到帶這類連結的
+  物件時連結欄旁有標記；貼上與匯出完成的通知也會寫出數量。本機路徑不提醒。
 
 ## 安裝
 

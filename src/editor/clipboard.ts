@@ -8,6 +8,7 @@
 import { PASTE_OFFSET, elementsToClipboard, pastedCopies, pasteClashes, readClipboard } from "../core/model/clipboard";
 import { clipboardHasTable } from "../core/model/image";
 import { stripUnsafeLinks } from "../core/model/link-safety";
+import { countElementLinks } from "../core/model/link-scan";
 import type { PageElement } from "../core/model/types";
 import { normalizeForView } from "../core/render";
 import { randomId } from "../core/model/util";
@@ -56,8 +57,10 @@ function pasteElements(ed: EditorInstance, els: PageElement[], placed = false): 
 	ed.commitUndo(before);
 	ed.deck = next;
 	stripUnsafeLinks(ed.elements().slice(had));
+	const risky = countElementLinks(ed.elements().slice(had));
 	ed.setSelection(copies.map((c) => c.id));
 	void ed.render();
+	if (risky) ed.services.notify?.(ed.t("貼上的內容帶有指向別台電腦的檔案或使用特殊協定的連結：{0} 個，已照原樣保留。", risky));
 }
 
 export function attachClipboard(ed: EditorInstance): void {

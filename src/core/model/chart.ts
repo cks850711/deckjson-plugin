@@ -17,9 +17,11 @@ export interface NormalizeReport {
 	unknown: { page: number; id: string; type: string }[];
 	/** Hyperlinks dropped because their address is javascript:, vbscript: or data: (S06). */
 	linksDropped: number;
+	/** Where each dropped link was: the page number (0 is the master) and the address as written (S09). */
+	linksDroppedAt: { page: number; url: string }[];
 }
 
-export const emptyReport = (): NormalizeReport => ({ colorFixed: 0, colorBad: [], mapMissing: [], mapNameBad: [], unknown: [], linksDropped: 0 });
+export const emptyReport = (): NormalizeReport => ({ colorFixed: 0, colorBad: [], mapMissing: [], mapNameBad: [], unknown: [], linksDropped: 0, linksDroppedAt: [] });
 
 /** The option inserted for a chart element without one. `months` are the four category labels. */
 export function sampleChart(months: readonly string[]): Rec {

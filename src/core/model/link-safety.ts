@@ -95,29 +95,39 @@ export function isSafeUrl(url: string): boolean {
 	return classifyUrl(url) !== "blocked";
 }
 
-/** Removes a link with an unsafe address from `holder` (the text stays). Slide links have no address. */
-function clean(holder: Rec): boolean {
-	const link = holder.link;
-	if (!isObj(link) || typeof link.url !== "string" || isSafeUrl(link.url)) return false;
-	delete holder.link;
-	return true;
-}
-
 function runsOf(owner: unknown): Rec[] {
 	return isObj(owner) ? arr(owner.runs).filter(isObj) : [];
 }
 
+/** Every place of an element that can carry a link, with a key that names the place inside the
+ *  element: "" is the element itself, "p0.1" the second run of the first paragraph, "c0.1.2" the third
+ *  run of the cell in row 0, column 1. The key only means something for the element as it is. */
+export function linkHolders(el: Rec): { key: string; holder: Rec }[] {
+	const out = [{ key: "", holder: el }];
+	arr(el.paras).forEach((para, i) => runsOf(para).forEach((run, j) => out.push({ key: `p${String(i)}.${String(j)}`, holder: run })));
+	arr(el.cells).forEach((row, r) => arr(row).forEach((cell, c) => runsOf(cell).forEach((run, j) => out.push({ key: `c${String(r)}.${String(c)}.${String(j)}`, holder: run }))));
+	return out;
+}
+
+/** The address of the holder's link, or undefined when it has none (a jump to a page has no address). */
+export function urlOf(holder: Rec): string | undefined {
+	const link = holder.link;
+	return isObj(link) && typeof link.url === "string" ? link.url : undefined;
+}
+
 /** Removes unsafe links from normalized elements, in place: the element's own link, the runs of
- *  its paragraphs and the runs of its table cells. Returns how many were removed. */
-export function stripUnsafeLinks(els: readonly PageElement[]): number {
+ *  its paragraphs and the runs of its table cells. Returns how many were removed; `found` gets the
+ *  address of each one, in order. */
+export function stripUnsafeLinks(els: readonly PageElement[], found?: string[]): number {
 	let removed = 0;
-	const count = (holder: Rec): void => {
-		if (clean(holder)) removed++;
-	};
 	for (const el of els as unknown as Rec[]) {
-		count(el);
-		for (const para of arr(el.paras)) runsOf(para).forEach(count);
-		for (const row of arr(el.cells)) for (const cell of arr(row)) runsOf(cell).forEach(count);
+		for (const { holder } of linkHolders(el)) {
+			const url = urlOf(holder);
+			if (url === undefined || isSafeUrl(url)) continue;
+			delete holder.link;
+			removed++;
+			found?.push(url);
+		}
 	}
 	return removed;
 }

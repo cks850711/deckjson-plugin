@@ -11,6 +11,7 @@
  * place. One listener per event type sits on the panel node and finds the control by its
  * `data-role`. */
 import { layoutKind, isDimUnit } from "../core/model/layout-props";
+import { linkFlag } from "../core/model/link-scan";
 import { isLineEl } from "../core/model/shapes";
 import { panelRun, type PanelRun } from "../core/model/runs";
 import type { EditorInstance } from "./instance";
@@ -47,7 +48,7 @@ function keyOf(ed: EditorInstance, el: Editable, s: PanelRun): string {
 	const many = multiTarget(ed);
 	if (many) return JSON.stringify([multiKey(many), st.dimUnit]);
 	const o = el as { shadow?: unknown; link?: unknown; mode?: unknown };
-	return JSON.stringify([el.id, el.type, shownTab(ed, el), st.palette, st.paletteTab, !!s.outline, !!s.glow, s.bullet?.type ?? "", st.dimUnit, layoutKind(el), !!o.shadow, !!o.link, el.type === "video" ? o.mode : "", shapeKey(el), !!el.groupId, cellKey(ed, el)]);
+	return JSON.stringify([el.id, el.type, shownTab(ed, el), st.palette, st.paletteTab, !!s.outline, !!s.glow, s.bullet?.type ?? "", st.dimUnit, layoutKind(el), !!o.shadow, !!o.link, linkFlag(o.link), el.type === "video" ? o.mode : "", shapeKey(el), !!el.groupId, cellKey(ed, el)]);
 }
 
 function build(ed: EditorInstance, el: Editable, s: PanelRun, tab: PanelTab): PanelSync {
