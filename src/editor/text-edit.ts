@@ -15,7 +15,7 @@ import { noBreakChar, pastedText } from "../core/model/text-input";
 import type { Snapshot } from "../core/model/history";
 import type { Paragraph, PageElement } from "../core/model/types";
 import { cloneJson } from "../core/model/util";
-import { editNode, parasFromDom, readTextSel, styleEmptyParas } from "../core/render/text-dom";
+import { caretPoint, dropPlaceholders, parasFromDom, readTextSel, styleEmptyParas } from "../core/render/text-dom";
 import { commitCellEdit } from "./cell-edit";
 import { carryMoved, formatKey, settleCarry } from "./format";
 import type { EditorInstance } from "./instance";
@@ -90,7 +90,10 @@ export function openTextEdit(ed: EditorInstance): void {
 	styleEmptyParas(root, te.src);
 	root.contentEditable = "true";
 	root.spellcheck = false;
-	for (const mk of Array.from(root.querySelectorAll<HTMLElement>("[data-mk]"))) mk.contentEditable = "false";
+	/* Bullets cannot be edited. The placeholder <br> of an empty paragraph stays an ordinary one: marked as not
+	   editable, Chrome puts the caret behind it when the line below is removed, and what is typed there starts a
+	   second line (Backspace there also left a stray <br> outside every paragraph, where Return did nothing). */
+	for (const mk of Array.from(root.querySelectorAll<HTMLElement>("[data-mk]:not(br)"))) mk.contentEditable = "false";
 	root.focus({ preventScroll: true });
 	if (te.sel) setTextSel(ed, te.sel);
 	else {
@@ -109,8 +112,8 @@ export function readSel(ed: EditorInstance): TextSel | null {
 export function setTextSel(ed: EditorInstance, sel: TextSel): void {
 	const te = ed.textEdit;
 	if (!te?.root) return;
-	const a = editNode(te.root, sel.p0, sel.o0);
-	const b = editNode(te.root, sel.p1, sel.o1);
+	const a = caretPoint(te.root, sel.p0, sel.o0);
+	const b = caretPoint(te.root, sel.p1, sel.o1);
 	const s = ed.viewDoc.getSelection();
 	if (!a || !b || !s) return;
 	const r = ed.viewDoc.createRange();
@@ -147,6 +150,7 @@ export function sync(ed: EditorInstance): void {
 	const el = editEl(ed);
 	if (!te?.root || !el) return;
 	el.paras = parasFromDom(te.root, te.src);
+	dropPlaceholders(te.root);
 	/* K43: a paragraph the browser has just emptied is typed into without a span around the text. */
 	styleEmptyParas(te.root, te.src);
 }

@@ -68,6 +68,23 @@ export function editNode(root: HTMLElement, p: number, o: number): { node: Node;
 	return { node: pdiv, offset: pdiv.childNodes.length };
 }
 
+/** Where to put the caret for a position: editNode(), except that in an empty paragraph it goes in front of the
+ *  placeholder. A browser lays what is typed behind a <br> out on a second line. */
+export function caretPoint(root: HTMLElement, p: number, o: number): { node: Node; offset: number } | null {
+	const at = editNode(root, p, o);
+	const before = at?.node.childNodes[at.offset - 1];
+	return at && before && asEl(before)?.tagName === "BR" && isMark(before) ? { node: at.node, offset: at.offset - 1 } : at;
+}
+
+/** Takes the placeholder out of a paragraph that now has something else to stand on: text, or a <br> of the
+ *  browser's own (Chrome adds one to a paragraph it has just emptied). Left there it is a second line on screen. */
+export function dropPlaceholders(root: HTMLElement): void {
+	for (const div of Array.from(root.querySelectorAll<HTMLElement>("[data-p]"))) {
+		if (!textNodes(div, []).some((t) => t.data) && !div.querySelector("br:not([data-mk])")) continue;
+		for (const mk of Array.from(div.querySelectorAll("br[data-mk]"))) mk.remove();
+	}
+}
+
 /** Gives every paragraph div that holds no text the look of its paragraph's first run: size, color,
  *  weight and the like, as inline style on the div. An empty paragraph is drawn as a bare placeholder
  *  <br>, and the browser puts what is typed there straight into the div (there is no span), so
@@ -146,6 +163,9 @@ function readItems(root: HTMLElement, node: Node, s: Paragraph, styleOf: StyleOf
 	const el = asEl(node);
 	if (el) for (const c of Array.from(el.childNodes)) walk(c);
 	else walk(node);
+	/* A <br> with no text behind it draws no line: it is what Chrome puts into an emptied paragraph. */
+	const tail = items[items.length - 1];
+	if (tail && "br" in tail) items.pop();
 	return { items, last };
 }
 
