@@ -8,15 +8,17 @@ import type { LeftoverUi } from "./leftovers";
 export function leftoverUi(kit: ShellKit, doc: () => Document): LeftoverUi {
 	const strings = () => dialogStringsFor(kit.lang());
 	return {
-		async ask({ path, savedAt, missing }) {
+		async ask({ path, savedAt, missing, tooBig }) {
 			const s = strings();
 			const when = new Date(savedAt).toLocaleString(kit.lang());
+			const gone = () => (tooBig ? s.leftoverTooBigBody(path, when) : s.leftoverMissingBody(path, when));
+			const main = missing ? { key: "recover" as const, label: s.leftoverRecover, cta: true } : { key: "open" as const, label: s.leftoverOpen, cta: true };
 			/* Closing the question without choosing, or the plugin unloading, is "later": the copy stays. */
 			const answer = await kit.dialogs.ask<"open" | "recover" | "discard" | "later">({ doc: doc() }, {
 				title: s.title,
-				body: missing ? s.leftoverMissingBody(path, when) : s.leftoverStaleBody(path, when),
+				body: missing ? gone() : s.leftoverStaleBody(path, when),
 				choices: [
-					missing ? { key: "recover", label: s.leftoverRecover, cta: true } : { key: "open", label: s.leftoverOpen, cta: true },
+					...(missing && tooBig ? [] : [main]),
 					{ key: "discard", label: s.leftoverDiscard, warning: true },
 					{ key: "later", label: s.leftoverLater },
 				],
@@ -24,7 +26,7 @@ export function leftoverUi(kit: ShellKit, doc: () => Document): LeftoverUi {
 			});
 			return answer.key;
 		},
-		unreadable: (path) => kit.notice(strings().leftoverUnreadable(path)),
+		unreadable: (path, at) => kit.notice(strings().leftoverUnreadable(path, at)),
 		recovered: (path) => kit.notice(strings().leftoverRecovered(path)),
 	};
 }

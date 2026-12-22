@@ -21,6 +21,12 @@ export interface DialogStrings {
 	/** The working copy could not be written. */
 	copyFailed(why: string): string;
 	copyUnreadable(name: string): string;
+	/** The deck was not written because it would not open: it unpacks to more than `limit` ("256 MiB"). */
+	deckTooLarge(name: string, limit: string): string;
+	/** Paragraphs shown when the copy found at open cannot be read and was moved to `at`. */
+	copyKeptBody(name: string, at: string): string[];
+	/** The same when it could not be moved: it is still at `at`, and the tab makes no copy meanwhile. */
+	copyStuckBody(name: string, at: string): string[];
 	/** Paragraphs of the question asked when a deck is opened and an unsaved copy of it is found. `when` is a local date and time. */
 	restoreBody(name: string, when: string, stale: boolean): string[];
 	restoreYes: string;
@@ -40,13 +46,15 @@ export interface DialogStrings {
 	leftoverMissingBody(path: string, when: string): string[];
 	/** The same for a copy whose deck has not been opened for a long time. */
 	leftoverStaleBody(path: string, when: string): string[];
+	/** The file is gone and the kept deck is too large to be made into a file that opens. */
+	leftoverTooBigBody(path: string, when: string): string[];
 	leftoverRecover: string;
 	leftoverOpen: string;
 	leftoverDiscard: string;
 	leftoverLater: string;
 	/** A deck was made again from its working copy, at `path`. */
 	leftoverRecovered(path: string): string;
-	leftoverUnreadable(path: string): string;
+	leftoverUnreadable(path: string, at?: string): string;
 	/** Name of the command and the header button that export the deck as a PowerPoint file (F07). */
 	exportCommand: string;
 	/** Another plugin had the `.deck` files (tabs and embeds); this plugin took them over (T06). */
@@ -90,6 +98,17 @@ const EN: DialogStrings = {
 	deckSaveFailed: (name, why, unsafe) => `Could not save “${name}”: ${why}\nYour changes are still in the tab; nothing was lost. Try saving again.${unsafe ? "\nThe file may be damaged: the old content could not be put back either. Copy what you need from this tab before closing it." : ""}`,
 	copyFailed: (why) => `Could not write the working copy: ${why}\nUntil you save, closing the tab or a crash loses your unsaved changes.`,
 	copyUnreadable: (name) => `The unsaved copy left for “${name}” cannot be read and was skipped.`,
+	deckTooLarge: (name, limit) => `Could not save “${name}”: it unpacks to more than ${limit} and could not be opened again, so the file was not written.\nYour changes are still in the tab. Use smaller pictures or remove some, then save again.`,
+	copyKeptBody: (name, at) => [
+		`The unsaved changes kept for “${name}” cannot be read (damaged, too large, or not enough memory), so they were not restored.`,
+		`That copy is kept at “${at}”. Later changes do not overwrite it; they get a copy of their own.`,
+		"To get its content back, find it with your computer's file manager (the settings folder is hidden) and copy it into the vault to open it. If it does not open, it is a zip file: unpack it for the pictures and the text in deck.json. Delete it when you no longer need it.",
+	],
+	copyStuckBody: (name, at) => [
+		`The unsaved changes kept for “${name}” cannot be read, and they could not be moved elsewhere.`,
+		`So that they are not overwritten (“${at}”), this tab makes no working copy for now: save with Mod+S as soon as you have changed something.`,
+		"Copy that file somewhere safe; it is a zip file with the pictures and deck.json inside.",
+	],
 	restoreBody: (name, when, stale) => [
 		`“${name}” has changes that were not saved (kept ${when}).`,
 		"Restore them? They come back marked as unsaved; they go into the file only when you save (Mod+S).",
@@ -116,12 +135,17 @@ const EN: DialogStrings = {
 		`“${path}” has unsaved changes that were kept ${when} and the deck has not been opened since.`,
 		"Open it? You are then asked whether to restore the changes.",
 	],
+	leftoverTooBigBody: (path, when) => [
+		`“${path}” no longer exists, but unsaved changes to it were kept (${when}).`,
+		"They are too large to be saved as a new file that would open.",
+		`To get them back, put a deck at “${path}” again (rename it back, or copy any deck there), open it, choose Restore, then make the pictures smaller and save.`,
+	],
 	leftoverRecover: "Save as a new file",
 	leftoverOpen: "Open",
 	leftoverDiscard: "Discard the copy",
 	leftoverLater: "Later",
 	leftoverRecovered: (path) => `Saved the kept changes as “${path}”.`,
-	leftoverUnreadable: (path) => `The unsaved copy kept for “${path}” cannot be read and was skipped.`,
+	leftoverUnreadable: (path, at) => `The unsaved copy kept for “${path}” cannot be read and was skipped.${at ? ` It was not deleted: “${at}”.` : ""}`,
 	exportCommand: "Export to PowerPoint",
 	takenOver: "DeckJSON now opens and embeds .deck files, which another plugin handled before. They go back to that plugin if this one is disabled.",
 	exported: (path, d, links = 0) => {
@@ -150,6 +174,17 @@ const ZH: DialogStrings = {
 	deckSaveFailed: (name, why, unsafe) => `無法儲存「${name}」：${why}\n改動還留在分頁裡，沒有丟失，請再存一次。${unsafe ? "\n檔案可能已損壞：原本的內容也沒能寫回去。關掉這個分頁之前，請先把需要的內容複製出來。" : ""}`,
 	copyFailed: (why) => `無法寫入工作副本：${why}\n存檔之前，關掉分頁或當機會丟掉未存的改動。`,
 	copyUnreadable: (name) => `「${name}」上次留下的未存副本讀不出來，已略過。`,
+	deckTooLarge: (name, limit) => `無法儲存「${name}」：簡報解開後超過 ${limit}，存下去會打不開，所以沒有寫入檔案。\n改動還在分頁裡。把圖片換小一點或刪掉一些，再存一次。`,
+	copyKeptBody: (name, at) => [
+		`「${name}」上次留下的未存改動讀不回來（副本損壞、太大，或記憶體不足），所以沒有還原。`,
+		`那份副本保留在「${at}」，之後的改動不會蓋掉它，會另外備份。`,
+		"要取回內容：用電腦的檔案管理員找到它（設定資料夾是隱藏的），複製一份到 vault 裡打開；打不開時它是 zip 檔，解壓縮可取出圖片和 deck.json 裡的文字。不需要了再自行刪除。",
+	],
+	copyStuckBody: (name, at) => [
+		`「${name}」上次留下的未存改動讀不回來，也沒辦法移到別處保留。`,
+		`為了不蓋掉它（「${at}」），這個分頁暫時不做工作副本：有改動請馬上按 Mod+S 存檔。`,
+		"請把那個檔案複製到安全的地方；它是 zip 檔，裡面有圖片和 deck.json。",
+	],
 	restoreBody: (name, when, stale) => [
 		`「${name}」有沒存檔的改動（留在 ${when}）。`,
 		"要還原嗎？還原後內容會標成未存檔，按 Mod+S 才會寫進檔案。",
@@ -176,12 +211,17 @@ const ZH: DialogStrings = {
 		`「${path}」有沒存檔的改動（留在 ${when}），之後這份簡報一直沒再打開過。`,
 		"要現在打開嗎？打開後會再問你要不要還原改動。",
 	],
+	leftoverTooBigBody: (path, when) => [
+		`「${path}」已經不存在，但留著它沒存檔的改動（留在 ${when}）。`,
+		"改動太大，直接另存成新檔會打不開。",
+		`要取回：在原本的位置「${path}」放回一份簡報（改過名就改回來，刪掉了就複製任一份簡報過去），打開後選「還原」，把圖片換小再存檔。`,
+	],
 	leftoverRecover: "另存成新檔",
 	leftoverOpen: "開啟",
 	leftoverDiscard: "丟掉副本",
 	leftoverLater: "稍後",
 	leftoverRecovered: (path) => `已把留著的改動另存成「${path}」。`,
-	leftoverUnreadable: (path) => `「${path}」留下的未存副本讀不出來，已略過。`,
+	leftoverUnreadable: (path, at) => `「${path}」留下的未存副本讀不出來，已略過。${at ? `副本沒有刪除：「${at}」。` : ""}`,
 	exportCommand: "匯出為 PowerPoint",
 	takenOver: "DeckJSON 現在負責開啟與嵌入 .deck 檔，原本是另一個外掛在處理。停用本外掛時會還給對方。",
 	exported: (path, d, links = 0) => {

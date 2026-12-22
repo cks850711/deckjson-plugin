@@ -13,55 +13,20 @@
  *    the write the file is read again, and if it is not what was last read or written, a question is asked.
  *  - The working copy is written a couple of seconds after the last change, when the tab closes and when the plugin
  *    unloads, and removed when the editor is back to the saved state. It is offered once, when the deck is opened.
+ *  - A copy that cannot be read is kept (copy-read.ts): moved out of the way, so that later changes get a copy of
+ *    their own, or, when that fails, left where it is with nothing written over it.
  *
  * Everything the tab can reach (the file, the copies, the dialogs, the timers) comes in as `deps`, so this runs
  * in a test without Obsidian. For the later "file changed outside" and "close with unsaved edits" dialogs: the
  * file's last known fingerprint is `knownDiskHash`, `isDirty` says whether there is anything to lose, and
  * `shutdown()` is the one place that keeps or drops the copy when a tab goes away. */
-import { deckFromBytes, deckToBytes } from "../core/io/container";
-import type { EditorInstance } from "../editor/index";
+import { deckToBytes } from "../core/io/container";
+import { keepAside, readCopyDeck } from "./copy-read";
+import type { DocDeps } from "./doc-types";
 import { hashBytes } from "./hash";
 import { toBuffer, why, writeDeck } from "./deck-write";
-import type { CopyStore } from "./working-copy";
 
-export interface DocFile {
-	read(): Promise<ArrayBuffer>;
-	write(bytes: ArrayBuffer): Promise<void>;
-}
-
-export interface Timers {
-	set(fn: () => void, ms: number): unknown;
-	clear(handle: unknown): void;
-}
-
-/** What the person is told or asked; the words are the shell's (doc-ui.ts). */
-export interface DocUi {
-	/** `fileUnsafe`: the file may be left half written, because putting the old one back failed too. */
-	saveFailed(reason: string, fileUnsafe?: boolean): void;
-	copyFailed(reason: string): void;
-	copyUnreadable(): void;
-	/** True to put the working copy's edits back into the tab, false to throw them away. */
-	askRestore(info: { savedAt: number; stale: boolean }): Promise<boolean>;
-	/** True to write over a file that is not the one the edits were made on. */
-	askOverwrite(): Promise<boolean>;
-	/** The file changed outside while the tab holds unsaved edits: keep the tab's version, or load the file's. */
-	askExternal(): Promise<"keep" | "load">;
-	/** The tab is to be closed with unsaved edits. Closing the question is "cancel". */
-	askLeave(): Promise<"save" | "discard" | "cancel">;
-}
-
-export interface DocDeps {
-	editor(): EditorInstance | null;
-	file: DocFile;
-	copies: CopyStore;
-	/** The vault path of the deck, or null when the tab has none. */
-	path(): string | null;
-	timers: Timers;
-	ui: DocUi;
-	/** The tab shows (true) or stops showing (false) that it holds edits the file does not. */
-	marker(dirty: boolean): void;
-	now?(): number;
-}
+export type { DocDeps, DocFile, DocUi, Timers } from "./doc-types";
 
 export type SaveResult = "saved" | "unchanged" | "cancelled" | "failed";
 
@@ -87,6 +52,8 @@ export class DeckDoc {
 	private asking = false;
 	/** A copy found at open is waiting for the person's answer: it must neither be rewritten nor removed. */
 	private holding = false;
+	/** A copy that cannot be read is still in its slot: nothing writes over it or removes it. */
+	private blocked = false;
 	/** A copy of this deck may be on disk. */
 	private copyKnown = false;
 	private copyFailedShown = false;
@@ -118,6 +85,7 @@ export class DeckDoc {
 		this.turn++;
 		this.stopTimers();
 		this.holding = false;
+		this.blocked = false;
 		this.copyKnown = false;
 		this.diskHash = hashBytes(bytes);
 		this.baseline = this.serialize();
@@ -133,16 +101,17 @@ export class DeckDoc {
 		if (path === null) return null;
 		this.holding = true;
 		try {
-			const copy = await this.d.copies.read(path).catch(() => null);
-			if (!copy || mine !== this.turn) return this.release(mine);
-			this.copyKnown = true;
+			let copy;
 			let deck: unknown;
 			try {
-				deck = await deckFromBytes(copy.bytes);
-			} catch {
-				this.d.ui.copyUnreadable();
+				copy = await this.d.copies.read(path);
+				if (!copy || mine !== this.turn) return this.release(mine);
+				deck = await readCopyDeck(copy.bytes, this.d.limits);
+			} catch (e) {
+				await this.setCopyAside(path, mine, e);
 				return this.release(mine);
 			}
+			this.copyKnown = true;
 			const restore = await this.d.ui.askRestore({ savedAt: copy.savedAt, stale: copy.baseHash !== this.diskHash });
 			if (mine !== this.turn) return null;
 			if (restore) return { deck, baseHash: copy.baseHash };
@@ -158,6 +127,25 @@ export class DeckDoc {
 	private release(mine: number): null {
 		if (mine === this.turn) this.holding = false;
 		return null;
+	}
+
+	/** The copy cannot be read: moves it out of the way and says where it is. False when it is still in its slot, or
+	 *  the tab has gone on to something else (then the next open looks again). */
+	private async setCopyAside(path: string, mine: number, cause: unknown): Promise<boolean> {
+		console.error("[deckjson] cannot read the working copy", cause);
+		if (mine !== this.turn) return false;
+		const kept = await keepAside(this.d.copies, path);
+		if (!kept) return true;
+		if (mine === this.turn) this.blocked = !kept.moved;
+		this.d.ui.copyUnreadable(kept);
+		return kept.moved;
+	}
+
+	/** The copy was read but its deck cannot be shown. True when it is out of the way and the file may be shown again. */
+	async restoreFailed(cause: unknown): Promise<boolean> {
+		const path = this.d.path();
+		const mine = this.turn;
+		return path !== null && (await this.setCopyAside(path, mine, cause)) && mine === this.turn;
 	}
 
 	/** The copy's deck is in the editor now. Its edits were made on the file whose fingerprint is `baseHash`; when that is
@@ -235,7 +223,7 @@ export class DeckDoc {
 	private async keepCopy(): Promise<void> {
 		const path = this.d.path();
 		const ed = this.d.editor();
-		if (path === null || !ed || this.holding || this.baseline === null) return;
+		if (path === null || !ed || this.holding || this.blocked || this.baseline === null) return;
 		const deck = ed.currentDeck();
 		if (JSON.stringify(deck) === this.baseline) return this.dropCopy();
 		try {
@@ -252,7 +240,7 @@ export class DeckDoc {
 
 	private async dropCopy(): Promise<void> {
 		const path = this.d.path();
-		if (path === null || this.holding) return;
+		if (path === null || this.holding || this.blocked) return;
 		try {
 			await this.d.copies.clear(path);
 			this.copyKnown = false;
@@ -276,7 +264,7 @@ export class DeckDoc {
 			return "unchanged";
 		}
 		this.cancelCopy();
-		const written = await writeDeck({ file: this.d.file, ui: this.d.ui, knownHash: this.diskHash }, deck);
+		const written = await writeDeck({ file: this.d.file, ui: this.d.ui, knownHash: this.diskHash, limits: this.d.limits }, deck);
 		if (typeof written === "string") {
 			this.scheduleCopy();
 			return written;
@@ -361,7 +349,7 @@ export class DeckDoc {
 
 	private async removeCopy(): Promise<void> {
 		const path = this.d.path();
-		if (path === null) return;
+		if (path === null || this.blocked) return;
 		try {
 			await this.d.copies.clear(path);
 			this.copyKnown = false;

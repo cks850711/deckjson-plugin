@@ -23,6 +23,7 @@ export function startLeftovers(plugin: Plugin, kit: ShellKit, dir: string, copie
 			list: () => listCopies(app.vault.adapter, dir),
 			read: (path) => copies.read(path),
 			clear: (path) => copies.clear(path),
+			location: (path) => copies.location?.(path),
 			exists,
 			openPaths: () => app.workspace.getLeavesOfType(VIEW_TYPE_DECK).flatMap((leaf) => deckPathOf(leaf) ?? []),
 			now: () => Date.now(),

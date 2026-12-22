@@ -6,7 +6,7 @@
  * Every way a question can end leaves the copy where it is, except the two the person chose: save it as a new file
  * (the copy goes only after the file was made) and discard it. Closing the question, "later", or the plugin
  * unloading is "later". Everything it touches comes in as `deps`. */
-import { deckFromBytes } from "../core/io/container";
+import { opensAsFile, readCopyDeck, type DeckLimits } from "./copy-read";
 import type { WorkingCopy } from "./working-copy";
 
 /** A deck not opened for this long, with unsaved edits kept, is asked about at start-up. */
@@ -17,14 +17,16 @@ export interface LeftoverInfo {
 	savedAt: number;
 	/** The deck file no longer exists. */
 	missing: boolean;
+	/** The file is gone and the kept deck is over what opening a file may unpack: a new file made of it would not open. */
+	tooBig?: boolean;
 }
 
 export type LeftoverAnswer = "open" | "recover" | "discard" | "later";
 
 export interface LeftoverUi {
 	ask(info: LeftoverInfo): Promise<LeftoverAnswer>;
-	/** The copy for `path` could not be read as a deck and is skipped (and left). */
-	unreadable(path: string): void;
+	/** The copy for `path` could not be read as a deck and is skipped (and left, at `at` when that is known). */
+	unreadable(path: string, at?: string): void;
 	/** The kept changes were saved as the file at `path`. */
 	recovered(path: string): void;
 }
@@ -42,6 +44,9 @@ export interface LeftoverDeps {
 	/** Makes a new file from the copy's bytes; the path it ended up at. */
 	recover(path: string, bytes: ArrayBuffer): Promise<string>;
 	ui: LeftoverUi;
+	/** Where the copy of `path` is kept. */
+	location?(path: string): string | undefined;
+	limits?: DeckLimits;
 }
 
 /** The copies to ask about, oldest first. */
@@ -73,18 +78,22 @@ export async function remindLeftovers(d: LeftoverDeps): Promise<void> {
 }
 
 async function one(d: LeftoverDeps, item: LeftoverInfo): Promise<void> {
-	const copy = await d.read(item.path);
-	if (!copy) return;
+	let copy: WorkingCopy | null;
+	let tooBig = false;
 	try {
-		await deckFromBytes(copy.bytes);
-	} catch {
-		d.ui.unreadable(item.path);
+		copy = await d.read(item.path);
+		if (!copy) return;
+		await readCopyDeck(copy.bytes, d.limits);
+		if (item.missing) tooBig = !(await opensAsFile(copy.bytes, d.limits));
+	} catch (e) {
+		console.error(`[deckjson] cannot read the left-over working copy of ${item.path}`, e);
+		d.ui.unreadable(item.path, d.location?.(item.path));
 		return;
 	}
-	const answer = await d.ui.ask(item);
+	const answer = await d.ui.ask({ ...item, tooBig });
 	if (answer === "discard") await d.clear(item.path);
 	else if (answer === "open") await d.openDeck(item.path);
-	else if (answer === "recover") {
+	else if (answer === "recover" && !tooBig) {
 		const made = await d.recover(item.path, copy.bytes);
 		await d.clear(item.path);
 		d.ui.recovered(made);

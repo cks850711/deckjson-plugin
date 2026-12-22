@@ -157,7 +157,10 @@ export class EditorTab {
 			this.unmount();
 			if (await this.mountDeck(r.deck, mine)) doc.restored(r);
 		} catch (e) {
-			if (mine === this.turn) this.showError(e instanceof Error ? e.message : String(e));
+			if (mine !== this.turn) return;
+			/* A copy that cannot be shown is kept aside (F09); then the file is what there is to show. */
+			if (await doc.restoreFailed(e)) await this.open();
+			else if (mine === this.turn) this.showError(e instanceof Error ? e.message : String(e));
 		}
 	}
 

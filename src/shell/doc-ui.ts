@@ -1,5 +1,6 @@
 /* The words and dialogs of a deck tab's saving and working copy (W05), as the `DocUi` deck-doc.ts asks for: notices
  * for failures, and two questions in Obsidian dialogs (dialogs.ts) drawn in the tab's own window. */
+import type { KeptCopy } from "./copy-read";
 import type { DocUi } from "./deck-doc";
 import type { Where } from "./dialogs";
 import { dialogStringsFor } from "./dialog-i18n";
@@ -7,13 +8,29 @@ import type { ShellKit } from "./kit";
 
 const baseName = (path: string | null): string => (path ?? "").split("/").pop()?.replace(/\.deck$/i, "") ?? "";
 
+/** A copy that cannot be read: a dialog rather than a notice when it can say where the edits are, because that must
+ *  not fade before it is read. */
+function tellUnreadable(kit: ShellKit, where: () => Where, name: string, kept: KeptCopy | undefined): void {
+	const s = dialogStringsFor(kit.lang());
+	if (!kept) return kit.notice(s.copyUnreadable(name));
+	void kit.dialogs.ask<"ok">(where(), {
+		title: s.title,
+		body: kept.moved ? s.copyKeptBody(name, kept.at) : s.copyStuckBody(name, kept.at),
+		choices: [{ key: "ok", label: s.ok, cta: true }],
+		dismiss: "ok",
+	});
+}
+
 /** `path()` is read at each call: the tab can show another deck later. `where()` says whose window and lifetime. */
 export function docUi(kit: ShellKit, path: () => string | null, where: () => Where): DocUi {
 	const strings = () => dialogStringsFor(kit.lang());
 	return {
-		saveFailed: (reason, fileUnsafe = false) => kit.notice(strings().deckSaveFailed(baseName(path()), reason, fileUnsafe)),
+		saveFailed: (reason, fileUnsafe = false, over) => {
+			const s = strings();
+			kit.notice(over ? s.deckTooLarge(baseName(path()), over) : s.deckSaveFailed(baseName(path()), reason, fileUnsafe));
+		},
 		copyFailed: (reason) => kit.notice(strings().copyFailed(reason)),
-		copyUnreadable: () => kit.notice(strings().copyUnreadable(baseName(path()))),
+		copyUnreadable: (kept) => tellUnreadable(kit, where, baseName(path()), kept),
 		async askRestore({ savedAt, stale }) {
 			const s = strings();
 			const when = new Date(savedAt).toLocaleString(kit.lang());

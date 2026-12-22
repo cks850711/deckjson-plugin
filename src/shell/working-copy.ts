@@ -8,6 +8,9 @@
  * file on disk that the edits were made on (`baseHash`). The meta file is written last, so a copy that has one
  * is complete unless the second write itself was cut short, which reading notices (the deck does not open).
  *
+ * A copy that cannot be read is renamed to `kept-<key>-<time>.deck` (and `.json`) beside it (F09). Nothing here
+ * writes, lists or removes those names again; only the person does.
+ *
  * The port is what the folder needs from Obsidian's adapter; the real `app.vault.adapter` fits it. */
 import { hashText } from "./hash";
 
@@ -19,6 +22,7 @@ export interface FilePort {
 	read(path: string): Promise<string>;
 	write(path: string, data: string): Promise<void>;
 	remove(path: string): Promise<void>;
+	rename?(from: string, to: string): Promise<void>;
 }
 
 export interface WorkingCopy {
@@ -37,12 +41,39 @@ export interface CopyStore {
 	read(path: string): Promise<WorkingCopy | null>;
 	write(copy: WorkingCopy): Promise<void>;
 	clear(path: string): Promise<void>;
+	/** Moves the copy of `path` out of its slot without reading it, so that no later write or clear reaches it. Where
+	 *  it is now, or null when there is no deck file to keep. Throws when it cannot be moved. */
+	setAside?(path: string): Promise<string | null>;
+	/** Where the copy of `path` is kept, for telling the person. */
+	location?(path: string): string;
 }
 
 const FORMAT = 1;
 
 export class FolderCopyStore implements CopyStore {
-	constructor(private readonly port: FilePort, private readonly dir: string) {}
+	constructor(private readonly port: FilePort, private readonly dir: string, private readonly now: () => number = () => Date.now()) {}
+
+	location(path: string): string {
+		return this.names(path).deck;
+	}
+
+	async setAside(path: string): Promise<string | null> {
+		const { deck, meta } = this.names(path);
+		if (!(await this.port.exists(deck))) return null;
+		if (!this.port.rename) throw new Error("this folder cannot rename files");
+		const stem = `${this.dir}/kept-${hashText(path)}-${String(this.now())}`;
+		let kept = stem;
+		for (let n = 1; await this.port.exists(`${kept}.deck`); n++) kept = `${stem}-${String(n)}`;
+		/* The deck first: if that fails, nothing has moved. */
+		await this.port.rename(deck, `${kept}.deck`);
+		try {
+			if (await this.port.exists(meta)) await this.port.rename(meta, `${kept}.json`);
+		} catch (e) {
+			/* The edits are out of the way; a marker without its deck file is no copy and the next write replaces it. */
+			console.error("[deckjson] cannot move the marker of a kept working copy", e);
+		}
+		return `${kept}.deck`;
+	}
 
 	private names(path: string): { deck: string; meta: string } {
 		const key = `copy-${hashText(path)}`;
