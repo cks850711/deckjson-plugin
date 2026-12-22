@@ -240,7 +240,7 @@ export class DeckDoc {
 
 	private async dropCopy(): Promise<void> {
 		const path = this.d.path();
-		if (path === null || this.holding || this.blocked) return;
+		if (path === null || this.holding) return;
 		try {
 			await this.d.copies.clear(path);
 			this.copyKnown = false;

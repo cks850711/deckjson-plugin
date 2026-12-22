@@ -177,6 +177,28 @@ describe("F09 a copy that cannot be read", () => {
 		expect(await deckFromBytes(w.port.files.get(`${SLOT}.deck`) as ArrayBuffer)).toEqual(deckWith("a", "new"));
 	});
 
+	it("F09 once the person has taken the stuck files away, the next open keeps copies again", async () => {
+		const w = await world();
+		w.port.failRename = [".deck"];
+		await w.doc.offer();
+		w.port.files.clear();
+		w.editor.deck = deckWith("a");
+		w.doc.begin(w.file.bytes);
+		expect(await w.doc.offer()).toBeNull();
+		await w.change("new");
+		expect(await deckFromBytes(w.port.files.get(`${SLOT}.deck`) as ArrayBuffer)).toEqual(deckWith("a", "new"));
+	});
+
+	it("F09 a read that fails with no deck file there is nothing to tell about, and copies are kept as usual", async () => {
+		const w = await world();
+		w.port.files.delete(`${SLOT}.deck`);
+		w.store.read = () => Promise.reject(new Error("folder busy"));
+		expect(await w.doc.offer()).toBeNull();
+		expect(w.told).toEqual([]);
+		await w.change("new");
+		expect(w.port.files.has(`${SLOT}.deck`)).toBe(true);
+	});
+
 	it("F09 a store that cannot move copies leaves it where it is", async () => {
 		const r = await rig(deckWith("a"));
 		const copy = { path: PATH, savedAt: 1, baseHash: "h", bytes: DAMAGED };
