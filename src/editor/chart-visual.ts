@@ -10,6 +10,7 @@ import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { buildPalette, seedPalette } from "./palette";
 import { chartTarget, formKey, optionOf, type ChartUi } from "./chart-state";
+import { holding } from "./typed-field";
 
 /** Translates a text of the form: its Chinese source with the places filled (a name the person wrote is kept as it is). */
 export function tr(ed: EditorInstance, t: Text | Raw): string {
@@ -130,7 +131,8 @@ function placePalette(ed: EditorInstance, ui: ChartUi): void {
 /** Draws the visual page for the chart the window is for. */
 export function drawVisual(ed: EditorInstance, ui: ChartUi): void {
 	const el = chartTarget(ed, ui);
-	if (!el) return;
+	/* A field entered without being left stays (typed-field.ts). */
+	if (!el || holding(ed, ui.vis)) return;
 	const form = buildChartForm(optionOf(el), { nat: isNative(el), stack: ed.t("總計"), item: (n) => ed.t("項目 {0}", n) });
 	ui.fields = new Map();
 	const seen = new Map<string, number>();

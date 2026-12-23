@@ -7,7 +7,7 @@
  * unsaved edits, saving, and the working copy with its offer to restore when the deck is opened. */
 import { deckFromBytes } from "../core/io/container";
 import type { Deck } from "../core/model/types";
-import { chosenView, followWindow, mount, openView, setUnsaved, type ChosenView, type EditorInstance } from "../editor/index";
+import { chosenView, enterTyped, followWindow, mount, openView, setUnsaved, typedWaiting, type ChosenView, type EditorInstance } from "../editor/index";
 import type { EditorServices, EditorSettings } from "../editor/types";
 import { DeckDoc, type DocDeps, type SaveResult } from "./deck-doc";
 import { stringsFor } from "./i18n";
@@ -86,19 +86,28 @@ export class EditorTab {
 		return this.doc?.knownDiskHash ?? null;
 	}
 
-	/** Writes the deck into the file when it is different from it (Mod+S, the Save command). */
+	/** Writes the deck into the file when it is different from it (Mod+S, the Save command, the toolbar button). */
 	save(): Promise<SaveResult> {
+		this.enterTyped();
 		return this.doc ? this.doc.save() : Promise.resolve("unchanged");
 	}
 
-	/** Whether the editor holds edits the file does not, looked at now. */
+	/** Whether the editor holds edits the file does not, looked at now; text in a field that was not left counts. */
 	get hasUnsaved(): boolean {
-		return this.doc?.hasChanges() ?? false;
+		const doc = this.doc;
+		return !!doc && (doc.hasChanges() || (!!this.ed && typedWaiting(this.ed)));
 	}
 
 	/** Before the tab is closed or shows another file: asks what to do with unsaved edits. True when leaving may go ahead. */
 	confirmLeave(): Promise<boolean> {
+		this.enterTyped();
 		return this.doc ? this.doc.confirmLeave() : Promise.resolve(true);
+	}
+
+	/* A field writes into the deck only when it is left; before the deck is saved, asked about or copied, what is
+	   typed in one is entered. Not part of currentDeck(), which runs at every pause in typing. */
+	private enterTyped(): void {
+		if (this.ed && this.doc) enterTyped(this.ed);
 	}
 
 	/** The vault says the file was modified: shows the file again, or asks first when the tab has unsaved edits (T03). */
@@ -113,11 +122,13 @@ export class EditorTab {
 
 	/** The app is quitting: the working copy is brought up to date and the tab goes on; null when there is nothing to do. */
 	flushCopy(): Promise<void> | null {
+		this.enterTyped();
 		return this.doc?.flush() ?? null;
 	}
 
 	/** Before the tab goes away or shows another file: brings the working copy up to date. Call it before close(). */
 	async shutdown(): Promise<void> {
+		this.enterTyped();
 		/* Not waiting for `pending`: it may be a question the person has not answered, and ending the doc is what makes its answer count for nothing. */
 		await this.doc?.shutdown();
 	}

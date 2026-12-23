@@ -26,6 +26,8 @@ export function restoredPage(snap: Snapshot): string {
 export class UndoHistory {
 	private readonly undos: Snapshot[] = [];
 	private readonly redos: Snapshot[] = [];
+	private joining = false;
+	private joined = false;
 	/** Called after either side changes. */
 	onChange: () => void = () => undefined;
 
@@ -37,9 +39,28 @@ export class UndoHistory {
 		return this.redos.length > 0;
 	}
 
+	/** The newest step, to tell later whether another one was recorded after it. */
+	top(): Snapshot | null {
+		return this.undos.at(-1) ?? null;
+	}
+
+	/** Runs `change` as more of the newest step: what it records is not a step of its own. Returns whether
+	 *  it recorded anything. */
+	join(change: () => void): boolean {
+		this.joining = true;
+		this.joined = false;
+		try {
+			change();
+		} finally {
+			this.joining = false;
+		}
+		return this.joined;
+	}
+
 	/** Records the state from before a change. A new change ends the redo side. */
 	commit(before: Snapshot): void {
-		this.push(this.undos, before);
+		if (this.joining) this.joined = true;
+		else this.push(this.undos, before);
 		this.redos.length = 0;
 		this.onChange();
 	}

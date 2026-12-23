@@ -8,6 +8,7 @@ import { h } from "./dom";
 import { geomSession } from "./geom-state";
 import type { EditorInstance } from "./instance";
 import { isHtml } from "./realm";
+import { typedWaiting } from "./typed-field";
 
 interface Buttons {
 	readonly undo: HTMLButtonElement;
@@ -52,7 +53,8 @@ export function syncHistoryButtons(ed: EditorInstance): void {
 	const [undo, redo] = reachable(ed, s);
 	s.undo.disabled = !undo;
 	s.redo.disabled = !redo;
-	if (s.save) s.save.disabled = !s.unsaved;
+	/* What is typed in a panel field and not left is not in the deck yet: saving enters it. */
+	if (s.save) s.save.disabled = !s.unsaved && !typedWaiting(ed);
 }
 
 /** The shell says whether the deck holds changes its file does not (the mark in the tab title). */

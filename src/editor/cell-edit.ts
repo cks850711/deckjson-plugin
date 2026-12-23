@@ -22,6 +22,7 @@ import type { EditorInstance } from "./instance";
 import { drawSelection } from "./overlay";
 import { cellAt } from "./table-cells";
 import { isNode } from "./realm";
+import { holding } from "./typed-field";
 
 export interface CellEdit {
 	/** The table and the cell (its top-left cell when it is a merged one). */
@@ -123,6 +124,8 @@ export function openCellEdit(ed: EditorInstance): void {
 	root.spellcheck = false;
 	td.replaceChildren(root);
 	ce.root = root;
+	/* A panel field saved without being left keeps the focus (typed-field.ts). */
+	if (holding(ed, ed.root)) return;
 	root.focus({ preventScroll: true });
 	if (ce.sel) setSel(ed, ce.sel);
 	else {

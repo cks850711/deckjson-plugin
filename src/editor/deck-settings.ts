@@ -21,6 +21,7 @@ import type { EditorInstance } from "./instance";
 import { buildPalette, seedPalette, syncCode } from "./palette";
 import { commitTextEdit } from "./text-edit";
 import { isElement, isInput, isSelect } from "./realm";
+import { holding, listenTyped } from "./typed-field";
 
 const uis = new WeakMap<EditorInstance, DeckUi>();
 
@@ -50,6 +51,8 @@ function placePalette(ed: EditorInstance, ui: DeckUi): void {
 }
 
 function drawBody(ed: EditorInstance, ui: DeckUi): void {
+	/* A field entered without being left stays; the key is not noted, so a later draw builds the body. */
+	if (holding(ed, ui.body)) return;
 	const c: Ctx = { ed, d: ed.doc, t: ed.t, deck: ed.deck };
 	const scroll = ui.body.scrollTop;
 	ui.body.replaceChildren(
@@ -108,8 +111,7 @@ function build(ed: EditorInstance): DeckUi {
 		const node = isElement(e.target) ? e.target.closest<HTMLElement>("button[data-role]") : null;
 		if (node) deckClick(ed, ui, node);
 	});
-	ed.listen(modal, "change", (e) => {
-		const t = e.target;
+	listenTyped(ed, modal, (t) => {
 		if (isInput(t) || isSelect(t)) deckChange(ed, ui, t);
 	});
 	ed.listen(modal, "input", (e) => {

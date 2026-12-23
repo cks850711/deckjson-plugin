@@ -36,7 +36,8 @@ import { multiKey, multiRows } from "./props-multi";
 import { availableTabs, contentRows, multiTarget, panelTarget, paragraphRows, shownTab, tabBar } from "./props-tabs";
 import type { Builder } from "./props-widgets";
 import { panelState, type Editable } from "./text-edit";
-import { isElement, isInput, isSelect, isTextArea } from "./realm";
+import { isElement, isInput, isTextArea } from "./realm";
+import { holding, listenTyped } from "./typed-field";
 
 /** What the style controls show for an element without text: the defaults. */
 const NO_RUN = panelRun([], null);
@@ -105,6 +106,11 @@ function drawPage(ed: EditorInstance): void {
 export function drawProps(ed: EditorInstance): void {
 	const st = ed.propsState;
 	const el = subject(ed);
+	/* Not built again under a field entered without being left (typed-field.ts): that would take it away. */
+	if (st.sync && holding(ed, ed.layout.props)) {
+		st.sync(el ? runOf(ed) : NO_RUN, el ?? (ed.page() as unknown as Editable));
+		return;
+	}
 	if (!el) {
 		drawPage(ed);
 		return;
@@ -213,15 +219,19 @@ export function attachProps(ed: EditorInstance): void {
 		if (isColorRole(e.target.closest<HTMLElement>("[data-role]")?.dataset.role)) return;
 		closePalette(ed);
 	});
-	ed.listen(props, "change", (e) => {
-		const node = control(e);
-		if (!(isInput(node) || isSelect(node) || isTextArea(node))) return;
-		if (pageChange(ed, node)) return;
-		if (isTextArea(node)) return;
-		const role = node.dataset.role;
-		if (cellChange(ed, node, syncProps)) return;
-		if (role === "font-size" && isInput(node)) setSize(ed, node, syncProps);
-		const change = role === undefined ? undefined : CHANGES.get(role);
-		if (change) change(ed, node);
+	listenTyped(ed, props, (node) => entered(ed, node), () => {
+		/* Not under a control of the panel that has the focus by now. */
+		if (!ed.isDestroyed() && !props.contains(ed.viewDoc.activeElement)) drawProps(ed);
 	});
+}
+
+/** A field, list or checkbox of the panel was entered. */
+function entered(ed: EditorInstance, node: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): void {
+	if (pageChange(ed, node)) return;
+	if (isTextArea(node)) return;
+	const role = node.dataset.role;
+	if (cellChange(ed, node, syncProps)) return;
+	if (role === "font-size" && isInput(node)) setSize(ed, node, syncProps);
+	const change = role === undefined ? undefined : CHANGES.get(role);
+	if (change) change(ed, node);
 }

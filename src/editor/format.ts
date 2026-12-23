@@ -11,6 +11,7 @@ import { parasFromDom } from "../core/render/text-dom";
 import type { EditorInstance } from "./instance";
 import { syncProps } from "./props";
 import { canEditText, collapsed, editEl, readSel, setTextSel, sync, type Editable } from "./text-edit";
+import { holding } from "./typed-field";
 
 /** A format change for a run (and its paragraph). */
 export type FormatFn = CharFormat;
@@ -94,8 +95,11 @@ export function applyCharFormat(ed: EditorInstance, fn: FormatFn): void {
 		return;
 	}
 	te.carry = startCarry(el.paras, { p: sel.p0, o: sel.o0 }, fn, te.carry);
-	te.root.focus({ preventScroll: true });
-	setTextSel(ed, sel);
+	/* A size saved from a panel field that was not left keeps the focus there (typed-field.ts). */
+	if (!holding(ed, ed.root)) {
+		te.root.focus({ preventScroll: true });
+		setTextSel(ed, sel);
+	}
 	syncProps(ed);
 }
 

@@ -21,6 +21,7 @@ import { carryMoved, formatKey, settleCarry } from "./format";
 import type { EditorInstance } from "./instance";
 import { markOverflow } from "./overflow";
 import { isNode } from "./realm";
+import { holding } from "./typed-field";
 
 export interface TextEdit {
 	id: string;
@@ -94,6 +95,8 @@ export function openTextEdit(ed: EditorInstance): void {
 	   editable, Chrome puts the caret behind it when the line below is removed, and what is typed there starts a
 	   second line (Backspace there also left a stray <br> outside every paragraph, where Return did nothing). */
 	for (const mk of Array.from(root.querySelectorAll<HTMLElement>("[data-mk]:not(br)"))) mk.contentEditable = "false";
+	/* A panel field saved without being left keeps the focus (typed-field.ts). */
+	if (holding(ed, ed.root)) return;
 	root.focus({ preventScroll: true });
 	if (te.sel) setTextSel(ed, te.sel);
 	else {

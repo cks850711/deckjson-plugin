@@ -14,6 +14,7 @@ import { syncCode } from "./palette";
 import { drawVisual } from "./chart-visual";
 import { applyJson, buildJsonPage, importMap, readJsonPage, writeMapList } from "./chart-json";
 import { isElement, isInput, isSelect } from "./realm";
+import { listenTyped } from "./typed-field";
 
 export { chartOpen } from "./chart-state";
 
@@ -113,8 +114,7 @@ function build(ed: EditorInstance): ChartUi {
 		else if (role === "chart-tab") setTab(ed, ui, node.dataset.tab === "json" ? "json" : "vis");
 		else pageClicked(ed, ui, node);
 	});
-	ed.listen(modal, "change", (e) => {
-		const t = e.target;
+	listenTyped(ed, modal, (t) => {
 		if (isInput(t) || isSelect(t)) void fieldChanged(ed, ui, t);
 	});
 	ed.listen(modal, "input", (e) => {

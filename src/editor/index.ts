@@ -16,6 +16,7 @@ import type { MountOptions } from "./types";
 
 export { followWindow } from "./follow-window";
 export { setUnsaved } from "./history-buttons";
+export { enterTyped, typedWaiting } from "./typed-field";
 export type { EditorDebugState } from "./instance";
 export type { EditorInstance } from "./instance";
 export type { EditorServices, EditorSettings, MountOptions } from "./types";
