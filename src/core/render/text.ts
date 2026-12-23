@@ -1,7 +1,7 @@
 /* Text: runs, paragraphs, text blocks and equations. Paragraphs of text boxes and shapes and the
  * runs of table cells share runSpan(), so the two previews cannot drift apart. */
 import { BULLET_INDENT, VERT_MODES, pt2px } from "../model/constants";
-import { bulletMark, mathTex, numberSeqs } from "../model/text";
+import { bulletMark, mathTex, numberSeqs, paraPt } from "../model/text";
 import type { Link, Paragraph, Run } from "../model/types";
 import { own, str } from "../model/util";
 import { el, type RenderContext } from "./context";
@@ -72,7 +72,7 @@ function bulletSpan(ctx: RenderContext, p: Paragraph, first: Run, seq: number): 
 	return mk;
 }
 
-export function paraDiv(ctx: RenderContext, p: Paragraph, nowrap: boolean, seq: number): HTMLDivElement {
+export function paraDiv(ctx: RenderContext, p: Paragraph, nowrap: boolean, seq: number, lineFactor: number): HTMLDivElement {
 	const div = el(ctx, "div");
 	const align = own(ALIGN, p.align || "left");
 	if (align) div.style.textAlign = align;
@@ -92,6 +92,10 @@ export function paraDiv(ctx: RenderContext, p: Paragraph, nowrap: boolean, seq: 
 		const br = el(ctx, "br");
 		br.dataset.mk = "1"; // placeholder of an empty paragraph, not a hard line break
 		div.appendChild(br);
+		/* The placeholder alone is as tall as the slide's own 14 px line, so an empty line shrank on leaving
+		   the editor. Only the height is set, the one the export writes (paraPt); size and color belong to the
+		   editing aid (text-dom.ts), and while edited the height has to follow that size. */
+		if (!editing) div.style.lineHeight = `${pt2px(paraPt(p)) * lineFactor}px`;
 		return div;
 	}
 	if (p.bullet) {
@@ -123,7 +127,8 @@ export function txtBlock(ctx: RenderContext, box: TextBoxLike): HTMLDivElement {
 	const t = el(ctx, "div", "txt");
 	const v = own(VALIGN, box.valign || "top");
 	if (v) t.style.justifyContent = v;
-	t.style.lineHeight = String(box.lineSpacing || 1.2);
+	const lineFactor = box.lineSpacing || 1.2;
+	t.style.lineHeight = String(lineFactor);
 	if ((box.inset ?? 0) > 0) t.style.padding = `${pt2px(box.inset ?? 0)}px`;
 	if (box.nowrap) t.classList.add("nw");
 	// Vertical text: with the writing mode changed, the flex column stacks paragraphs along the new block axis.
@@ -132,7 +137,7 @@ export function txtBlock(ctx: RenderContext, box: TextBoxLike): HTMLDivElement {
 	const ps = box.paras || [];
 	const seqs = numberSeqs(ps);
 	ps.forEach((p, pi) => {
-		const d = paraDiv(ctx, p, !!box.nowrap, seqs[pi]?.seq ?? 0);
+		const d = paraDiv(ctx, p, !!box.nowrap, seqs[pi]?.seq ?? 0, lineFactor);
 		d.dataset.p = String(pi);
 		// "paragraph:run" keys: they still find their style after the browser moves a span to another paragraph
 		for (const sp of Array.from(d.querySelectorAll<HTMLElement>("[data-r]"))) sp.dataset.r = `${pi}:${sp.dataset.r ?? ""}`;

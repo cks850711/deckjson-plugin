@@ -96,8 +96,9 @@ export function dropPlaceholders(root: HTMLElement): void {
 export function styleEmptyParas(root: HTMLElement, src: readonly Paragraph[]): void {
 	for (const div of Array.from(root.querySelectorAll<HTMLElement>("[data-p]"))) {
 		if (textNodes(div, []).some((t) => t.data)) continue;
-		const run = src[Number(div.dataset.p)]?.runs[0];
-		if (!run) continue;
+		const para = src[Number(div.dataset.p)];
+		if (!para) continue;
+		const run = para.runs[0] ?? { text: "" };
 		/* The div is a block: no highlight over the whole line, no raised or lowered baseline. */
 		const { sup: _sup, sub: _sub, highlight: _hl, ...look } = runStyle(run);
 		styleRun(div, { ...look, text: "" }, 18);
