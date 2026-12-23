@@ -16,6 +16,7 @@ export const EN_GEOM: LanguagePack = {
 	"吸附格線": "Snap to grid",
 	"格線間距（路徑座標單位）": "Grid spacing (path coordinate units)",
 	"確定": "OK",
+	"圖形編輯器裡的改動要先按「確定」": "Changes in the shape editor need OK first",
 	"點一下在此插入節點": "Click to insert a node here",
 	"拖曳調整曲度（按住 Alt 拖＝兩側拆開）": "Drag to adjust the curve (Alt-drag to split both sides)",
 	"點一下閉合這條路徑": "Click to close this path",

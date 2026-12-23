@@ -47,14 +47,24 @@ function reachable(ed: EditorInstance, s: Buttons): readonly [boolean, boolean] 
 	return edit ? [edit.pushed, s.redoable > 0] : [ed.history.canUndo(), ed.history.canRedo()];
 }
 
+const SAVE_TIP = "存檔（Cmd/Ctrl+S）";
+
+/* Two things are not in the deck yet though they are on the screen. What is typed in a field and not left:
+ * saving enters it. The steps of the shape editor: they wait for its OK, which saving does not press for the
+ * person, so the button stays lit and says so. */
+function syncSave(ed: EditorInstance, s: Buttons, save: HTMLButtonElement): void {
+	const unapplied = !!geomSession(ed)?.undo.length;
+	save.disabled = !s.unsaved && !unapplied && !typedWaiting(ed);
+	save.title = unapplied ? `${ed.t(SAVE_TIP)}\n${ed.t("圖形編輯器裡的改動要先按「確定」")}` : ed.t(SAVE_TIP);
+}
+
 export function syncHistoryButtons(ed: EditorInstance): void {
 	const s = states.get(ed);
 	if (!s) return;
 	const [undo, redo] = reachable(ed, s);
 	s.undo.disabled = !undo;
 	s.redo.disabled = !redo;
-	/* What is typed in a panel field and not left is not in the deck yet: saving enters it. */
-	if (s.save) s.save.disabled = !s.unsaved && !typedWaiting(ed);
+	if (s.save) syncSave(ed, s, s.save);
 }
 
 /** The shell says whether the deck holds changes its file does not (the mark in the tab title). */
@@ -131,7 +141,7 @@ export function buildHistoryButtons(ed: EditorInstance): void {
 	const s: Buttons = {
 		undo: button(ed, "tb-undo", "復原", "復原（Cmd/Ctrl+Z）", () => step(ed, s, false)),
 		redo: button(ed, "tb-redo", "重做", "重做（Cmd/Ctrl+Shift+Z）", () => step(ed, s, true)),
-		save: ed.services.save ? button(ed, "tb-save", "存檔", "存檔（Cmd/Ctrl+S）", () => ed.services.save?.()) : null,
+		save: ed.services.save ? button(ed, "tb-save", "存檔", SAVE_TIP, () => ed.services.save?.()) : null,
 		unsaved: false,
 		composing: false,
 		held: false,
