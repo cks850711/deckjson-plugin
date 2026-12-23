@@ -6,6 +6,7 @@
 import { clearPage, renderPage } from "../core/render";
 import type { Deck, Page } from "../core/model/types";
 import type { EditorInstance } from "./instance";
+import { drop, later, type Timer } from "./timers";
 
 /** Width of a thumbnail: the list column is 150 px wide, minus its border, padding and a scrollbar. */
 export const THUMB_W = 112;
@@ -23,7 +24,7 @@ export interface ThumbNode {
 }
 
 export interface ThumbQueue {
-	timer: number | null;
+	timer: Timer | null;
 	chain: Promise<void>;
 }
 
@@ -74,8 +75,8 @@ function dropIds(host: HTMLElement): void {
 export function scheduleThumbs(ed: EditorInstance): void {
 	const q = ed.pagesState.queue;
 	const fresh = ed.deck.pages.some((p) => (ed.pagesState.nodes.get(p.id)?.thumb.sig ?? "") === "");
-	if (q.timer !== null) ed.win.clearTimeout(q.timer);
-	q.timer = ed.win.setTimeout(() => {
+	drop(q.timer);
+	q.timer = later(ed.win, () => {
 		runThumbs(ed);
 	}, fresh ? 0 : REDRAW_DELAY_MS);
 }
@@ -83,7 +84,7 @@ export function scheduleThumbs(ed: EditorInstance): void {
 /** Draws the out-of-date thumbnails now, one after the other. */
 export function runThumbs(ed: EditorInstance): void {
 	const q = ed.pagesState.queue;
-	if (q.timer !== null) ed.win.clearTimeout(q.timer);
+	drop(q.timer);
 	q.timer = null;
 	if (ed.isDestroyed()) return;
 	const { pages, ...others } = ed.deck;

@@ -13,6 +13,7 @@ import { mutate } from "./props-layout";
 import { recodeImage } from "./recode";
 import { row, textField, unit, type Builder } from "./props-widgets";
 import { panelTarget } from "./props-tabs";
+import { drop, later, type Timer } from "./timers";
 
 const ESTIMATE_DELAY_MS = 250;
 const asImage = (el: { type: unknown }): ImageElement => el as ImageElement;
@@ -25,7 +26,7 @@ interface Done {
 interface Memory {
 	/** KB figures already worked out: key is picture, bytes in the data URL and target size. */
 	estimates: Map<string, number>;
-	timers: WeakMap<HTMLElement, number>;
+	timers: WeakMap<HTMLElement, Timer>;
 	busy: Set<string>;
 	last: Done | null;
 }
@@ -63,11 +64,10 @@ function estimate(ed: EditorInstance, node: HTMLElement, el: ImageElement, tw: n
 	if (node.dataset.estimateKey === key) return;
 	node.dataset.estimateKey = key;
 	showEstimate(ed, node, m.estimates.get(key) ?? null);
-	const old = m.timers.get(node);
-	if (old !== undefined) ed.win.clearTimeout(old);
+	drop(m.timers.get(node));
 	if (m.estimates.has(key)) return;
 	const url = el.dataUrl;
-	m.timers.set(node, ed.win.setTimeout(() => {
+	m.timers.set(node, later(ed.win, () => {
 		void recodeImage(ed, url, tw, th)
 			.then((r) => {
 				if (!r || ed.isDestroyed()) return;

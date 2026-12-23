@@ -16,6 +16,7 @@ import { buildMasterItem, drawMasterItem } from "./master";
 import { attachPageDrag, endPageDrag, type PageDrag } from "./page-drag";
 import { dropThumb, newThumbQueue, scheduleThumbs, sizeThumb, type ThumbNode, type ThumbQueue } from "./page-thumbs";
 import { isElement } from "./realm";
+import { drop } from "./timers";
 
 interface RowNode {
 	item: HTMLElement;
@@ -160,7 +161,7 @@ export function attachPages(ed: EditorInstance): void {
 export function destroyPages(ed: EditorInstance): void {
 	const st = ed.pagesState;
 	endPageDrag(ed);
-	if (st.queue.timer !== null) ed.win.clearTimeout(st.queue.timer);
+	drop(st.queue.timer);
 	st.queue.timer = null;
 	for (const row of st.nodes.values()) dropThumb(row.thumb);
 	st.nodes.clear();

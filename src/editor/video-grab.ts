@@ -49,18 +49,20 @@ export function drawFallbackCover(ed: EditorInstance, w: number, h: number, labe
  *  longer than GRAB_TIMEOUT_MS); a file that opens but gives no picture has a record and no cover. */
 export function grabVideoFrame(ed: EditorInstance, file: File): Promise<Grabbed | null> {
 	return new Promise((resolve) => {
-		const url = ed.win.URL.createObjectURL(file);
+		/* The window the grab starts in, to the end: the tab may be moved to another one meanwhile. */
+		const win = ed.win;
+		const url = win.URL.createObjectURL(file);
 		const v = ed.doc.createElement("video");
 		v.preload = "metadata";
 		v.muted = true;
 		v.playsInline = true;
 		let done = false;
-		const timer = ed.win.setTimeout(() => finish(null), GRAB_TIMEOUT_MS);
+		const timer = win.setTimeout(() => finish(null), GRAB_TIMEOUT_MS);
 		function finish(out: Grabbed | null): void {
 			if (done) return;
 			done = true;
-			ed.win.clearTimeout(timer);
-			ed.win.URL.revokeObjectURL(url);
+			win.clearTimeout(timer);
+			win.URL.revokeObjectURL(url);
 			v.removeAttribute("src");
 			resolve(out);
 		}
