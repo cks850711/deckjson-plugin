@@ -204,11 +204,18 @@ export function attachView(ed: EditorInstance): void {
 		if (isElement(e.target) && e.target.closest("button")) e.preventDefault();
 	});
 	ed.listen(ed.layout.scroll, "wheel", (e) => wheel(ed, e), { passive: false });
+	watchArea(ed);
+}
+
+/** Watches the scroll area with an observer of the window the editor is in; called again when the
+ *  tab moved to another window, whose layout the old window's observer does not report. */
+export function watchArea(ed: EditorInstance): void {
+	const v = ed.viewState;
+	v.watch?.disconnect();
 	const Observer = ed.win.ResizeObserver as typeof ResizeObserver | undefined;
-	if (typeof Observer === "function") {
-		v.watch = new Observer(() => areaChanged(ed));
-		v.watch.observe(ed.layout.scroll);
-	}
+	if (typeof Observer !== "function") return;
+	v.watch = new Observer(() => areaChanged(ed));
+	v.watch.observe(ed.layout.scroll);
 }
 
 /** Stops watching the scroll area. */

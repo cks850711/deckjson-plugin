@@ -87,6 +87,14 @@ export function scheduleBreakHint(ed: EditorInstance): void {
 	st.timer = ed.win.setTimeout(() => updateBreakHint(ed), PAUSE_MS);
 }
 
+/** A count that is waiting is made now (the window its timer is in may be closing). */
+export function flushBreakHint(ed: EditorInstance): void {
+	const st = states.get(ed);
+	if (!st) return;
+	ed.win.clearTimeout(st.timer);
+	updateBreakHint(ed);
+}
+
 async function nextBreakHint(ed: EditorInstance, st: HintState): Promise<void> {
 	if (!st.list.length) return;
 	const it = st.list[(st.cur + 1) % st.list.length];

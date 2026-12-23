@@ -36,6 +36,7 @@ export class DeckEmbed extends Component {
 			idPrefix: `deckjson-e${LOAD_TAG}-${++embedsMade}`,
 			queue: deps.queue,
 			onInserted: (el, cb) => el.onNodeInserted(cb),
+			onMigrated: (el, cb) => el.onWindowMigrated(cb),
 			readFile: () => deps.app.vault.readBinary(file),
 		}, parseEmbedTarget(subpath).page);
 	}

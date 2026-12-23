@@ -7,7 +7,7 @@
  * unsaved edits, saving, and the working copy with its offer to restore when the deck is opened. */
 import { deckFromBytes } from "../core/io/container";
 import type { Deck } from "../core/model/types";
-import { chosenView, mount, openView, setUnsaved, type ChosenView, type EditorInstance } from "../editor/index";
+import { chosenView, followWindow, mount, openView, setUnsaved, type ChosenView, type EditorInstance } from "../editor/index";
 import type { EditorServices, EditorSettings } from "../editor/types";
 import { DeckDoc, type DocDeps, type SaveResult } from "./deck-doc";
 import { stringsFor } from "./i18n";
@@ -170,6 +170,7 @@ export class EditorTab {
 			return false;
 		}
 		this.ed = ed;
+		followWindow(ed); // the tab may have been moved while the first page was being drawn
 		setUnsaved(ed, this.doc?.isDirty ?? false); // a change made before this editor replaced the last one
 		(this.room ??= keepClearOfStatusBar(this.root)).measure();
 		openView(ed, this.view);
@@ -209,6 +210,14 @@ export class EditorTab {
 
 	handleSelectionChange(): void {
 		if (this.host.isActive()) this.ed?.handleSelectionChange();
+	}
+
+	/** The tab's DOM is in another window now (T10): the editor and the status bar watch follow it. */
+	windowChanged(): void {
+		if (!this.ed) return;
+		followWindow(this.ed);
+		this.room?.stop();
+		(this.room = keepClearOfStatusBar(this.root)).measure();
 	}
 
 	private unmount(): void {

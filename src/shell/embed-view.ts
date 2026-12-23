@@ -5,6 +5,7 @@
 import { embedPageIndex, fitSlide, type SizeAlias } from "../core/embed-target";
 import { normalizeDeck } from "../core/model/normalize";
 import { clearPage, renderPage, type MathLoader, type RenderResult } from "../core/render";
+import { adoptSlideStyles } from "../core/render/styles";
 import { adoptEmbedStyles } from "./embed-styles";
 import type { EmbedStrings } from "./i18n";
 
@@ -80,6 +81,18 @@ export class EmbedView {
 		this.setNote("");
 		this.error.textContent = this.options.strings.failed(reason);
 		this.error.hidden = false;
+	}
+
+	/** Adopts the stylesheets again after the note moved to another window (T10): Chromium empties a
+	 *  shadow root's adopted sheets on the way, and the new document never had the slide's fonts.
+	 *  What was drawn stays. */
+	restyle(): void {
+		const shadow = this.host.shadowRoot;
+		const win = this.host.ownerDocument.defaultView;
+		if (!shadow || !win) return;
+		shadow.adoptedStyleSheets = [];
+		adoptEmbedStyles(shadow, win);
+		adoptSlideStyles(this.slide, win);
 	}
 
 	/** Scales the slide to the embed's current width. Cheap: sets three custom properties. */

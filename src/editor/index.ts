@@ -14,6 +14,7 @@
 import { EditorInstance } from "./instance";
 import type { MountOptions } from "./types";
 
+export { followWindow } from "./follow-window";
 export { setUnsaved } from "./history-buttons";
 export type { EditorDebugState } from "./instance";
 export type { EditorInstance } from "./instance";

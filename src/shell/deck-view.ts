@@ -41,8 +41,9 @@ function onMigrated(el: HTMLElement, fn: () => void): () => void {
    its content is in now. A tab dragged into a pop-out window brings its DOM over to that window's
    document (Obsidian then calls onWindowMigrated): the listener for the new document is added then. The
    one on the old document stays but ignores the event, since a listener registered with registerDomEvent
-   can only be taken off when the view unloads. One listener per document, however often it is told. */
-class SelectionWatch {
+   can only be taken off when the view unloads. One listener per document, however often it is told.
+   The same call tells the editor to follow the tab into the new window (T10). */
+class WindowWatch {
 	private readonly docs = new Set<Document>();
 	private stopMigration: (() => void) | null = null;
 
@@ -50,11 +51,15 @@ class SelectionWatch {
 		private readonly view: Component,
 		private readonly content: () => HTMLElement,
 		private readonly onChange: () => void,
+		private readonly onMoved: () => void,
 	) {}
 
 	start(): void {
 		this.follow();
-		this.stopMigration ??= onMigrated(this.content(), () => this.follow());
+		this.stopMigration ??= onMigrated(this.content(), () => {
+			this.follow();
+			this.onMoved();
+		});
 	}
 
 	stop(): void {
@@ -74,7 +79,7 @@ class SelectionWatch {
 
 export function createDeckViewClass(api: ObsidianApi) {
 	return class DeckEditorView extends tabView(api, VIEW_TYPE_DECK) {
-		private readonly selection = new SelectionWatch(this, () => this.contentEl, () => this.tab?.handleSelectionChange());
+		private readonly windows = new WindowWatch(this, () => this.contentEl, () => this.tab?.handleSelectionChange(), () => this.tab?.windowChanged());
 
 		constructor(leaf: WorkspaceLeaf) {
 			super(leaf);
@@ -96,14 +101,14 @@ export function createDeckViewClass(api: ObsidianApi) {
 		override async onLoadFile(file: TFile): Promise<void> {
 			await super.onLoadFile(file);
 			this.contentEl.classList.add("deckjson-view");
-			this.selection.start();
+			this.windows.start();
 			/* Another tab has this deck: this one reads nothing, not even the working copy, and is closed (one-tab.ts). */
 			if (!this.tab && api.tabs?.claim(this) === false) return;
 			await this.showDeck(file);
 		}
 
 		override async onClose(): Promise<void> {
-			this.selection.stop();
+			this.windows.stop();
 			await super.onClose();
 		}
 	};

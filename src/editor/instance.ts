@@ -64,16 +64,17 @@ export interface EditorDebugState {
 }
 
 export class EditorInstance {
-	/** The document the editor was mounted in: elements are made with it and measured against it. */
-	readonly doc: Document;
+	/** The document the editor's elements are made with and measured against: the one it was mounted
+	 *  in, then the one of the window a moved tab is in (follow-window.ts). */
+	doc: Document;
 	/** The document the editor is shown in right now: the focused node and the text selection live
-	 *  there. It is `doc` until Obsidian moves the tab into a pop-out window (T01), which carries the
-	 *  DOM over to that window's document while `doc` and `win` stay where the editor was mounted. */
+	 *  there. It is ahead of `doc` from the moment Obsidian moves the tab to another window (T01)
+	 *  until the editor has followed it (T10). */
 	get viewDoc(): Document {
 		return this.root.ownerDocument;
 	}
-	/** The window the editor was mounted in (a pop-out window has its own). */
-	readonly win: Window & typeof globalThis;
+	/** The window of `doc`: its timers, observers and element classes are the ones used. */
+	win: Window & typeof globalThis;
 	/** Interface language: picks the language pack. */
 	readonly lang: "zh" | "en";
 	/** Environment language as the shell passed it (BCP 47); decks without a `lang` take it. */

@@ -118,6 +118,8 @@ export function adoptSlideStyles(host: HTMLElement, win: Window & typeof globalT
 	if (!sheets) return;
 	const doc = host.ownerDocument;
 	const root = host.getRootNode();
-	adopt(root instanceof win.ShadowRoot ? root : doc, sheets.rules);
+	/* Told by the node, not by `instanceof win.ShadowRoot`: a shadow root made in another window (a
+	   note moved to a pop-out, T10) is not of this window's class. */
+	adopt(root !== doc && root.nodeType === 11 ? (root as ShadowRoot) : doc, sheets.rules);
 	adopt(doc, sheets.fonts);
 }

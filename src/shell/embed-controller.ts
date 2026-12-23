@@ -18,6 +18,9 @@ export interface EmbedHost {
 	readonly idPrefix: string;
 	readonly queue: DrawQueue;
 	readonly onInserted: OnInserted;
+	/** Calls `cb` each time the element is carried into another window; returns a function that stops
+	 *  it. Left out where nothing moves (a test). */
+	readonly onMigrated?: OnInserted;
 	readFile(): Promise<ArrayBuffer>;
 }
 
@@ -33,6 +36,7 @@ export class EmbedController {
 	private view: EmbedView | null = null;
 	private watch: VisibilityWatch | null = null;
 	private widthWatch: ResizeObserver | null = null;
+	private stopMigrated: (() => void) | null = null;
 
 	/** `page` is the 1-based page the link asks for. */
 	constructor(
@@ -54,6 +58,7 @@ export class EmbedController {
 		this.view = view;
 		this.watch = new VisibilityWatch(view.host, (on) => this.send(on ? "shown" : "hidden"), this.host.onInserted);
 		this.watch.start();
+		this.stopMigrated = this.host.onMigrated?.(view.host, () => this.windowChanged()) ?? null;
 	}
 
 	/** The file changed on disk. */
@@ -68,8 +73,22 @@ export class EmbedController {
 		this.watch = null;
 		this.widthWatch?.disconnect();
 		this.widthWatch = null;
+		this.stopMigrated?.();
+		this.stopMigrated = null;
 		this.view?.clear();
 		this.view = null;
+	}
+
+	/* The note is in another window (T10): the sheets and the width watch belonged to the old one. */
+	private windowChanged(): void {
+		const view = this.view;
+		if (!view) return;
+		view.restyle();
+		view.fit();
+		if (!this.widthWatch) return;
+		this.widthWatch.disconnect();
+		this.widthWatch = null;
+		this.watchWidth(view);
 	}
 
 	private send(event: DrawEvent): void {
