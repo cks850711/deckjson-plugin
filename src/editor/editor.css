@@ -280,6 +280,11 @@
 .deckjson-editor .dje-tb:hover {
   border-color: var(--dje-accent);
 }
+.deckjson-editor .dje-tb:disabled {
+  opacity: 0.4;
+  cursor: default;
+  border-color: var(--dje-line);
+}
 /* Page list (K24). The column stays 150 px wide whatever it holds (the K08 case depends on where the
    slide starts, see .dje-stage-outer): thumbnails are 112 px, so the column needs no sideways scroll. */
 .deckjson-editor .dje-pages {

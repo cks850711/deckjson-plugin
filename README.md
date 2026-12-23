@@ -41,6 +41,8 @@ belongs to it:
 | Arrow keys, Shift+arrow keys | Move the selection by 1 px, by 10 px |
 | Esc | Clear the selection or leave text editing; Enter finishes a crop |
 
+The editor's toolbar starts with Undo, Redo and Save buttons that do the same as these keys.
+
 In any other tab, and while an Obsidian dialog, menu or the command palette is open, Obsidian's own
 keys behave exactly as they do without the plugin.
 
@@ -191,6 +193,7 @@ GPL-3.0-or-later. See [LICENSE](LICENSE).
 Mod+Z／Mod+Shift+Z 復原與重做、Delete 或 Backspace 刪除、Mod+D 複製、方向鍵移動 1 px（加 Shift 為
 10 px）、Esc 取消選取或結束改字、Enter 結束裁切。其他分頁、或 Obsidian 的對話框、選單、指令面板開著時，
 Obsidian 的按鍵照常。
+編輯器工具列最左邊的復原、重做、存檔按鈕和這些按鍵做同一件事。
 
 ### 筆記裡的投影片
 

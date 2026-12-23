@@ -7,7 +7,7 @@
  * unsaved edits, saving, and the working copy with its offer to restore when the deck is opened. */
 import { deckFromBytes } from "../core/io/container";
 import type { Deck } from "../core/model/types";
-import { chosenView, mount, openView, type ChosenView, type EditorInstance } from "../editor/index";
+import { chosenView, mount, openView, setUnsaved, type ChosenView, type EditorInstance } from "../editor/index";
 import type { EditorServices, EditorSettings } from "../editor/types";
 import { DeckDoc, type DocDeps, type SaveResult } from "./deck-doc";
 import { stringsFor } from "./i18n";
@@ -59,7 +59,12 @@ export class EditorTab {
 		private readonly prefs?: TabSettings,
 		docs?: TabDocs,
 	) {
-		this.doc = docs ? new DeckDoc({ ...docs, editor: () => this.ed }) : null;
+		/* The mark in the tab title and the editor's save button follow the same flag. */
+		const marker = (dirty: boolean) => {
+			docs?.marker(dirty);
+			if (this.ed) setUnsaved(this.ed, dirty);
+		};
+		this.doc = docs ? new DeckDoc({ ...docs, editor: () => this.ed, marker }) : null;
 	}
 
 	/** Whether the tab shows that the deck could not be read, in place of an editor. */
@@ -157,13 +162,15 @@ export class EditorTab {
 			idPrefix: host.idPrefix,
 			focus: host.isActive(),
 			onChange: () => this.doc?.changed(),
-			...(prefs ? { settings: prefs.settings(), services: prefs.services } : {}),
+			...(prefs ? { settings: prefs.settings() } : {}),
+			services: { ...prefs?.services, ...(this.doc ? { save: () => void this.save() } : {}) },
 		});
 		if (mine !== this.turn) {
 			ed.destroy();
 			return false;
 		}
 		this.ed = ed;
+		setUnsaved(ed, this.doc?.isDirty ?? false); // a change made before this editor replaced the last one
 		(this.room ??= keepClearOfStatusBar(this.root)).measure();
 		openView(ed, this.view);
 		return true;

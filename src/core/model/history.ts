@@ -26,6 +26,8 @@ export function restoredPage(snap: Snapshot): string {
 export class UndoHistory {
 	private readonly undos: Snapshot[] = [];
 	private readonly redos: Snapshot[] = [];
+	/** Called after either side changes. */
+	onChange: () => void = () => undefined;
 
 	canUndo(): boolean {
 		return this.undos.length > 0;
@@ -39,6 +41,7 @@ export class UndoHistory {
 	commit(before: Snapshot): void {
 		this.push(this.undos, before);
 		this.redos.length = 0;
+		this.onChange();
 	}
 
 	/** Steps back: returns the state to restore (null when there is none) and keeps `current` for redo. */
@@ -54,6 +57,7 @@ export class UndoHistory {
 		const s = from.pop();
 		if (!s) return null;
 		this.push(to, current);
+		this.onChange();
 		return s;
 	}
 

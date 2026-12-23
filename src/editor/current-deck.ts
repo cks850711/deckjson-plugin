@@ -10,6 +10,7 @@ import { mdOptsOf } from "../core/model/text";
 import type { Deck, Paragraph } from "../core/model/types";
 import { cloneJson } from "../core/model/util";
 import { flushCellEdit } from "./cell-edit";
+import { syncHistoryButtons } from "./history-buttons";
 import type { EditorInstance } from "./instance";
 import { editEl, sync } from "./text-edit";
 
@@ -31,7 +32,9 @@ export function currentDeck(ed: EditorInstance): Deck {
  *  with the end of every draw (instance.ts) it makes MountOptions.onChange; returns the function that calls it. */
 export function attachChange(ed: EditorInstance, onChange: (() => void) | undefined): () => void {
 	const notify = () => {
-		if (!ed.isDestroyed()) onChange?.();
+		if (ed.isDestroyed()) return;
+		syncHistoryButtons(ed); // what was just done may have changed what undo and redo can reach
+		onChange?.();
 	};
 	for (const type of ["input", "change", "pointerup", "keyup", "cut", "paste", "drop"] as const) ed.listen(ed.root, type, notify);
 	return notify;

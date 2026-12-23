@@ -5,7 +5,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
       <h4>What's on screen</h4>
       <div data-fig="ui-layout"></div>
       <ul>
-        <li><b>Toolbar at the top</b>: insert (text, table, image, shape, chart, video), followed by deck settings, layers, JSON, snapshot and help. Undo and redo are <kbd>Cmd/Ctrl+Z</kbd> and <kbd>Cmd/Ctrl+Shift+Z</kbd>; saving and exporting are not on this toolbar, see “Saving” and “Export behavior” below.</li>
+        <li><b>Toolbar at the top</b>: undo, redo and save come first, doing what <kbd>Cmd/Ctrl+Z</kbd>, <kbd>Cmd/Ctrl+Shift+Z</kbd> and <kbd>Cmd/Ctrl+S</kbd> do, and are greyed when there is nothing to do; then insert (text, table, image, shape, chart, video), deck settings, layers, JSON, snapshot and help. Exporting is not on this toolbar, see “Export behavior” below.</li>
         <li><b>Slide list on the left</b>: slide thumbnails you can drag to reorder, with “New slide” and “Master” at the bottom.</li>
         <li><b>Canvas in the middle</b>: the slide itself. Things dragged past the edge stay there, semi-transparent; they don't disappear.</li>
         <li><b>Properties panel on the right</b>: its content follows <b>what you selected</b> — an element shows its settings; with nothing selected it shows the slide's properties.</li>

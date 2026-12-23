@@ -1,6 +1,7 @@
-/* The toolbar's insert buttons. Later items add their own buttons here (image, video, undo and
- * redo, ...); `data-role` names are the ones in the comparison harness's table. */
+/* The toolbar: undo, redo and save (history-buttons.ts), then the insert buttons. Later items add their
+ * own buttons here; `data-role` names are the ones in the comparison harness's table. */
 import { insertChart, insertTable, insertText } from "./actions";
+import { buildHistoryButtons } from "./history-buttons";
 import { pickImage } from "./images";
 import { h } from "./dom";
 import { openDeckSettings } from "./deck-settings";
@@ -13,6 +14,7 @@ import { openVideo } from "./video";
 import type { EditorInstance } from "./instance";
 
 export function buildToolbar(ed: EditorInstance): void {
+	buildHistoryButtons(ed);
 	const buttons: [role: string, label: string, run: () => void, tip?: string][] = [
 		["add-text", "插入文字", () => insertText(ed)],
 		["add-table", "插入表格", () => insertTable(ed)],
