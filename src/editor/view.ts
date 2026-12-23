@@ -21,6 +21,7 @@ import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { applyStage } from "./layout";
 import { isElement } from "./realm";
+import { buildZoomSlider, showSlider } from "./zoom-slider";
 
 export type ViewMode = "initial" | "manual" | "fitW" | "fitH" | "page";
 
@@ -41,10 +42,11 @@ export interface ViewState {
 	/** Where the slide's corner is in the scroll content (24 while the view is the initial one). */
 	margin: { x: number; y: number };
 	input: HTMLInputElement | null;
+	slider: HTMLInputElement | null;
 	watch: ResizeObserver | null;
 }
 
-export const newViewState = (zoom: number): ViewState => ({ mode: "initial", pct: zoom * 100, area: { w: 0, h: 0 }, margin: { x: 24, y: 24 }, input: null, watch: null });
+export const newViewState = (zoom: number): ViewState => ({ mode: "initial", pct: zoom * 100, area: { w: 0, h: 0 }, margin: { x: 24, y: 24 }, input: null, slider: null, watch: null });
 
 /** Fitting an area smaller than this is left alone (as in the reference: it would only give a nonsense zoom). */
 const MIN_FIT_W = 200;
@@ -69,9 +71,11 @@ export function applyView(ed: EditorInstance): void {
 	applyStage(ed.layout, stage.w, stage.h, ed.zoom, v.margin);
 }
 
+/** The zoom in the two controls that show it: the box and the slider. */
 function showZoom(ed: EditorInstance): void {
-	const input = ed.viewState.input;
-	if (input) input.value = String(Math.round(ed.viewState.pct));
+	const { input, slider, pct } = ed.viewState;
+	if (input) input.value = String(Math.round(pct));
+	if (slider) showSlider(slider, pct);
 }
 
 /** Scrolls so that the slide is in the middle of the area, on the axes where it does not fit. */
@@ -194,14 +198,16 @@ export function attachView(ed: EditorInstance): void {
 	const fitH = barButton(ed, "fit-height", "適高", "縮放至符合高度");
 	const input = h(ed.doc, "input", { cls: "dje-vb-zoom", role: "zoom-input", attrs: { type: "number", min: "10", max: "300", step: "1", title: ed.t("縮放 %"), "aria-label": ed.t("縮放 %") } });
 	v.input = input;
+	const slider = buildZoomSlider(ed, (pct) => setZoom(ed, Math.round(pct), "manual", true));
+	v.slider = slider.input;
 	showZoom(ed);
-	ed.layout.viewbar.append(fitW, fitH, input, h(ed.doc, "span", { cls: "dje-vb-unit", text: "%" }));
+	ed.layout.viewbar.append(fitW, fitH, slider.box, input, h(ed.doc, "span", { cls: "dje-vb-unit", text: "%" }));
 	ed.listen(fitW, "click", () => fit(ed, "fitW"));
 	ed.listen(fitH, "click", () => fit(ed, "fitH"));
 	ed.listen(input, "change", () => typedZoom(ed, input));
-	/* A button must not take the focus: the text or the selection being worked on keeps it. */
+	/* A button or the slider must not take the focus: the text or the selection being worked on keeps it. */
 	ed.listen(ed.layout.viewbar, "mousedown", (e) => {
-		if (isElement(e.target) && e.target.closest("button")) e.preventDefault();
+		if (isElement(e.target) && e.target.closest("button, input[type=range]")) e.preventDefault();
 	});
 	ed.listen(ed.layout.scroll, "wheel", (e) => wheel(ed, e), { passive: false });
 	watchArea(ed);
@@ -223,4 +229,5 @@ export function destroyView(ed: EditorInstance): void {
 	ed.viewState.watch?.disconnect();
 	ed.viewState.watch = null;
 	ed.viewState.input = null;
+	ed.viewState.slider = null;
 }

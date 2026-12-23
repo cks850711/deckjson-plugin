@@ -1096,6 +1096,33 @@
 .deckjson-editor .dje-vb-unit {
   opacity: 0.6;
 }
+/* The zoom slider (K49): the theme's slider on a track that shows on this bar in both themes, over a mark
+   at its middle, where 100% is. */
+.deckjson-editor .dje-vb-slider {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 100px;
+  height: 22px;
+  margin: 0 4px;
+}
+.deckjson-editor .dje-vb-slider::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 12px;
+  background: var(--text-faint, #7a828e);
+}
+.deckjson-editor .dje-vb-range {
+  position: relative;
+  width: 100%;
+  margin: 0;
+  background-color: var(--text-faint, #7a828e);
+  cursor: pointer;
+  touch-action: none;
+}
 .deckjson-editor .dje-gridpop[hidden] {
   display: none;
 }
@@ -1155,6 +1182,12 @@
   .deckjson-editor .dje-viewbar [data-role="link-bar-text"] {
     flex: 1 1 100%;
     white-space: normal;
+  }
+}
+/* A canvas column too narrow for the zoom slider (K49) keeps the zoom box. */
+@container (max-width: 479px) {
+  .deckjson-editor .dje-vb-slider {
+    display: none;
   }
 }
 .deckjson-editor .dje-gridpop .dje-prop-check.dje-off {

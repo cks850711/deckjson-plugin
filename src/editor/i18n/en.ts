@@ -304,6 +304,7 @@ export const EN: LanguagePack = {
 	"適高": "Fit H",
 	"縮放至符合高度": "Zoom to fit height",
 	"縮放 %": "Zoom %",
+	"縮放拉桿（中間是 100%）": "Zoom slider (100% in the middle)",
 	"格線": "Grid",
 	"吸附": "Snap",
 	"顯示／隱藏格線（製圖式：一格虛線、每 5 格細線、每 10 格粗線，原點在左上角）": "Show/hide grid (drafting style: dashed every cell, thin line every 5, thick line every 10, origin at top left)",

@@ -9,7 +9,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
         <li><b>Slide list on the left</b>: slide thumbnails you can drag to reorder, with “New slide” and “Master” at the bottom.</li>
         <li><b>Canvas in the middle</b>: the slide itself. Things dragged past the edge stay there, semi-transparent; they don't disappear.</li>
         <li><b>Properties panel on the right</b>: its content follows <b>what you selected</b> — an element shows its settings; with nothing selected it shows the slide's properties.</li>
-        <li><b>Floating bar at the bottom right of the canvas</b>: zoom, fit width / height, grid and snapping. This bar holds <b>view settings</b> and doesn't travel with the deck file.</li>
+        <li><b>Floating bar at the bottom right of the canvas</b>: zoom, fit width / height, grid and snapping. This bar holds <b>view settings</b> and doesn't travel with the deck file. The zoom slider has 100% in its middle, smaller to the left and larger to the right; a number can be typed too.</li>
       </ul>
       <h4>Saving</h4>
       <ul>

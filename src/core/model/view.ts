@@ -18,6 +18,39 @@ export function roundZoom(pct: number): number | null {
 	return Number.isFinite(pct) ? clampZoom(Math.round(pct)) : null;
 }
 
+/* The zoom slider (K49): places 0 to 200, 100% at place 100. The range is not even around 100%
+ * (10 to 300), so each half has a scale of its own, logarithmic: equal moves, equal ratios. */
+export const SLIDER_MAX = 200;
+const SLIDER_MID = SLIDER_MAX / 2;
+/** Places on either side of the middle from which a drag catches on 100%. */
+const SLIDER_CATCH = 5;
+/** What an arrow key changes: to the next multiple of this many percent. */
+const ZOOM_STEP = 5;
+
+/** The zoom at a place of the slider, not rounded. */
+export function sliderToZoom(place: number): number {
+	const at = Math.min(SLIDER_MAX, Math.max(0, place)) - SLIDER_MID;
+	const end = at < 0 ? ZOOM_MIN : ZOOM_MAX;
+	return 100 * (end / 100) ** (Math.abs(at) / SLIDER_MID);
+}
+
+/** The place of a zoom on the slider, not rounded. */
+export function zoomToSlider(pct: number): number {
+	const zoom = clampZoom(pct);
+	const end = zoom < 100 ? ZOOM_MIN : ZOOM_MAX;
+	const share = Math.log(zoom / 100) / Math.log(end / 100);
+	return SLIDER_MID + (zoom < 100 ? -share : share) * SLIDER_MID;
+}
+
+/** A dragged place, caught by the middle when it is close to it. */
+export const snapSlider = (place: number): number => (Math.abs(place - SLIDER_MID) <= SLIDER_CATCH ? SLIDER_MID : place);
+
+/** The zoom one arrow key up (`dir` 1) or down (-1) from `pct`. */
+export function stepZoom(pct: number, dir: 1 | -1): number {
+	const steps = Math.round(pct) / ZOOM_STEP;
+	return clampZoom((dir > 0 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1) * ZOOM_STEP);
+}
+
 /** The percentage at which a slide of `stage` pixels leaves 16 pixels on each side of an area of
  *  `client` pixels, rounded down. May be below 10 or above 300 for the zoom limits to deal with. */
 export const fitPercent = (client: number, stage: number): number => Math.floor(((client - 2 * FIT_MARGIN) / stage) * 100);
