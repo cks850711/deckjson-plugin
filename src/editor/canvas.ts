@@ -16,6 +16,8 @@
  *
  * A double-click on a picture starts crop mode, whose presses are taken first (crop.ts, K34).
  *
+ * A press on the gray around the slide clears the selection (K51).
+ *
  * Extension point, filled by a later item: double-clicking a chart (data). */
 import { groupScale, groupStart, resizeElement, scaleElements, type GroupStart, type ResizableElement } from "../core/model/resize";
 import { BOX_DIRS, groupBBox, marqueeRect, marqueeSelection, pointerDownAction, type Box, type HandleDir } from "../core/model/selection";
@@ -33,7 +35,7 @@ import { paintPress } from "./painter";
 import { capturePointer, slidePoint, snapGuides } from "./pointer";
 import { attachCellButtons, cellButtonOf, cellSelMove, pressCellButton, startCellSel, type CellDrag } from "./table-cells";
 import { attachTableGrips, DELETE_ROLES, GRIP_ROLES, pressDeleteArea, startTableDrag, tableDragMove, type TableDrag } from "./table-drag";
-import { canEditText, startTextEdit } from "./text-edit";
+import { canEditText, commitTextEdit, startTextEdit } from "./text-edit";
 import { isTableEl } from "../core/model/table-structure";
 import { isElement } from "./realm";
 
@@ -217,6 +219,31 @@ function onDown(ed: EditorInstance, e: PointerEvent): void {
 	capturePointer(ed, e);
 }
 
+/** A press on the gray around the slide (K51) does to the selection what a press on a blank spot of the
+ *  slide does, but starts no marquee; what is being typed is kept and its editing ends first. The
+ *  scrollbars of the scroll area send their presses to it too, and are left alone. */
+function onGrayDown(ed: EditorInstance, e: PointerEvent): void {
+	const { scroll, outer } = ed.layout;
+	if (e.button !== 0 || (e.target !== scroll && e.target !== outer)) return;
+	if (e.target === scroll) {
+		const box = scroll.getBoundingClientRect();
+		if (e.clientX - box.left >= scroll.clientWidth || e.clientY - box.top >= scroll.clientHeight) return;
+	}
+	e.preventDefault();
+	/* The focus leaves the block while it is still editable, as with a press on the slide: an input
+	   method then finishes what it is composing, and only after that is the text read back. */
+	releaseFocus(ed);
+	if (ed.editing !== null) commitTextEdit(ed);
+	closeGallery(ed);
+	if (ed.propsState.painter) {
+		paintPress(ed, null);
+		return;
+	}
+	cropPress(ed, e, null);
+	ed.propsState.clicked = true;
+	ed.setSelection(pointerDownAction({ hitId: null, selIds: ed.selIds, elements: ed.elements(), shift: e.shiftKey, meta: e.metaKey, ctrl: e.ctrlKey }).selection);
+}
+
 function onMove(ed: EditorInstance, e: PointerEvent): void {
 	const d = ed.drag;
 	if (!d || d.pointerId !== e.pointerId) return;
@@ -311,6 +338,7 @@ function onUp(ed: EditorInstance, e: PointerEvent, apply: boolean): void {
 export function attachCanvas(ed: EditorInstance): void {
 	const slide = ed.layout.slide;
 	ed.listen(slide, "pointerdown", (e) => onDown(ed, e));
+	ed.listen(ed.layout.scroll, "pointerdown", (e) => onGrayDown(ed, e));
 	ed.listen(slide, "pointermove", (e) => onMove(ed, e));
 	ed.listen(slide, "pointerup", (e) => onUp(ed, e, true));
 	ed.listen(slide, "pointercancel", (e) => onUp(ed, e, false));
