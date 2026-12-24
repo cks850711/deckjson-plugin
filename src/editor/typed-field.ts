@@ -234,14 +234,15 @@ function changed(ed: EditorInstance, enter: Enter, node: Control): void {
 	/* With Tab this comes before the focus moves on. A draw now would build the panel again, and the control that
 	   was to get the focus would be gone from it. */
 	ed.drawAfterEvent();
-	v.held = v.fresh = false;
+	/* Nor typed in any more: a handler that refuses the value builds the panel again to show the one of the deck. */
+	v.typed = v.held = v.fresh = false;
 	/* Written already. Once more only for Enter, and only when nothing has happened since: some boxes are left by
 	   their handler then. Otherwise it would undo that, or scale twice; only the panel catches up. */
 	const again = v.step !== null && ed.history.top() === v.step && v.shown === null && ed.viewDoc.activeElement === node;
 	if (v.written && node.value === v.base && !again) void ed.render();
 	else write(ed, v, node);
 	v.base = node.value;
-	v.typed = v.written = false;
+	v.written = false;
 	v.step = null;
 	v.shown = null;
 }
