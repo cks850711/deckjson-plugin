@@ -9,9 +9,16 @@ import type { EditorInstance } from "./instance";
 
 export const OVERFLOW_CLASS = "dje-overflow";
 
+const found = new WeakMap<EditorInstance, readonly string[]>();
+
+/** The text boxes marked at the last look, in drawing order. It is kept rather than read back from the
+ *  slide, which has no marks yet while a page is being drawn. */
+export const overflowing = (ed: EditorInstance): readonly string[] => found.get(ed) ?? [];
+
 /** Marks (and unmarks) every text box of the open page by comparing what its text block needs with
  *  the box. Needs layout, so it runs after the slide is drawn. */
 export function markOverflow(ed: EditorInstance): void {
+	const ids: string[] = [];
 	for (const el of ed.elements()) {
 		if (el.type !== "text") continue;
 		const box = ed.boxOf(el.id);
@@ -20,5 +27,7 @@ export function markOverflow(ed: EditorInstance): void {
 		const vertical = !!own(VERT_MODES, el.vert);
 		const over = overflows(vertical, { w: txt.scrollWidth, h: txt.scrollHeight }, { w: Number(el.w), h: Number(el.h) });
 		box.classList.toggle(OVERFLOW_CLASS, over);
+		if (over) ids.push(el.id);
 	}
+	found.set(ed, ids);
 }

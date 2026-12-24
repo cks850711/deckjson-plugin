@@ -8,7 +8,8 @@
  *
  * Counting scans the whole deck, so it waits until the changes stop (each draw restarts the wait)
  * instead of running on every drag step or key. State is per editor instance, in a WeakMap.
- * The link reminder (S09, link-bar.ts) is in the same row and counted in the same pause. */
+ * The link reminder (S09, link-bar.ts) and the count of text that does not fit (K56, overflow-hint.ts) are
+ * in the same row and counted in the same pause. */
 import { breakScan, type BreakSpot } from "../core/model/break-lint";
 import { h, setWarningText } from "./dom";
 import { fontAvailable } from "./env";
@@ -16,6 +17,7 @@ import type { NormalizeReport } from "../core/model/chart";
 import type { EditorInstance } from "./instance";
 import { layerLabel } from "./layers";
 import { attachLinkBar, destroyLinkBar, updateLinkBar } from "./link-bar";
+import { attachOverflowHint, destroyOverflowHint, updateOverflowHint } from "./overflow-hint";
 import { drop, later, type Timer } from "./timers";
 
 const PAUSE_MS = 300;
@@ -78,6 +80,7 @@ export function updateBreakHint(ed: EditorInstance): void {
 	st.hint.hidden = !txt;
 	showFonts(ed, st);
 	updateLinkBar(ed);
+	updateOverflowHint(ed);
 }
 
 /** Counts after the changes stop; every call restarts the wait. */
@@ -120,6 +123,7 @@ export function attachBreakHint(ed: EditorInstance, opened: NormalizeReport): vo
 	const st: HintState = { hint, font, list: [], curId: null, curPage: null, cur: -1, timer: null };
 	states.set(ed, st);
 	ed.listen(hint, "click", () => void nextBreakHint(ed, st));
+	attachOverflowHint(ed, hint);
 	attachLinkBar(ed, opened);
 	scheduleBreakHint(ed);
 }
@@ -129,4 +133,5 @@ export function destroyBreakHint(ed: EditorInstance): void {
 	drop(st?.timer);
 	states.delete(ed);
 	destroyLinkBar(ed);
+	destroyOverflowHint(ed);
 }
