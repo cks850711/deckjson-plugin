@@ -88,7 +88,9 @@ export function scheduleBreakHint(ed: EditorInstance): void {
 	const st = states.get(ed);
 	if (!st) return;
 	drop(st.timer);
-	st.timer = later(ed.win, () => updateBreakHint(ed), PAUSE_MS);
+	/* A note that comes or goes can change the height of the bar, and a fitted slide is then placed again:
+	   not under a pointer that is dragging something on it (K50). */
+	st.timer = later(ed.win, () => (ed.drag ? scheduleBreakHint(ed) : updateBreakHint(ed)), PAUSE_MS);
 }
 
 /** A count that is waiting is made now (the window its timer is in may be closing). */
@@ -119,7 +121,7 @@ export function attachBreakHint(ed: EditorInstance, opened: NormalizeReport): vo
 	const font = h(ed.doc, "span", { cls: "dje-font-warn", role: "font-warn", attrs: { hidden: "" } });
 	const tip = ed.t("數字與單位、數字範圍、字母接數字、比較符號之間若是一般空白、dash 或連字號，換行時可能被拆到兩行，PowerPoint 裡也一樣。按一下跳到下一個元素。要黏住就把它換成不斷行字元：Cmd/Ctrl+Shift+空白（不斷行空白）、Cmd/Ctrl+Shift+連字號（不斷行連字號）；範圍改寫成「2 至 18」並在「至」兩側用不斷行空白。只是提醒，不改也能匯出。");
 	const hint = h(ed.doc, "button", { cls: "dje-break-hint", role: "break-hint", attrs: { type: "button", hidden: "", title: tip } });
-	ed.layout.viewbar.prepend(font, hint);
+	ed.layout.notes.prepend(font, hint);
 	const st: HintState = { hint, font, list: [], curId: null, curPage: null, cur: -1, timer: null };
 	states.set(ed, st);
 	ed.listen(hint, "click", () => void nextBreakHint(ed, st));

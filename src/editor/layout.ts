@@ -20,6 +20,8 @@ export interface Layout {
 	stagecol: HTMLElement;
 	/** The floating bar at the bottom of the canvas (K30); view.ts and grid.ts fill it. */
 	viewbar: HTMLElement;
+	/** The box at the left of that bar that holds its notes (break-hint.ts, link-bar.ts, overflow-hint.ts). */
+	notes: HTMLElement;
 	/** Sized to the zoomed slide, so the scroll area knows how far to scroll. */
 	outer: HTMLElement;
 	slide: HTMLElement;
@@ -48,7 +50,8 @@ export function buildLayout(root: HTMLElement, t: Translate): Layout {
 	const slide = h(doc, "div", { cls: "dje-slide", role: "slide", attrs: { "aria-label": t("投影片") } }, [host, overlay, masterFrame]);
 	const outer = h(doc, "div", { cls: "dje-stage-outer" }, [slide]);
 	const scroll = h(doc, "div", { cls: "dje-stage-scroll", role: "stage-scroll" }, [outer]);
-	const viewbar = h(doc, "div", { cls: "dje-viewbar", role: "view-bar" });
+	const notes = h(doc, "div", { cls: "dje-notes", role: "notes" });
+	const viewbar = h(doc, "div", { cls: "dje-viewbar", role: "view-bar" }, [notes]);
 	const masterBar = buildMasterBar(doc, t);
 	const stagecol = h(doc, "div", { cls: "dje-stagecol" }, [scroll, viewbar, masterBar]);
 	const toolbar = h(doc, "div", { cls: "dje-toolbar", role: "toolbar", attrs: { "aria-label": t("工具列") } });
@@ -59,7 +62,7 @@ export function buildLayout(root: HTMLElement, t: Translate): Layout {
 	const main = h(doc, "div", { cls: "dje-main" }, [pageCol, stagecol, props]);
 	root.classList.add(ROOT_CLASS, EDITOR_CLASS);
 	root.replaceChildren(toolbar, main);
-	return { toolbar, pages, scroll, stagecol, viewbar, outer, slide, host, overlay, props, masterFrame, masterSlot, masterBar };
+	return { toolbar, pages, scroll, stagecol, viewbar, notes, outer, slide, host, overlay, props, masterFrame, masterSlot, masterBar };
 }
 
 /** Sizes the slide for the deck's stage and the view zoom (1 = one slide pixel per CSS pixel). With

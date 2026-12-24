@@ -943,28 +943,50 @@
 .deckjson-editor .dje-stage-outer.dje-stage-free {
   margin: 0;
 }
+/* The notes at the left, the zoom and grid controls at the bottom right. The bar is 28 px (1 of border,
+   2 and 3 of padding around 22 of controls) and grows with the notes; the canvas above gets lower. */
 .deckjson-editor .dje-viewbar {
   box-sizing: border-box;
   display: flex;
   flex: none;
-  align-items: center;
+  align-items: flex-end;
   justify-content: flex-end;
   grid-area: 2 / 1;
   gap: 4px;
-  height: 28px;
-  padding: 0 calc(10px + var(--dje-under-bar-x, 0px)) 0 10px;
+  min-height: 28px;
+  padding: 2px calc(10px + var(--dje-under-bar-x, 0px)) 3px 10px;
   font-size: 12px;
   background: var(--dje-panel);
   border-top: 1px solid var(--dje-line);
 }
-.deckjson-editor .dje-break-hint,
-.deckjson-editor .dje-over-hint,
-.deckjson-editor .dje-font-warn {
+/* The box of the notes (K50): each note is read in full. One that does not fit beside the others goes to
+   the next line, and one wider than the box wraps inside itself. The mark at the left of each sets it apart.
+   Obsidian gives buttons a height, a shadow and a single line of their own, all undone here. */
+.deckjson-editor .dje-notes {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: center;
+  gap: 3px 8px;
   min-width: 0;
-  overflow: hidden;
+}
+.deckjson-editor .dje-notes > * {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: 20px;
+  margin: 0;
+  padding: 1px 0 1px 6px;
   font-size: 11px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border: 0;
+  border-left: 2px solid var(--text-faint, #7a828e);
+  border-radius: 0;
+  box-shadow: none;
 }
 .deckjson-editor .dje-break-hint,
 .deckjson-editor .dje-over-hint {
@@ -972,11 +994,10 @@
      squeezed to nothing in every window narrower than about 1300 px; with 0.1 it left the font note nothing below
      about 750 px; at 0.7 both keep some text down to 700 px (T09, measured in Obsidian). */
   flex: 1 0.7 auto;
-  padding: 0;
+  justify-content: flex-start;
   color: var(--dje-dim, var(--dje-fg));
   text-align: left;
   background: transparent;
-  border: 0;
   cursor: pointer;
 }
 .deckjson-editor .dje-break-hint:hover,
@@ -1001,22 +1022,21 @@
 .deckjson-editor .dje-link-btn[hidden] {
   display: none;
 }
-/* The link reminder (S09): the text gives way first (it ends in an ellipsis, the whole sentence is its tooltip),
-   the three buttons keep their size. */
+/* The link reminder (S09): the text wraps, the three buttons keep their size and go below it when there is no
+   room beside it. */
 .deckjson-editor .dje-link-bar {
   display: inline-flex;
   flex: 0 1 auto;
+  flex-wrap: wrap;
   gap: 4px;
   align-items: center;
   min-width: 0;
 }
 .deckjson-editor .dje-link-text {
   min-width: 0;
-  overflow: hidden;
   font-size: 11px;
   color: var(--dje-fg);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .deckjson-editor .dje-link-btn,
 .deckjson-editor .dje-link-remove {
@@ -1113,6 +1133,7 @@
   border-radius: 4px;
 }
 .deckjson-editor .dje-vb-unit {
+  line-height: 22px;
   opacity: 0.6;
 }
 /* The zoom slider (K49): the theme's slider on a track that shows on this bar in both themes, over a mark
@@ -1172,36 +1193,43 @@
 .deckjson-editor .dje-gridpop .dje-prop-size[type="number"] {
   width: 56px;
 }
-/* A canvas column under 900 pixels cannot hold the notes and the zoom controls in one row: each note gets
-   a row of its own, with all of its text, and the controls follow on the last one. */
+/* A canvas column under 900 pixels cannot hold the notes and the zoom controls side by side: the box of
+   the notes takes the whole width above the controls, and each note a row of its own. An empty box has no
+   height, and there is no gap under it, so a bar without notes stays 28 px. */
 @container (max-width: 899px) {
   .deckjson-editor .dje-viewbar {
     flex-wrap: wrap;
-    row-gap: 2px;
+    row-gap: 0;
     height: auto;
     min-height: 28px;
-    padding-top: 2px;
-    padding-bottom: 2px;
   }
-  .deckjson-editor .dje-viewbar > [data-role="link-bar"],
-  .deckjson-editor .dje-viewbar > [data-role="font-warn"],
-  .deckjson-editor .dje-viewbar > [data-role="break-hint"],
-  .deckjson-editor .dje-viewbar > [data-role="overflow-hint"] {
+  .deckjson-editor .dje-notes {
     flex: 1 1 100%;
-    height: auto;
-    min-height: 20px;
-    justify-content: flex-start;
-    line-height: 1.4;
-    text-align: left;
+    gap: 0;
+  }
+  .deckjson-editor .dje-notes > [data-role="link-bar"],
+  .deckjson-editor .dje-notes > [data-role="font-warn"],
+  .deckjson-editor .dje-notes > [data-role="break-hint"],
+  .deckjson-editor .dje-notes > [data-role="overflow-hint"] {
+    flex: 1 1 100%;
+    margin-bottom: 3px;
     white-space: normal;
-    box-shadow: none;
   }
-  .deckjson-editor .dje-viewbar > [data-role="link-bar"] {
-    flex-wrap: wrap;
-  }
-  .deckjson-editor .dje-viewbar [data-role="link-bar-text"] {
+  .deckjson-editor .dje-notes [data-role="link-bar-text"] {
     flex: 1 1 100%;
     white-space: normal;
+  }
+}
+/* A narrow canvas column: the controls close up so that they stay on one row (K50, K57). In English they
+   are 434 px wide at their usual spacing, and the column of a 700 px window is 330 px. */
+@container (max-width: 519px) {
+  .deckjson-editor .dje-viewbar {
+    column-gap: 2px;
+    padding-right: calc(6px + var(--dje-under-bar-x, 0px));
+    padding-left: 6px;
+  }
+  .deckjson-editor .dje-viewbar .dje-vb {
+    padding: 0 4px;
   }
 }
 /* A canvas column too narrow for the zoom slider (K49) keeps the zoom box. */

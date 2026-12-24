@@ -86,7 +86,7 @@ export function attachLinkBar(ed: EditorInstance, report: NormalizeReport): void
 	const skip = button("link-bar-skip", "略過");
 	const bar = h(d, "span", { cls: "dje-link-bar", role: "link-bar", attrs: { hidden: "" } }, [text, view, removeAll, skip]);
 	const list = h(d, "div", { cls: "dje-link-list", role: "link-list", attrs: { hidden: "" } });
-	ed.layout.viewbar.prepend(bar);
+	ed.layout.notes.prepend(bar);
 	ed.layout.stagecol.append(list);
 	const st: BarState = { bar, text, view, removeAll, list, kept: [], dropped: report.linksDroppedAt, skipped: false };
 	states.set(ed, st);
