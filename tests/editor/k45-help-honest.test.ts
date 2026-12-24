@@ -57,7 +57,7 @@ describe("K45 help text matches the plugin", () => {
 		const { text } = section(lang, SAVE[lang]);
 		expect(text).toContain("recovery");
 		expect(text).toContain("●");
-		const words = lang === "zh" ? ["還原", "丟掉副本", "存檔", "不存"] : ["Restore", "Discard the copy", "Save", "Don't save"];
+		const words = lang === "zh" ? ["還原", "不還原", "存檔", "不存"] : ["Restore", "Don't restore", "Save", "Don't save"];
 		for (const w of words) expect(text, w).toContain(w);
 	});
 

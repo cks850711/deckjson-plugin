@@ -12,7 +12,7 @@ import { NUM_FIELDS } from "../core/model/text-props";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { buildPalette, seedPalette } from "./palette";
-import { button, checkField, colorButton, numberField, row, selectField, textField, unit, type Builder, type Label } from "./props-widgets";
+import { alignRow, button, checkField, colorButton, numberField, row, selectField, textField, unit, type Builder, type Label } from "./props-widgets";
 import type { ColorRole, PanelTab, PropsState } from "./props-state";
 import type { PanelRun } from "../core/model/runs";
 import { canEditText, formatTarget, type Editable } from "./text-edit";
@@ -110,8 +110,9 @@ function styleButtons(b: Builder): HTMLElement {
 	);
 }
 
-function segment(b: Builder, role: string, attr: string, items: readonly (readonly [string, string])[], on: (s: PanelRun, el: Editable, v: string) => boolean): HTMLElement {
-	return row(b, null, ...items.map(([value, label]) => button(b, { role, title: label, text: b.ed.t(label), attrs: { [attr]: value }, on: (s, el) => on(s, el, value) })));
+function segment(b: Builder, label: string | null, role: string, attr: string, items: readonly (readonly [string, string])[], on: (s: PanelRun, el: Editable, v: string) => boolean): HTMLElement {
+	const kids = items.map(([value, name]) => button(b, { role, title: name, text: b.ed.t(name), attrs: { [attr]: value }, on: (s, el) => on(s, el, value) }));
+	return label === null ? row(b, null, ...kids) : alignRow(b, label, ...kids);
 }
 
 export function contentRows(b: Builder, st: PropsState): HTMLElement[] {
@@ -126,8 +127,8 @@ export function contentRows(b: Builder, st: PropsState): HTMLElement[] {
 		styleButtons(b),
 		...colorRow(b, st, "text-color", "文字\u0004color", "文字顏色", (s) => s.color),
 		...colorRow(b, st, "text-highlight", "高亮", "高亮", (s) => s.highlight, [none]),
-		segment(b, "text-align", "data-align", [["left", "左"], ["center", "中"], ["right", "右"]], (s, _el, v) => s.align === v),
-		segment(b, "text-valign", "data-valign", [["top", "上"], ["middle", "中"], ["bottom", "下"]], (_s, el, v) => (el.valign || "top") === v),
+		segment(b, "水平", "text-align", "data-align", [["left", "左"], ["center", "中"], ["right", "右"]], (s, _el, v) => s.align === v),
+		segment(b, "垂直", "text-valign", "data-valign", [["top", "上"], ["middle", "中"], ["bottom", "下"]], (_s, el, v) => (el.valign || "top") === v),
 		fieldRow(b, "內距", numberField(b, "text-inset", "內距", NUM_FIELDS.inset, (_s, el) => el.inset || 0), "pt"),
 		row(b, null, checkField(b, "no-wrap", "不自動換行", (_s, el) => !!el.nowrap)),
 		row(b, "文字方向", selectField(b, "text-direction", [["", "橫書"], ...Object.keys(VERT_MODES).map((k): [string, string] => [k, DIRECTIONS[k] ?? k])], (_s, el) => el.vert ?? "")),
@@ -166,7 +167,7 @@ export function paragraphRows(b: Builder, st: PropsState, s: PanelRun): HTMLElem
 		row(b, null, checkField(b, "text-outline", "描邊", (r) => !!r.outline), checkField(b, "text-glow", "輝光", (r) => !!r.glow)),
 		...styleExtras(b, st, s),
 		sub(b, "段落"),
-		segment(b, "bullet-type", "data-type", [["none", "無"], ["bullet", "• 符號"], ["number", "1. 編號"]], (r, _el, v) => (r.bullet?.type ?? "none") === v),
+		segment(b, null, "bullet-type", "data-type", [["none", "無"], ["bullet", "• 符號"], ["number", "1. 編號"]], (r, _el, v) => (r.bullet?.type ?? "none") === v),
 		...(s.bullet ? [levelRow(b)] : []),
 		fieldRow(b, "段前", numberField(b, "para-before", "段前", NUM_FIELDS.spaceBefore, (r) => r.spaceBefore ?? 0), "pt"),
 		fieldRow(b, "段後", numberField(b, "para-after", "段後", NUM_FIELDS.spaceAfter, (r) => r.spaceAfter ?? 0), "pt"),

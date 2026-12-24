@@ -50,7 +50,7 @@ function nameOf(ed: EditorInstance, it: BreakSpot): string {
 function hintText(ed: EditorInstance, st: HintState): string {
 	const n = st.list.reduce((a, it) => a + it.hits.length, 0);
 	if (!n) return "";
-	let txt = ed.t("ℹ {0} 處可能被換行拆開", n);
+	let txt = ed.t("ℹ {0} 處的數字和單位可能被拆成兩行", n);
 	const it = st.list[st.cur];
 	if (it) {
 		const frags = it.hits.slice(0, SHOWN_FRAGMENTS).map((f) => ed.t("「{0}」", f)).join("") + (it.hits.length > SHOWN_FRAGMENTS ? ed.t("…等 {0} 處", it.hits.length) : "");
@@ -119,7 +119,7 @@ async function nextBreakHint(ed: EditorInstance, st: HintState): Promise<void> {
 
 export function attachBreakHint(ed: EditorInstance, opened: NormalizeReport): void {
 	const font = h(ed.doc, "span", { cls: "dje-font-warn", role: "font-warn", attrs: { hidden: "" } });
-	const tip = ed.t("數字與單位、數字範圍、字母接數字、比較符號之間若是一般空白、dash 或連字號，換行時可能被拆到兩行，PowerPoint 裡也一樣。按一下跳到下一個元素。要黏住就把它換成不斷行字元：Cmd/Ctrl+Shift+空白（不斷行空白）、Cmd/Ctrl+Shift+連字號（不斷行連字號）；範圍改寫成「2 至 18」並在「至」兩側用不斷行空白。只是提醒，不改也能匯出。");
+	const tip = ed.t("換行時，「2 GHz」「2–18」這類寫法可能被拆成兩行。按一下跳到下一處。要黏在一起：空白改按 Cmd/Ctrl+Shift+空白，連字號改按 Cmd/Ctrl+Shift+連字號，範圍寫成「2 至 18」。不改也能匯出。");
 	const hint = h(ed.doc, "button", { cls: "dje-break-hint", role: "break-hint", attrs: { type: "button", hidden: "", title: tip } });
 	ed.layout.notes.prepend(font, hint);
 	const st: HintState = { hint, font, list: [], curId: null, curPage: null, cur: -1, timer: null };

@@ -18,18 +18,18 @@ function ui(lang: string) {
 const modal = (): FakeModal => FakeModal.made[FakeModal.made.length - 1] as FakeModal;
 
 describe("F06 the question about an unsaved copy", () => {
-	it("F06 in Chinese: names the deck, says when, offers 還原 first and 丟掉副本; a file changed since adds a warning", async () => {
+	it("F06 in Chinese: names the deck, says when, offers 還原 first and 不還原; a file changed since adds a warning", async () => {
 		const asked = ui("zh-TW").askRestore({ savedAt: 1_700_000_000_000, stale: false });
 		await until(() => FakeModal.made.length === 1);
 		expect(modal().shown.lines).toHaveLength(2);
 		expect(modal().shown.lines[0]).toContain("「talk」");
-		expect(modal().shown.buttons).toEqual(["還原", "丟掉副本"]);
+		expect(modal().shown.buttons).toEqual(["還原", "不還原"]);
 		modal().button("還原").click();
 		expect(await asked).toBe(true);
 		const stale = ui("zh-TW").askRestore({ savedAt: 1, stale: true });
 		await until(() => FakeModal.made.length === 2);
 		expect(modal().shown.lines).toHaveLength(3);
-		modal().button("丟掉副本").click();
+		modal().button("不還原").click();
 		expect(await stale).toBe(false);
 	});
 
@@ -38,7 +38,7 @@ describe("F06 the question about an unsaved copy", () => {
 		await until(() => FakeModal.made.length === 1);
 		expect(modal().shown.lines[0]).toContain("“talk”");
 		expect(modal().shown.lines).toHaveLength(3);
-		expect(modal().shown.buttons).toEqual(["Restore", "Discard the copy"]);
+		expect(modal().shown.buttons).toEqual(["Restore", "Don't restore"]);
 		modal().close();
 		expect(await asked).toBe(true);
 	});

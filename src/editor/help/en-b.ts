@@ -27,7 +27,7 @@ export const HELP_EN_B = String.raw`      <h4 data-tab="Custom geometry">Custom 
       <h4 data-tab="Images &amp; video">Inserting images</h4>
       <ul>
         <li>Press “＋ Image” to pick a file, <b>drag an image file onto the canvas</b>, or <b>paste an image from the clipboard</b>. Scaling is always proportional, so images never stretch.</li>
-        <li><b>Object hyperlinks</b>: shapes, images, charts and lines can get a link that makes the whole object clickable — an external URL or <code>#3</code> to jump to a slide — plus an optional tooltip shown on hover. For links on individual words in a text box, use “Text style → Hyperlink”.</li>
+        <li><b>Object hyperlinks</b>: shapes, images, charts and lines can get a link that makes the whole object clickable — an external URL or <code>#3</code> to jump to a slide — plus an optional tooltip shown on hover. The panel has no field yet for a link on a few words of a text box: add <code>link</code> to that run under “Slide JSON”.</li>
         <li><b>Alt text</b>: once filled in, it exports as the accessibility description (<code>descr</code>).</li>
       </ul>
       <h4>Cropping</h4>

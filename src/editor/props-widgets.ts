@@ -24,6 +24,14 @@ export function row(b: Builder, label: Label | null, ...kids: HTMLElement[]): HT
 	return h(b.ed.doc, "div", { cls: "dje-prop-row" }, [...(text ? [h(b.ed.doc, "label", { text })] : []), ...kids]);
 }
 
+/** A row of alignment buttons behind a short label that tells two such rows apart (K61); tighter than other rows so
+ *  that three English names still fit beside it. */
+export function alignRow(b: Builder, label: Label, ...kids: HTMLElement[]): HTMLElement {
+	const node = row(b, label, ...kids);
+	node.classList.add("dje-align-row");
+	return node;
+}
+
 export const unit = (b: Builder, text: string): HTMLElement => h(b.ed.doc, "span", { cls: "dje-prop-unit", text });
 
 interface ButtonSpec {

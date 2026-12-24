@@ -21,7 +21,7 @@ describe("K31 the status bar counts writings a line break can split", () => {
 	it("K31 a deck with such writings says how many spots after a short pause", async () => {
 		const { root } = await open();
 		await settle();
-		expect(hintText(root)).toBe("ℹ 3 處可能被換行拆開");
+		expect(hintText(root)).toBe("ℹ 3 處的數字和單位可能被拆成兩行");
 		expect(hintNode(root).hidden).toBe(false);
 	});
 	it("K31 the count does not change at once when the text changes, only after the pause", async () => {
@@ -29,9 +29,9 @@ describe("K31 the status bar counts writings a line break can split", () => {
 		await settle();
 		setText(ed, "b", "fine");
 		await ed.render();
-		expect(hintText(root)).toBe("ℹ 3 處可能被換行拆開");
+		expect(hintText(root)).toBe("ℹ 3 處的數字和單位可能被拆成兩行");
 		await settle();
-		expect(hintText(root)).toBe("ℹ 1 處可能被換行拆開");
+		expect(hintText(root)).toBe("ℹ 1 處的數字和單位可能被拆成兩行");
 	});
 	it("K31 a burst of changes counts once, after the last one", async () => {
 		const { ed, root } = await open();
@@ -41,9 +41,9 @@ describe("K31 the status bar counts writings a line break can split", () => {
 		await wait(200);
 		void ed.render();
 		await wait(200);
-		expect(hintText(root)).toBe("ℹ 3 處可能被換行拆開");
+		expect(hintText(root)).toBe("ℹ 3 處的數字和單位可能被拆成兩行");
 		await settle();
-		expect(hintText(root)).toBe("ℹ 1 處可能被換行拆開");
+		expect(hintText(root)).toBe("ℹ 1 處的數字和單位可能被拆成兩行");
 	});
 	it("K31 when nothing is left the hint is empty and hidden", async () => {
 		const { ed, root } = await open();
@@ -63,7 +63,7 @@ describe("K31 the status bar counts writings a line break can split", () => {
 	it("K31 the English interface says it in English", async () => {
 		const { root } = await open(hintDeck(), "en");
 		await settle();
-		expect(hintText(root)).toBe("ℹ 3 spots may be split by a line break");
+		expect(hintText(root)).toBe("ℹ Numbers and units that may split across two lines: 3");
 	});
 	it("K31 hidden elements and notes are not counted", async () => {
 		const deck = hintDeck();
@@ -71,7 +71,7 @@ describe("K31 the status bar counts writings a line break can split", () => {
 		(deck.pages[0] as Record<string, unknown>).notes = "5 V";
 		const { root } = await open(deck);
 		await settle();
-		expect(hintText(root)).toBe("ℹ 3 處可能被換行拆開");
+		expect(hintText(root)).toBe("ℹ 3 處的數字和單位可能被拆成兩行");
 	});
 	it("K31 the page does not move: the bar keeps its own children and the hint is a button that takes no focus", async () => {
 		const { root } = await open();
@@ -92,7 +92,7 @@ describe("K31 pressing the hint goes to the next element", () => {
 		await settle();
 		expect(ed.selIds).toEqual(["b"]);
 		expect(ed.pageId).toBe("p1");
-		expect(hintText(root)).toBe("ℹ 3 處可能被換行拆開　▸ 第 1 頁／Set 2 GHz, F-42%：「2 GHz」「F-42%」　（1/2）");
+		expect(hintText(root)).toBe("ℹ 3 處的數字和單位可能被拆成兩行　▸ 第 1 頁／Set 2 GHz, F-42%：「2 GHz」「F-42%」　（1/2）");
 	});
 	it("K31 the next press moves on, across pages, and the last wraps to the first", async () => {
 		const { ed, root } = await open();
@@ -127,7 +127,7 @@ describe("K31 pressing the hint goes to the next element", () => {
 		const deck = hintDeck({ master: { on: true, flatten: false, elements: [{ id: "m1", type: "text", x: 0, y: 0, w: 200, h: 40, paras: [{ runs: [{ text: "Footer 5 V" }] }] }] } });
 		const { ed, root } = await open(deck);
 		await settle();
-		expect(hintText(root)).toBe("ℹ 4 處可能被換行拆開");
+		expect(hintText(root)).toBe("ℹ 4 處的數字和單位可能被拆成兩行");
 		click(hintNode(root));
 		await tick();
 		await settle();
@@ -149,7 +149,7 @@ describe("K31 pressing the hint goes to the next element", () => {
 		setText(ed, "b", "fine");
 		await ed.render();
 		await settle();
-		expect(hintText(root)).toBe("ℹ 1 處可能被換行拆開");
+		expect(hintText(root)).toBe("ℹ 1 處的數字和單位可能被拆成兩行");
 	});
 	it("K31 the press changes nothing in the deck and leaves no undo step", async () => {
 		const { ed, root } = await open();
@@ -211,7 +211,7 @@ describe("K31 two editors and shutting down", () => {
 		const a = await open();
 		const b = await open({ format: "deckjson", version: 1, pages: [{ id: "p1", elements: [] }] });
 		await settle();
-		expect(hintText(a.root)).toBe("ℹ 3 處可能被換行拆開");
+		expect(hintText(a.root)).toBe("ℹ 3 處的數字和單位可能被拆成兩行");
 		expect(hintText(b.root)).toBe("");
 	});
 	it("K31 closing an editor with a count still waiting does not fail", async () => {

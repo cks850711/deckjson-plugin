@@ -126,11 +126,11 @@ const EN: DialogStrings = {
 	],
 	restoreBody: (name, when, stale) => [
 		`“${name}” has changes that were not saved (kept ${when}).`,
-		"Restore them? They come back marked as unsaved; they go into the file only when you save (Cmd/Ctrl+S).",
+		"Restore them? They come back marked as unsaved; they go into the file only when you save (Cmd/Ctrl+S). “Don't restore” deletes that copy, and the changes cannot be got back.",
 		...(stale ? ["Note: the file has been changed since then. The restored edits were made on the older content, and saving will ask before it replaces the newer content."] : []),
 	],
 	restoreYes: "Restore",
-	restoreNo: "Discard the copy",
+	restoreNo: "Don't restore",
 	overwriteBody: (name) => [`“${name}” was changed by something else after it was last read or saved here.`, "Saving now replaces what the file holds with what is in this tab. Replace it?"],
 	overwriteYes: "Replace and save",
 	externalBody: (name) => [
@@ -170,7 +170,7 @@ const EN: DialogStrings = {
 			d.videos ? (d.videos === 1 ? "1 local video was exported as its cover" : `${d.videos} local videos were exported as their covers`) : "",
 			d.unknown ? (d.unknown === 1 ? "1 unknown element was left out" : `${d.unknown} unknown elements were left out`) : "",
 		].filter((p) => p !== "");
-		return `Exported to ${path}${degradedLine(parts, "Note: ", "; ")}${links ? `\nLinks to a file on another computer or with an unusual protocol: ${String(links)} (exported as they are)` : ""}`;
+		return `Exported to ${path}${path.includes("/") ? "" : " (top level of the vault)"}${degradedLine(parts, "Note: ", "; ")}${links ? `\nLinks to a file on another computer or with an unusual protocol: ${String(links)} (exported as they are)` : ""}`;
 	},
 	exportFailed: (name, why) => `Could not export “${name}”: ${why}`,
 	exportBusy: "An export is already running; please wait",
@@ -207,11 +207,11 @@ const ZH: DialogStrings = {
 	],
 	restoreBody: (name, when, stale) => [
 		`「${name}」有沒存檔的改動（留在 ${when}）。`,
-		"要還原嗎？還原後內容會標成未存檔，按 Cmd/Ctrl+S 才會寫進檔案。",
+		"要還原嗎？還原後內容會標成未存檔，按 Cmd/Ctrl+S 才會寫進檔案。選「不還原」會刪掉這份副本，這些改動就找不回來了。",
 		...(stale ? ["注意：檔案在那之後被改過。還原的是在舊內容上做的改動，存檔時會先問你，才會蓋掉較新的內容。"] : []),
 	],
 	restoreYes: "還原",
-	restoreNo: "丟掉副本",
+	restoreNo: "不還原",
 	overwriteBody: (name) => [`「${name}」在這裡上次讀取或存檔之後，被別的程式改過。`, "現在存檔，會用這個分頁的內容取代檔案目前的內容。要取代嗎？"],
 	overwriteYes: "取代並存檔",
 	externalBody: (name) => [
@@ -251,7 +251,7 @@ const ZH: DialogStrings = {
 			d.videos ? `本機影片只匯出封面 ${d.videos} 處` : "",
 			d.unknown ? `未知元素沒有匯出 ${d.unknown} 處` : "",
 		].filter((p) => p !== "");
-		return `已匯出到「${path}」${degradedLine(parts, "注意：", "；")}${links ? `\n指向別台電腦的檔案或使用特殊協定的連結：${String(links)} 個（照原樣匯出）` : ""}`;
+		return `已匯出到「${path}」${path.includes("/") ? "" : "（庫的最上層）"}${degradedLine(parts, "注意：", "；")}${links ? `\n指向別台電腦的檔案或使用特殊協定的連結：${String(links)} 個（照原樣匯出）` : ""}`;
 	},
 	exportFailed: (name, why) => `無法匯出「${name}」：${why}`,
 	exportBusy: "正在匯出，請稍候",

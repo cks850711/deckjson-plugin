@@ -28,21 +28,21 @@ async function run(deck: unknown, lang = "zh-TW"): Promise<string[]> {
 
 describe("S09 the export notice carries the link line", () => {
 	it("S09 the text of the notice has one more line when there are links to remind about, in Chinese", () => {
-		expect(dialogStringsFor("zh-TW").exported("a.pptx", NONE, 2)).toBe("已匯出到「a.pptx」\n指向別台電腦的檔案或使用特殊協定的連結：2 個（照原樣匯出）");
+		expect(dialogStringsFor("zh-TW").exported("a.pptx", NONE, 2)).toBe("已匯出到「a.pptx」（庫的最上層）\n指向別台電腦的檔案或使用特殊協定的連結：2 個（照原樣匯出）");
 	});
 
 	it("S09 the same in English", () => {
-		expect(dialogStringsFor("en").exported("a.pptx", NONE, 2)).toBe("Exported to a.pptx\nLinks to a file on another computer or with an unusual protocol: 2 (exported as they are)");
+		expect(dialogStringsFor("en").exported("a.pptx", NONE, 2)).toBe("Exported to a.pptx (top level of the vault)\nLinks to a file on another computer or with an unusual protocol: 2 (exported as they are)");
 	});
 
 	it("S09 the link line comes after the line about what could not be written as it is", () => {
-		expect(dialogStringsFor("zh-TW").exported("a.pptx", { ...NONE, charts: 1 }, 3)).toBe("已匯出到「a.pptx」\n注意：圖表退成圖片 1 處\n指向別台電腦的檔案或使用特殊協定的連結：3 個（照原樣匯出）");
-		expect(dialogStringsFor("en").exported("a.pptx", { ...NONE, charts: 1 }, 3)).toBe("Exported to a.pptx\nNote: 1 chart became a picture\nLinks to a file on another computer or with an unusual protocol: 3 (exported as they are)");
+		expect(dialogStringsFor("zh-TW").exported("a.pptx", { ...NONE, charts: 1 }, 3)).toBe("已匯出到「a.pptx」（庫的最上層）\n注意：圖表退成圖片 1 處\n指向別台電腦的檔案或使用特殊協定的連結：3 個（照原樣匯出）");
+		expect(dialogStringsFor("en").exported("a.pptx", { ...NONE, charts: 1 }, 3)).toBe("Exported to a.pptx (top level of the vault)\nNote: 1 chart became a picture\nLinks to a file on another computer or with an unusual protocol: 3 (exported as they are)");
 	});
 
 	it("S09 with no such links, or without the count, the notice is what it was", () => {
-		expect(dialogStringsFor("zh-TW").exported("a.pptx", NONE, 0)).toBe("已匯出到「a.pptx」");
-		expect(dialogStringsFor("en").exported("a.pptx", NONE)).toBe("Exported to a.pptx");
+		expect(dialogStringsFor("zh-TW").exported("a.pptx", NONE, 0)).toBe("已匯出到「a.pptx」（庫的最上層）");
+		expect(dialogStringsFor("en").exported("a.pptx", NONE)).toBe("Exported to a.pptx (top level of the vault)");
 	});
 
 	it("S09 exporting a deck with links to another computer and unusual protocols says how many", async () => {

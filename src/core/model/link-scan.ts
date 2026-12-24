@@ -3,7 +3,7 @@
  * address of a file on another computer (`network`) and a protocol besides http, https, mailto and
  * tel (`unusual`). A path on this computer, a web address, a mail box, a phone number and a jump to a
  * page are never mentioned. What opening dropped is reported by normalizeDeck (`linksDroppedAt`). */
-import { classifyUrl, linkHolders, stripUnsafeLinks, urlOf } from "./link-safety";
+import { classifyUrl, isSafeUrl, linkHolders, stripUnsafeLinks, urlOf } from "./link-safety";
 import type { Deck } from "./types";
 import { arr, isObj, type Rec } from "./util";
 
@@ -27,6 +27,18 @@ export interface DroppedLink {
 	page: number;
 	url: string;
 }
+
+/** What carries a link, for naming it: the element, and the words when the link is on a run of words. */
+export interface LinkSubject {
+	el: Rec;
+	words: string;
+}
+
+/* What the dropped links were on. Beside the list, not in it: the report stays the page and the address. */
+const droppedFrom = new WeakMap<DroppedLink, LinkSubject>();
+export const droppedSubject = (link: DroppedLink): LinkSubject | undefined => droppedFrom.get(link);
+
+const subjectOf = (el: Rec, key: string, holder: Rec): LinkSubject => ({ el, words: key && typeof holder.text === "string" ? holder.text : "" });
 
 const kindOf = (url: string): RiskKind | "" => {
 	const c = classifyUrl(url);
@@ -67,10 +79,20 @@ export const countRiskLinks = (deck: unknown): number => scanLinks(deck).length;
 /** The same count for a list of elements (what a paste brings). */
 export const countElementLinks = (els: unknown): number => spotsIn("", els).length;
 
-function holderAt(deck: Deck, at: LinkSpot): Rec | undefined {
+function elementAt(deck: unknown, at: LinkSpot): Rec | undefined {
 	const els = placesOf(deck).find(([page]) => page === at.page)?.[1];
-	const el = arr(els).filter(isObj).find((e) => e.id === at.id);
+	return arr(els).filter(isObj).find((e) => e.id === at.id);
+}
+
+function holderAt(deck: unknown, at: LinkSpot): Rec | undefined {
+	const el = elementAt(deck, at);
 	return el ? linkHolders(el).find((h) => h.key === at.key)?.holder : undefined;
+}
+
+export function linkSubject(deck: unknown, at: LinkSpot): LinkSubject | undefined {
+	const el = elementAt(deck, at);
+	const holder = holderAt(deck, at);
+	return el && holder ? subjectOf(el, at.key, holder) : undefined;
 }
 
 /** Takes one network or unusual link off its place (the words stay). False when there is no such
@@ -91,9 +113,16 @@ export function removeRiskLinks(deck: Deck): number {
 export function dropUnsafeLinks(deck: Deck): DroppedLink[] {
 	const out: DroppedLink[] = [];
 	const strip = (els: Deck["pages"][number]["elements"], page: number): void => {
-		const urls: string[] = [];
-		stripUnsafeLinks(els, urls);
-		for (const url of urls) out.push({ page, url });
+		for (const el of els as unknown as Rec[]) {
+			for (const { key, holder } of linkHolders(el)) {
+				const url = urlOf(holder);
+				if (url === undefined || isSafeUrl(url)) continue;
+				const link = { page, url };
+				out.push(link);
+				droppedFrom.set(link, subjectOf(el, key, holder));
+			}
+		}
+		stripUnsafeLinks(els);
 	};
 	strip(deck.master?.elements ?? [], 0);
 	deck.pages.forEach((p, i) => strip(p.elements, i + 1));

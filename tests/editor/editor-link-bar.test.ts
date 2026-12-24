@@ -21,12 +21,12 @@ describe("S09 the bar appears when a deck is opened", () => {
 	it("S09 it says the same in English", async () => {
 		const { root } = await open(linkDeck(), "en");
 		expect(barText(root)).toBe(EN);
-		expect(["link-bar-view", "link-bar-remove-all", "link-bar-skip"].map((r) => role(root, r)?.textContent)).toEqual(["View", "Remove all", "Dismiss"]);
+		expect(["link-bar-view", "link-bar-remove-all", "link-bar-skip"].map((r) => role(root, r)?.textContent)).toEqual(["View", "Remove these 3", "Dismiss"]);
 	});
 
 	it("S09 the buttons are named in Chinese", async () => {
 		const { root } = await open();
-		expect(["link-bar-view", "link-bar-remove-all", "link-bar-skip"].map((r) => role(root, r)?.textContent)).toEqual(["查看", "全部移除", "略過"]);
+		expect(["link-bar-view", "link-bar-remove-all", "link-bar-skip"].map((r) => role(root, r)?.textContent)).toEqual(["查看", "移除這 3 個", "略過"]);
 	});
 
 	it("S09 it sits in the same row as the missing-font note and the line-break note, under the canvas", async () => {
@@ -79,17 +79,17 @@ describe("S09 the bar's View button", () => {
 		press(role(root, "link-bar-view"));
 		expect(role<HTMLElement>(root, "link-list")?.hidden).toBe(false);
 		expect(rows(root).map(rowText)).toEqual([
-			`母版 ${NETWORK} 移除`,
-			`第 1 頁 ${UNUSUAL} 移除`,
-			`第 1 頁 ${FILE_HOST} 移除`,
-			"第 2 頁 javascript:alert(1) 已移除",
+			`母版 矩形 ${NETWORK} 移除`,
+			`第 1 頁 「hello」 ${UNUSUAL} 移除`,
+			`第 1 頁 矩形 ${FILE_HOST} 移除`,
+			"第 2 頁 矩形 javascript:alert(1) 已移除",
 		]);
 	});
 
 	it("S09 the list is in English too", async () => {
 		const { root } = await open(linkDeck(), "en");
 		press(role(root, "link-bar-view"));
-		expect(rows(root).map(rowText)).toEqual([`Master ${NETWORK} Remove`, `Slide 1 ${UNUSUAL} Remove`, `Slide 1 ${FILE_HOST} Remove`, "Slide 2 javascript:alert(1) Removed"]);
+		expect(rows(root).map(rowText)).toEqual([`Master Rectangle ${NETWORK} Remove`, `Slide 1 “hello” ${UNUSUAL} Remove`, `Slide 1 Rectangle ${FILE_HOST} Remove`, "Slide 2 Rectangle javascript:alert(1) Removed"]);
 	});
 
 	it("S09 pressing View again closes the list", async () => {
@@ -135,7 +135,7 @@ describe("S09 the bar's View button", () => {
 		}
 		expect(barText(root)).toBe("⚠ 有連結要留意：打開時已移除（不安全）1 個");
 		expect(role<HTMLElement>(root, "link-bar-remove-all")?.hidden).toBe(true);
-		expect(rows(root).map(rowText)).toEqual(["第 2 頁 javascript:alert(1) 已移除"]);
+		expect(rows(root).map(rowText)).toEqual(["第 2 頁 矩形 javascript:alert(1) 已移除"]);
 	});
 });
 

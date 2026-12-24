@@ -18,7 +18,7 @@ import type { EditorInstance } from "./instance";
 import { mutate } from "./props-layout";
 import type { ColorRole, PropsState } from "./props-state";
 import { MAX_SIZE_PT, colorRow, fieldRow, panelTarget, sub } from "./props-tabs";
-import { button, checkField, numberField, row, unit, type Builder } from "./props-widgets";
+import { alignRow, button, checkField, numberField, row, unit, type Builder } from "./props-widgets";
 import type { Editable } from "./text-edit";
 import { isInput } from "./realm";
 
@@ -87,8 +87,8 @@ function scopeNote(b: Builder, role: string, whole: string, some: string, edited
 	return note;
 }
 
-function pair(b: Builder, role: string, attr: string, items: readonly (readonly [string, string])[], on: (c: TableCell | undefined, v: string) => boolean): HTMLElement {
-	return row(b, null, ...items.map(([value, label]) => button(b, { role, title: label, text: b.ed.t(label), attrs: { [attr]: value }, on: (_s, el) => on(firstCell(b.ed, el), value) })));
+function pair(b: Builder, label: string, role: string, attr: string, items: readonly (readonly [string, string])[], on: (c: TableCell | undefined, v: string) => boolean): HTMLElement {
+	return alignRow(b, label, ...items.map(([value, name]) => button(b, { role, title: name, text: b.ed.t(name), attrs: { [attr]: value }, on: (_s, el) => on(firstCell(b.ed, el), value) })));
 }
 
 function styleRows(b: Builder, st: PropsState): HTMLElement[] {
@@ -103,8 +103,8 @@ function styleRows(b: Builder, st: PropsState): HTMLElement[] {
 		fieldRow(b, "行距", numberField(b, "line-spacing", "行距", NUM_FIELDS.lineSpacing, (_s, el) => firstCell(b.ed, el)?.lineSpacing || 1.2), b.ed.t("×字級")),
 		row(b, null, bold("bold", "text-bold", "粗體", "B"), bold("italic", "text-italic", "斜體", "I")),
 		...colorRow(b, st, "text-color", "文字\u0004color", "文字顏色", (_s, el) => textStyle(b.ed, el).color),
-		pair(b, "text-align", "data-align", [["left", "左"], ["center", "中"], ["right", "右"]], (c, v) => (c?.align || "left") === v),
-		pair(b, "text-valign", "data-valign", [["top", "上"], ["middle", "中"], ["bottom", "下"]], (c, v) => (c?.valign || "middle") === v),
+		pair(b, "水平", "text-align", "data-align", [["left", "左"], ["center", "中"], ["right", "右"]], (c, v) => (c?.align || "left") === v),
+		pair(b, "垂直", "text-valign", "data-valign", [["top", "上"], ["middle", "中"], ["bottom", "下"]], (c, v) => (c?.valign || "middle") === v),
 		...colorRow(b, st, "fill-color", "底色", "底色", (_s, el) => firstCell(b.ed, el)?.fill ?? undefined, [none]),
 	];
 }

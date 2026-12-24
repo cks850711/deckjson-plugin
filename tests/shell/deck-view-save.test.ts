@@ -250,7 +250,7 @@ describe("F06 unsaved edits come back", () => {
 		await until(() => FakeModal.made.length === 1);
 		expect(modal().shown.title).toBe("DeckJSON");
 		expect(modal().shown.lines.join("\n")).toContain("「talk」");
-		expect(modal().shown.buttons).toEqual(["還原", "丟掉副本"]);
+		expect(modal().shown.buttons).toEqual(["還原", "不還原"]);
 		modal().button("還原").click();
 		await b.probe.tab.settled;
 		expect(b.ed().debugState().deck).toEqual(before);
@@ -268,7 +268,7 @@ describe("F06 unsaved edits come back", () => {
 		await editAndClose(w);
 		const b = await openTab(w);
 		await until(() => FakeModal.made.length === 1);
-		modal().button("丟掉副本").click();
+		modal().button("不還原").click();
 		await b.probe.tab.settled;
 		expect(w.copies.copy).toBeNull();
 		expect((b.ed().debugState().deck as { pages: { elements: unknown[] }[] }).pages[0]?.elements).toHaveLength(1);

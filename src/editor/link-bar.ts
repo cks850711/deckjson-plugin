@@ -5,13 +5,18 @@
  * what opening dropped is only known at mount, so it is kept here). A path on this computer is never
  * counted. The bar has no timer: it stays until the counts reach zero or the person dismisses it, and
  * a dismissed bar stays away for the life of the editor. View lists each link with its page and address
- * and a button that removes that one; Remove all takes off every one that is kept. Both are undoable.
+ * and a button that removes that one; the bar's own remove button says how many are kept and takes off all of
+ * those, no other link. Both are undoable.
  *
  * Counting walks the deck, so it runs after the changes stop (break-hint.ts calls updateLinkBar). */
-import { removeLink, removeRiskLinks, scanLinks, type DroppedLink, type RiskSpot } from "../core/model/link-scan";
+import { droppedSubject, linkSubject, removeLink, removeRiskLinks, scanLinks, type DroppedLink, type LinkSubject, type RiskSpot } from "../core/model/link-scan";
 import type { NormalizeReport } from "../core/model/chart";
+import { layerText } from "../core/model/layers";
+import { plainText } from "../core/model/text";
+import type { PageElement } from "../core/model/types";
 import { h, setWarningText } from "./dom";
 import type { EditorInstance } from "./instance";
+import { layerLabel } from "./layers";
 import { isElement } from "./realm";
 import { commitTextEdit } from "./text-edit";
 
@@ -43,14 +48,27 @@ function barText(ed: EditorInstance, kept: readonly RiskSpot[], dropped: number)
 	return parts.length ? ed.t("⚠ 有連結要留意：{0}", parts.join(ed.t("；"))) : "";
 }
 
-function row(ed: EditorInstance, page: string | number, url: string, last: HTMLElement): HTMLElement {
-	return h(ed.doc, "div", { cls: "dje-link-row", role: "link-row" }, [h(ed.doc, "span", { cls: "dje-link-page", text: pageLabel(ed, page) }), h(ed.doc, "span", { cls: "dje-link-url", text: url, attrs: { title: url } }), last]);
+const WORDS_SHOWN = 14;
+
+/** The first words of what carries a link, else the kind of object it is (K61). */
+function subjectName(ed: EditorInstance, s: LinkSubject | undefined): string {
+	if (!s) return "";
+	const el = s.el as unknown as PageElement;
+	const words = (s.words || (layerText(el) ? plainText(el) : "")).replace(/\s+/g, " ").trim();
+	if (!words) return layerLabel(ed, el);
+	const chars = Array.from(words);
+	return ed.t("「{0}」", chars.length > WORDS_SHOWN ? `${chars.slice(0, WORDS_SHOWN).join("")}…` : words).trim();
+}
+
+function row(ed: EditorInstance, page: string | number, what: string, url: string, last: HTMLElement): HTMLElement {
+	const where = h(ed.doc, "span", { cls: "dje-link-page" }, [ed.doc.createTextNode(`${pageLabel(ed, page)} `), h(ed.doc, "span", { cls: "dje-link-what", role: "link-row-what", text: what, attrs: { title: what } })]);
+	return h(ed.doc, "div", { cls: "dje-link-row", role: "link-row" }, [where, h(ed.doc, "span", { cls: "dje-link-url", text: url, attrs: { title: url } }), last]);
 }
 
 function drawList(ed: EditorInstance, st: BarState, kept: readonly RiskSpot[]): void {
 	st.kept = kept;
-	const rows = kept.map((s, i) => row(ed, s.page, s.url, h(ed.doc, "button", { cls: "dje-link-remove", role: "link-row-remove", text: ed.t("移除"), attrs: { type: "button", "data-i": String(i) } })));
-	const gone = st.dropped.map((d) => row(ed, d.page, d.url, h(ed.doc, "span", { cls: "dje-link-gone", role: "link-row-gone", text: ed.t("已移除") })));
+	const rows = kept.map((s, i) => row(ed, s.page, subjectName(ed, linkSubject(ed.deck, s)), s.url, h(ed.doc, "button", { cls: "dje-link-remove", role: "link-row-remove", text: ed.t("移除"), attrs: { type: "button", "data-i": String(i) } })));
+	const gone = st.dropped.map((d) => row(ed, d.page, subjectName(ed, droppedSubject(d)), d.url, h(ed.doc, "span", { cls: "dje-link-gone", role: "link-row-gone", text: ed.t("已移除") })));
 	st.list.replaceChildren(...rows, ...gone);
 }
 
@@ -63,6 +81,7 @@ export function updateLinkBar(ed: EditorInstance): void {
 	setWarningText(ed.doc, st.text, txt);
 	st.bar.hidden = !txt;
 	st.removeAll.hidden = !kept.length;
+	st.removeAll.textContent = ed.t(kept.length === 1 ? "移除這 {0} 個\u0004one" : "移除這 {0} 個", kept.length);
 	if (!txt) st.list.hidden = true;
 	if (!st.list.hidden) drawList(ed, st, kept);
 }
@@ -82,7 +101,7 @@ export function attachLinkBar(ed: EditorInstance, report: NormalizeReport): void
 	const button = (r: string, text: string): HTMLButtonElement => h(d, "button", { cls: "dje-link-btn", role: r, text: ed.t(text), attrs: { type: "button" } });
 	const text = h(d, "span", { cls: "dje-link-text", role: "link-bar-text", attrs: { title: ed.t("指向別台電腦的檔案：Windows 開啟時可能自動送出登入資訊。使用特殊協定：點下去會交給系統裡對應的程式。這些連結照原樣保留與匯出，可以在這裡查看或移除。已移除的是 javascript:、vbscript:、data: 開頭的位址。") } });
 	const view = button("link-bar-view", "查看");
-	const removeAll = button("link-bar-remove-all", "全部移除");
+	const removeAll = button("link-bar-remove-all", "");
 	const skip = button("link-bar-skip", "略過");
 	const bar = h(d, "span", { cls: "dje-link-bar", role: "link-bar", attrs: { hidden: "" } }, [text, view, removeAll, skip]);
 	const list = h(d, "div", { cls: "dje-link-list", role: "link-list", attrs: { hidden: "" } });

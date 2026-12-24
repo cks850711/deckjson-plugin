@@ -36,16 +36,16 @@ describe("W17 the list under the bar", () => {
 		expect(list(root).hidden).toBe(false);
 		const found = rows(root).map((r) => Array.from(r.children).map((c) => c.textContent));
 		expect(found).toEqual([
-			["第 2 頁", NETWORK, "移除"],
-			["母版", SCRIPT, "已移除"],
-			["第 1 頁", "javascript:x", "已移除"],
+			["第 2 頁 矩形", NETWORK, "移除"],
+			["母版 矩形", SCRIPT, "已移除"],
+			["第 1 頁 矩形", "javascript:x", "已移除"],
 		]);
 	});
 
 	it("W17 the list is in English too, and a kept link on the master is the master", async () => {
 		const { root } = await open({ ...spread(), master: { on: true, elements: [shape("m1", 300, { url: NETWORK })] } }, "en");
 		press(role(root, "link-bar-view"));
-		expect(rows(root).map((r) => r.children[0]?.textContent)).toEqual(["Master", "Slide 2", "Slide 1"]);
+		expect(rows(root).map((r) => r.children[0]?.textContent)).toEqual(["Master Rectangle", "Slide 2 Rectangle", "Slide 1 Rectangle"]);
 	});
 
 	it("W17 the parts of a row carry their classes, the address its own title, the buttons are plain buttons that name their place", async () => {

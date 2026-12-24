@@ -12,7 +12,7 @@ import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { centerRow, dimRow, DIMS, lockRow, unitRow } from "./props-layout";
 import { multiTarget, sub } from "./props-tabs";
-import { button, row, unit, type Builder } from "./props-widgets";
+import { alignRow, button, row, unit, type Builder } from "./props-widgets";
 import type { Editable } from "./text-edit";
 import { showEntered } from "./typed-field";
 
@@ -62,9 +62,9 @@ function scaleRow(b: Builder): HTMLElement {
 }
 
 function alignRows(b: Builder): HTMLElement[] {
-	const group = (role: string, items: typeof ALIGN_H): HTMLElement => row(b, null, ...items.map(([value, text, title]) => button(b, { role, title, text: b.ed.t(text), attrs: { "data-align": value } })));
+	const group = (label: string, role: string, items: typeof ALIGN_H): HTMLElement => alignRow(b, label, ...items.map(([value, text, title]) => button(b, { role, title, text: b.ed.t(text), attrs: { "data-align": value } })));
 	const gaps = row(b, null, button(b, { role: "distribute-h", title: "水平方向等間距（需 ≥3 個）", text: b.ed.t("水平等距") }), button(b, { role: "distribute-v", title: "垂直方向等間距（需 ≥3 個）", text: b.ed.t("垂直等距") }));
-	return [group("align-h", ALIGN_H), group("align-v", ALIGN_V), gaps];
+	return [group("水平", "align-h", ALIGN_H), group("垂直", "align-v", ALIGN_V), gaps];
 }
 
 function groupRow(b: Builder, els: readonly Editable[]): HTMLElement {

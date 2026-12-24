@@ -130,8 +130,8 @@ describe("F07 what could not be written as it is is told with its count", () => 
 	});
 
 	it("F07 no note is added when everything was written as it is", () => {
-		expect(dialogStringsFor("zh-TW").exported("a.pptx", { charts: 0, equations: 0, videos: 0, unknown: 0 })).toBe("已匯出到「a.pptx」");
-		expect(dialogStringsFor("en").exported("a.pptx", { charts: 0, equations: 0, videos: 0, unknown: 0 })).toBe("Exported to a.pptx");
+		expect(dialogStringsFor("zh-TW").exported("a.pptx", { charts: 0, equations: 0, videos: 0, unknown: 0 })).toBe("已匯出到「a.pptx」（庫的最上層）");
+		expect(dialogStringsFor("en").exported("a.pptx", { charts: 0, equations: 0, videos: 0, unknown: 0 })).toBe("Exported to a.pptx (top level of the vault)");
 	});
 });
 

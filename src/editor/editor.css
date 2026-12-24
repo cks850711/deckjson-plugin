@@ -569,6 +569,12 @@
   flex: 0 0 48px;
   opacity: 0.75;
 }
+.deckjson-editor .dje-prop-row.dje-align-row {
+  gap: 4px;
+}
+.deckjson-editor .dje-prop-row.dje-align-row > label {
+  flex-basis: 36px;
+}
 .deckjson-editor .dje-prop-check {
   display: flex;
   align-items: center;
@@ -1075,9 +1081,19 @@
   padding: 2px 0;
 }
 .deckjson-editor .dje-link-page {
-  flex: none;
+  display: flex;
+  gap: 6px;
+  flex: 0 1 auto;
   min-width: 52px;
+  white-space: nowrap;
   color: var(--dje-dim, var(--dje-fg));
+}
+.deckjson-editor .dje-link-what {
+  min-width: 0;
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .deckjson-editor .dje-link-url {
   flex: 1 1 auto;
