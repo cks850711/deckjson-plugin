@@ -8,8 +8,9 @@
  *   "manual"   a zoom chosen by hand: the slide stays centred when the window changes, the zoom stays
  *   "fitW"     fit width: when the window changes the zoom is worked out again and the slide centred
  *   "fitH"     the same for the height
- *   "page"     how a tab opens a deck (openView): the whole slide, the smaller of the two fits and never
- *              over 100%, followed like a fit until the person chooses something else
+ *   "page"     how a tab opens a deck (openView), and what the Fit page button goes back to (K57): the
+ *              whole slide, the smaller of the two fits and never over 100%, followed like a fit until the
+ *              person chooses something else
  * The reference only works a fit out once; following the window is added here. The editor watches its
  * own scroll area with a ResizeObserver (made from its root's window, never a global).
  *
@@ -129,10 +130,10 @@ function refit(ed: EditorInstance): void {
 	centerView(ed);
 }
 
-/** The fit buttons. */
-function fit(ed: EditorInstance, mode: "fitW" | "fitH"): void {
+/** The fit buttons; "page" needs room in both directions. */
+function fit(ed: EditorInstance, mode: "fitW" | "fitH" | "page"): void {
 	const a = areaOf(ed);
-	if (mode === "fitW" ? a.w < MIN_FIT_W : a.h < MIN_FIT_H) return;
+	if ((mode !== "fitH" && a.w < MIN_FIT_W) || (mode !== "fitW" && a.h < MIN_FIT_H)) return;
 	ed.viewState.mode = mode;
 	refit(ed);
 }
@@ -194,6 +195,7 @@ function barButton(ed: EditorInstance, role: string, text: string, title: string
 /** Builds the zoom controls into the floating bar and starts watching the scroll area. */
 export function attachView(ed: EditorInstance): void {
 	const v = ed.viewState;
+	const page = barButton(ed, "fit-page", "整頁", "縮放至看得到整張投影片");
 	const fitW = barButton(ed, "fit-width", "適寬", "縮放至符合寬度");
 	const fitH = barButton(ed, "fit-height", "適高", "縮放至符合高度");
 	const input = h(ed.doc, "input", { cls: "dje-vb-zoom", role: "zoom-input", attrs: { type: "number", min: "10", max: "300", step: "1", title: ed.t("縮放 %"), "aria-label": ed.t("縮放 %") } });
@@ -201,7 +203,8 @@ export function attachView(ed: EditorInstance): void {
 	const slider = buildZoomSlider(ed, (pct) => setZoom(ed, Math.round(pct), "manual", true));
 	v.slider = slider.input;
 	showZoom(ed);
-	ed.layout.viewbar.append(fitW, fitH, slider.box, input, h(ed.doc, "span", { cls: "dje-vb-unit", text: "%" }));
+	ed.layout.viewbar.append(page, fitW, fitH, slider.box, input, h(ed.doc, "span", { cls: "dje-vb-unit", text: "%" }));
+	ed.listen(page, "click", () => fit(ed, "page"));
 	ed.listen(fitW, "click", () => fit(ed, "fitW"));
 	ed.listen(fitH, "click", () => fit(ed, "fitH"));
 	ed.listen(input, "change", () => typedZoom(ed, input));
