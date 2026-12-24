@@ -1,6 +1,7 @@
 /* A new column or row of a table, at the end (K19) or between the others (K58). A merged cell it goes
- * through grows by it, and the new cells inside that one are covered. */
-import { defCell } from "./table";
+ * through grows by it, and the new cells inside that one are covered. New cells are empty and look like
+ * the ones beside them (K59). */
+import { CELL_STYLE_KEYS, cellRuns, defCell } from "./table";
 import type { TableParts } from "./table-structure";
 import type { TableCell } from "./types";
 
@@ -29,21 +30,64 @@ function drawnAt(el: TableParts, r: number, c: number): Drawn | null {
 	return null;
 }
 
-/** Puts a column in as column `at` (the number of columns: at the end), as wide as the one to its left,
- *  or to its right at the start. */
-export function tableInsertCol(el: TableParts, at: number): void {
-	const near = el.cells.map((_row, r) => (at > 0 ? drawnAt(el, r, at - 1) : null));
-	const through = new Set(near.flatMap((d) => (d && d.right > at ? [d.cell] : [])));
-	el.cells.forEach((row, r) => row.splice(at, 0, { ...defCell(), covered: (near[r]?.right ?? 0) > at }));
-	for (const cell of through) cell.colspan += 1;
-	el.colW.splice(at, 0, el.colW[Math.max(0, at - 1)] || DEFAULT_COL_W);
+/** An empty cell with the look of `from`: a text style that all the text of a cell has counts as the
+ *  cell's own, as it looks the same. Borders stay behind: they belong to the edge between two cells. */
+function cellLike(from: TableCell | undefined, covered: boolean): TableCell {
+	const cell: TableCell = { ...defCell(), covered };
+	if (!from) return cell;
+	const [first, ...others] = cellRuns(from);
+	for (const k of CELL_STYLE_KEYS) {
+		const same = first && others.every((run) => run[k] === first[k]);
+		Object.assign(cell, { [k]: (same ? first[k] : from[k]) ?? cell[k] });
+	}
+	cell.fill = from.fill;
+	cell.align = from.align;
+	cell.valign = from.valign;
+	if (from.lineSpacing !== undefined) cell.lineSpacing = from.lineSpacing;
+	return cell;
 }
 
-/** Puts a row in as row `at`, the same way: as tall as the one above it, or below it at the top. */
+const rowCells = (el: TableParts, r: number): (Drawn | null)[] => el.colW.map((_w, c) => drawnAt(el, r, c));
+
+/** Whether row `r` looks like a header: all its cells are bold, or all have a background (white is none:
+ *  a pasted table has it everywhere). Empty cells do not count unless all are, for a table's corner. */
+function looksLikeHeader(el: TableParts, r: number): boolean {
+	const cells = rowCells(el, r).flatMap((d) => (d ? [d.cell] : []));
+	const said = cells.filter((c) => c.text !== "");
+	const looks = (said.length ? said : cells).map((c) => cellLike(c, false));
+	return looks.length > 0 && (looks.every((c) => c.bold) || looks.every((c) => !!c.fill && c.fill.toUpperCase() !== "FFFFFF"));
+}
+
+/** Whether a row put in as row `at` comes right under the header: the first row, or the rows its merged
+ *  cells reach down to. The deck does not say which row is a header, so it goes by the look. */
+function underHeader(el: TableParts, at: number): boolean {
+	if (at < 1 || !looksLikeHeader(el, 0)) return false;
+	return at === 1 || (at === Math.max(...rowCells(el, 0).map((d) => d?.bottom ?? 0)) && looksLikeHeader(el, at - 1));
+}
+
+/** Puts a column in as column `at` (the number of columns: at the end), as wide as the one to its left and
+ *  with its look (K59), or that of the one to its right at the start. */
+export function tableInsertCol(el: TableParts, at: number): void {
+	const from = Math.max(0, at - 1);
+	const near = el.cells.map((_row, r) => drawnAt(el, r, from));
+	const goesThrough = (d: Drawn | null): d is Drawn => at > 0 && !!d && d.right > at;
+	const through = new Set(near.filter(goesThrough).map((d) => d.cell));
+	el.cells.forEach((row, r) => row.splice(at, 0, cellLike(near[r]?.cell, goesThrough(near[r] ?? null))));
+	for (const cell of through) cell.colspan += 1;
+	el.colW.splice(at, 0, el.colW[from] || DEFAULT_COL_W);
+}
+
+/** Puts a row in as row `at`, the same way: like the one above it, or below it at the top. Right under the
+ *  header it is like the row below, and plain when there is none. */
 export function tableInsertRow(el: TableParts, at: number): void {
-	const near = el.colW.map((_w, c) => (at > 0 ? drawnAt(el, at - 1, c) : null));
-	const through = new Set(near.flatMap((d) => (d && d.bottom > at ? [d.cell] : [])));
-	el.cells.splice(at, 0, near.map((d) => ({ ...defCell(), covered: (d?.bottom ?? 0) > at })));
+	const above = rowCells(el, Math.max(0, at - 1));
+	const header = underHeader(el, at);
+	const last = at >= el.rowH.length;
+	const from = header && !last ? at : Math.max(0, at - 1);
+	const like = header ? (last ? [] : rowCells(el, at)) : above;
+	const goesThrough = (d: Drawn | null): d is Drawn => at > 0 && !!d && d.bottom > at;
+	const through = new Set(above.filter(goesThrough).map((d) => d.cell));
+	el.cells.splice(at, 0, above.map((d, c) => cellLike(like[c]?.cell, goesThrough(d))));
 	for (const cell of through) cell.rowspan += 1;
-	el.rowH.splice(at, 0, el.rowH[Math.max(0, at - 1)] || DEFAULT_ROW_H);
+	el.rowH.splice(at, 0, el.rowH[from] || DEFAULT_ROW_H);
 }
