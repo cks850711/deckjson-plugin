@@ -67,7 +67,7 @@ export function footerSection(c: Ctx, key: FooterKey): HTMLElement {
 			row(c, "字級", numBox(c, "deck-hf-size", cfg.sizePt || def.sizePt, FOOTER_PT.min, FOOTER_PT.max, { "data-hf": key }), unit(c, "pt")),
 			row(c, "文字\u0004color", swatchBtn(c, "deck-hf-color", cfg.color || def.color, { "data-hf": key })),
 			row(c, null, check(c, "deck-hf-skip", "首頁不顯示", cfg.skipFirst === true, { "data-hf": key }, f.skip)),
-			note(c, c.t("畫布上的{0}只是預覽，點不到也選不起來，匯出時是 PowerPoint 原生的佔位符。", c.t(f.title)) + c.t("切到「母版繼承」之後，位置與字級會改由目的端母版的頁尾決定；畫布上顯示的，是這個檔自己打開時的樣子。")),
+			note(c, c.t("畫布上的{0}只是預覽，點不到也選不起來，匯出時是 PowerPoint 原生的佔位符。", c.t(f.title)) + c.t("切到「母版繼承」之後，位置與字級會改由目的端母版的頁尾決定；畫布上顯示的，是這個檔自己打開時的位置與字級（字體會改用 PowerPoint 的預設字體）。")),
 		);
 	}
 	return sec(c, key, f.title, kids);

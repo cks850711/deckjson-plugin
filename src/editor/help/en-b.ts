@@ -149,7 +149,7 @@ export const HELP_EN_B = String.raw`      <h4 data-tab="Custom geometry">Custom 
       <ul>
         <li><b>Locked</b> (default): fonts are written as the three font names you set, and page number and date get fixed positions and sizes. <b>The preview is the output</b>, and line breaks are the most reliable.</li>
         <li><b>Inherit from master</b>: fonts reference theme slots, and page number and date are written as <b>empty placeholders without coordinates</b>. Pasted onto any master, that master takes over the fonts and the footer positions and sizes; the cost is that line breaks shift with the destination's fonts.</li>
-        <li>In inherit mode, the file <b>still looks right when opened on its own</b> — the full coordinates are in its own master, and whatever the slide and layout don't specify is looked up one level higher.</li>
+        <li>In inherit mode, the file <b>still has the right positions and sizes when opened on its own</b>, but its fonts change to PowerPoint’s default ones — the full coordinates are in its own master, and whatever the slide and layout don't specify is looked up one level higher.</li>
         <li><b>⚠ Inherit mode doesn't work with “On the master”</b>: in that mode the slide layout carries your logo and footer bar and must stay custom so it isn't replaced by the destination's layout on pasting — which means the page number and date can't inherit either. To get both, use “Drawn on every slide”.</li>
       </ul>
       <details class="hAdv">
