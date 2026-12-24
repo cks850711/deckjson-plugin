@@ -20,6 +20,7 @@ export function startCellEditAt(ed: EditorInstance, e: { clientX: number; client
 	const at = cellAt(ed, el.id, e);
 	if (!at) return;
 	editCell(ed, el.id, at.r, at.c);
+	openCellEdit(ed); // before the draw, as in move()
 	void ed.render();
 }
 

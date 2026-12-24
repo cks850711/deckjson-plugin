@@ -6,14 +6,28 @@
 import { drawText } from "../core/render";
 import { flushCellEdit, refreshCell, setSel } from "./cell-edit";
 import type { EditorInstance } from "./instance";
-import { editEl, readSel, refreshText, setTextSel } from "./text-edit";
+import { editEl, openTextEdit, readSel, refreshText, setTextSel } from "./text-edit";
+
+/** The block of the text being edited, drawn from the deck as it is now. */
+function freshText(ed: EditorInstance): HTMLElement | null {
+	const el = editEl(ed);
+	return el ? drawText(ed.deck, el, ed.layout.host, { idPrefix: ed.idPrefix, lang: ed.envLang, defaults: ed.defaults, editingId: el.id }) : null;
+}
 
 export function refreshBlocks(ed: EditorInstance): void {
-	refreshText(ed, () => {
-		const el = editEl(ed);
-		return el ? drawText(ed.deck, el, ed.layout.host, { idPrefix: ed.idPrefix, lang: ed.envLang, defaults: ed.defaults, editingId: el.id }) : null;
-	});
+	refreshText(ed, () => freshText(ed));
 	refreshCell(ed);
+}
+
+/** Opens the text that has just begun to be edited in the block that is on the slide, so that a key that comes
+ *  before the draw goes into it (K55). A shape that had no text has no block yet and waits for the draw. */
+export function openTextNow(ed: EditorInstance): void {
+	const id = ed.textEdit?.id;
+	const block = id === undefined ? null : ed.boxOf(id)?.querySelector(".txt");
+	const fresh = block ? freshText(ed) : null;
+	if (!block || !fresh) return;
+	block.replaceChildren(...Array.from(fresh.childNodes));
+	openTextEdit(ed);
 }
 
 /** Before a draw replaces the blocks: the caret as it is on screen. selectionchange comes later than the key that

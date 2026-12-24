@@ -14,6 +14,9 @@
  *
  * A double-click on a table cell edits its text (cell-enter.ts, cell-edit.ts, K21).
  *
+ * While text is edited, the first press beside it only ends the edit, but it is also the first press of a
+ * double-click (K55).
+ *
  * A double-click on a picture starts crop mode, whose presses are taken first (crop.ts, K34).
  *
  * A press on the gray around the slide clears the selection (K51).
@@ -29,6 +32,7 @@ import { openChart } from "./chart-modal";
 import { attachCrop, cropFix, cropFrameMoved, cropMove, cropPress, startCrop, type CropDrag } from "./crop";
 import { closeGallery } from "./gallery";
 import { handleMove, startAdj, startLineEnd, type HandleDrag } from "./handles";
+import { openTextNow } from "./edit-blocks";
 import type { EditorInstance } from "./instance";
 import { drawMarquee } from "./overlay";
 import { paintPress } from "./painter";
@@ -37,7 +41,7 @@ import { attachCellButtons, cellButtonOf, cellSelMove, pressCellButton, startCel
 import { attachTableGrips, DELETE_ROLES, GRIP_ROLES, pressDeleteArea, startTableDrag, tableDragMove, type TableDrag } from "./table-drag";
 import { canEditText, commitTextEdit, startTextEdit } from "./text-edit";
 import { isTableEl } from "../core/model/table-structure";
-import { isElement } from "./realm";
+import { isElement, isNode } from "./realm";
 
 export { slidePoint };
 
@@ -131,14 +135,31 @@ function doublePress(ed: EditorInstance, e: PointerEvent, id: string | null): bo
 		/* Without this the press moves focus to the body and the new editor would lose it at once. */
 		e.preventDefault();
 		ed.setSelection([el.id]);
-		if (canEditText(el)) startTextEdit(ed, el);
-		else if (isTableEl(el)) startCellEditAt(ed, e, el);
+		if (canEditText(el)) {
+			startTextEdit(ed, el);
+			openTextNow(ed);
+		} else if (isTableEl(el)) startCellEditAt(ed, e, el);
 		else if (el.type === "image") startCrop(ed, el);
 		else if (el.type === "chart") openChart(ed, el);
 		return true;
 	}
 	ed.lastPress = { id: el.id, t: e.timeStamp, x: e.clientX, y: e.clientY };
 	return false;
+}
+
+/** A press while text is being edited; returns whether it is dealt with. It is left to the browser: on the
+ *  text it moves the caret, beside it it takes the focus away, which ends the edit a moment later. */
+function pressWhileEditing(ed: EditorInstance, e: PointerEvent): boolean {
+	const root = (ed.textEdit ?? ed.cellEdit)?.root;
+	if (root && (ed.textEdit ?? ed.cellEdit)?.leaving === root) {
+		/* An earlier press has taken the focus, and only the timer that ends the edit has not run yet
+		   (a slow draw holds it up): this press is not one on text being edited any more. */
+		commitTextEdit(ed);
+		return false;
+	}
+	const counts = !(isNode(e.target) && root?.contains(e.target)) && !e.shiftKey && !e.metaKey && !e.ctrlKey;
+	ed.lastPress = { id: counts ? hitId(ed, e.target) : null, t: e.timeStamp, x: e.clientX, y: e.clientY };
+	return true;
 }
 
 /* A press that is cancelled with preventDefault() no longer moves focus, which the browser would
@@ -181,7 +202,7 @@ function pressAid(ed: EditorInstance, e: PointerEvent): boolean {
 
 function onDown(ed: EditorInstance, e: PointerEvent): void {
 	closeGallery(ed);
-	if (ed.editing !== null) return;
+	if (ed.editing !== null && pressWhileEditing(ed, e)) return;
 	/* The format painter is armed (K28): the press paints the element under it, or puts the painter down. */
 	if (ed.propsState.painter) {
 		e.preventDefault();
