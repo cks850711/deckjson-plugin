@@ -23,11 +23,11 @@
 import { deckToBytes } from "../core/io/container";
 import { sameJson } from "../core/model/same-json";
 import { cloneJson } from "../core/model/util";
-import { copyBehind, keepAside, readCopyDeck } from "./copy-read";
+import { copyBehind, keepAside, readCopyDeck, tellClosed } from "./copy-read";
 import { COPY_MS, LOOK_MS, type DiskChange, type DocDeps, type Restore, type SaveResult } from "./doc-types";
 import { hashBytes } from "./hash";
 import { toBuffer, why, writeDeck } from "./deck-write";
-import { Turns } from "./turns";
+import { Later, Turns } from "./turns";
 
 export { COPY_MS, LOOK_MS } from "./doc-types";
 export type { DiskChange, DocDeps, DocFile, DocUi, Restore, SaveResult, Timers } from "./doc-types";
@@ -50,13 +50,19 @@ export class DeckDoc {
 	/** The deck the copy on disk was last written from; null when that is not known. */
 	private copied: unknown = null;
 	private copyFailedShown = false;
-	private lookTimer: unknown = null;
-	private copyTimer: unknown = null;
+	/** The tab's window is closing, and why writing the copy failed last: what shutdown() has to tell (K60). */
+	private closing = false;
+	private lostWhy = "";
+	private readonly lookLater: Later;
+	private readonly copyLater: Later;
 	private readonly turns = new Turns();
 	/** Bumped when the tab loads another file or goes away: answers that arrive for an older one are dropped. */
 	private turn = 0;
 
-	constructor(private readonly d: DocDeps) {}
+	constructor(private readonly d: DocDeps) {
+		this.lookLater = new Later(d.timers, LOOK_MS);
+		this.copyLater = new Later(d.timers, COPY_MS);
+	}
 
 	get isDirty(): boolean {
 		return this.dirty;
@@ -152,9 +158,7 @@ export class DeckDoc {
 
 	/** The editor says something may have changed. */
 	changed(): void {
-		if (this.baseline === null) return;
-		if (this.lookTimer !== null) this.d.timers.clear(this.lookTimer);
-		this.lookTimer = this.d.timers.set(() => this.look(), LOOK_MS);
+		if (this.baseline !== null) this.lookLater.run(() => this.look());
 	}
 
 	/** The deck as the editor holds it now; null when there is no editor, undefined when it cannot be read. */
@@ -176,36 +180,25 @@ export class DeckDoc {
 
 	/** Compares the editor with the saved state, updates the marker and the working copy's timer. */
 	private look(): boolean {
-		this.lookTimer = null;
 		const now = this.read();
 		if (!now || this.baseline === null) return this.dirty;
 		this.setDirty(!sameJson(now, this.baseline));
 		if (this.holding) return this.dirty;
 		if (this.dirty) this.scheduleCopy();
 		else {
-			this.cancelCopy();
+			this.copyLater.cancel();
 			if (this.copyKnown) void this.turns.queue(() => this.dropCopy());
 		}
 		return this.dirty;
 	}
 
 	private scheduleCopy(): void {
-		if (this.copyTimer !== null) this.d.timers.clear(this.copyTimer);
-		this.copyTimer = this.d.timers.set(() => {
-			this.copyTimer = null;
-			void this.turns.queue(() => this.keepCopy());
-		}, COPY_MS);
-	}
-
-	private cancelCopy(): void {
-		if (this.copyTimer !== null) this.d.timers.clear(this.copyTimer);
-		this.copyTimer = null;
+		this.copyLater.run(() => void this.turns.queue(() => this.keepCopy()));
 	}
 
 	private stopTimers(): void {
-		this.cancelCopy();
-		if (this.lookTimer !== null) this.d.timers.clear(this.lookTimer);
-		this.lookTimer = null;
+		this.copyLater.cancel();
+		this.lookLater.cancel();
 	}
 
 	/** Writes the working copy, or removes it when the editor is back to the saved state. */
@@ -224,21 +217,27 @@ export class DeckDoc {
 			this.copyFailedShown = false;
 		} catch (e) {
 			console.error("[deckjson] cannot write the working copy", e);
-			if (!this.copyFailedShown) this.d.ui.copyFailed(why(e));
+			this.lostWhy = why(e);
+			/* For a closing window "until you save" would be wrong: windowClosed() gives the reason instead. */
+			if (!this.copyFailedShown && !this.closing) this.d.ui.copyFailed(this.lostWhy);
 			this.copyFailedShown = true;
 		}
 	}
 
 	/** Once, when a tab that leaves the copy to another one holds its first change. */
 	private tellElsewhere(): void {
-		if (!this.elsewhere) return;
+		if (!this.elsewhere || this.closing) return;
 		this.elsewhere = false;
 		this.d.ui.copyElsewhere?.();
 	}
 
-	private async dropCopy(): Promise<void> {
+	private dropCopy(): Promise<void> {
+		return this.clearCopy(this.holding);
+	}
+
+	private async clearCopy(leave: boolean): Promise<void> {
 		const path = this.d.path();
-		if (path === null || this.holding) return;
+		if (path === null || leave) return;
 		try {
 			await this.d.copies.clear(path);
 			this.copyKnown = false;
@@ -268,7 +267,7 @@ export class DeckDoc {
 			this.look();
 			return "unchanged";
 		}
-		this.cancelCopy();
+		this.copyLater.cancel();
 		const written = await writeDeck({ file: this.d.file, ui: this.d.ui, turns: this.turns, knownHash: this.diskHash, limits: this.d.limits }, deck);
 		if (typeof written === "string") {
 			this.scheduleCopy();
@@ -355,20 +354,15 @@ export class DeckDoc {
 		});
 	}
 
-	private async removeCopy(): Promise<void> {
-		const path = this.d.path();
-		if (path === null || this.blocked) return;
-		try {
-			await this.d.copies.clear(path);
-			this.copyKnown = false;
-			this.copied = null;
-		} catch (e) {
-			console.error("[deckjson] cannot remove the working copy", e);
-		}
+	private removeCopy(): Promise<void> {
+		return this.clearCopy(this.blocked);
 	}
 
-	/** Answers from now on are dropped (a closed window's too): a restore stays offered, an outside change unseen. */
-	abandon = (): void => void this.turn++;
+	/** The tab's window is closing. Answers from now on are dropped: a restore stays offered, an outside change unseen. */
+	abandon = (): void => {
+		this.turn++;
+		this.closing = true;
+	};
 
 	/** Writes the working copy if the editor is not at the saved state, removes it if it is. */
 	private async settleCopy(): Promise<void> {
@@ -384,14 +378,18 @@ export class DeckDoc {
 	flush(): Promise<void> | null {
 		const state = { now: this.baseline === null || this.holding ? null : this.read(), baseline: this.baseline, copied: this.copied, onDisk: this.copyKnown, blocked: this.blocked };
 		if (!this.turns.busy && !copyBehind(state)) return null;
-		this.cancelCopy();
+		this.copyLater.cancel();
 		return this.turns.unheld(() => this.settleCopy());
 	}
 
 	/** The tab goes away (or shows another file): the working copy is brought up to date, once, and the timers stop. */
 	async shutdown(): Promise<void> {
 		this.stopTimers();
-		await this.turns.queue(() => this.settleCopy());
+		await this.turns.queue(async () => {
+			await this.settleCopy();
+			if (this.closing) tellClosed(this.d, { now: this.read(), baseline: this.baseline, copied: this.copied, onDisk: this.copyKnown, why: this.lostWhy });
+			this.closing = false;
+		});
 		this.turn++;
 		this.baseline = null;
 		this.dirty = false;

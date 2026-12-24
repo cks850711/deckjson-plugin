@@ -2,6 +2,7 @@
  * for failures, and two questions in Obsidian dialogs (dialogs.ts) drawn in the tab's own window. */
 import type { KeptCopy } from "./copy-read";
 import type { DocUi } from "./deck-doc";
+import type { ClosedUnsaved } from "./doc-types";
 import type { Where } from "./dialogs";
 import { dialogStringsFor } from "./dialog-i18n";
 import type { ShellKit } from "./kit";
@@ -21,6 +22,14 @@ function tellUnreadable(kit: ShellKit, where: () => Where, name: string, kept: K
 	});
 }
 
+/** A window was closed over unsaved edits (K60): what became of them. */
+function tellWindowClosed(kit: ShellKit, name: string, { left, twin, why }: ClosedUnsaved): void {
+	const s = dialogStringsFor(kit.lang());
+	const reason = why || (twin ? s.copyInOtherTab : "");
+	const kept = twin ? s.closedKeptTwin(name) : s.closedKept(name);
+	kit.noticeInMain(left === "all" ? kept : left === "older" ? s.closedOlder(name, reason) : s.closedLost(name, reason));
+}
+
 /** `path()` is read at each call: the tab can show another deck later. `where()` says whose window and lifetime. */
 export function docUi(kit: ShellKit, path: () => string | null, where: () => Where): DocUi {
 	const strings = () => dialogStringsFor(kit.lang());
@@ -32,6 +41,7 @@ export function docUi(kit: ShellKit, path: () => string | null, where: () => Whe
 		copyFailed: (reason) => kit.notice(strings().copyFailed(reason)),
 		copyElsewhere: () => kit.notice(strings().copyFailed(strings().copyInOtherTab)),
 		copyUnreadable: (kept) => tellUnreadable(kit, where, baseName(path()), kept),
+		windowClosed: (info) => tellWindowClosed(kit, baseName(path()), info),
 		async askRestore({ savedAt, stale }) {
 			const s = strings();
 			const when = new Date(savedAt).toLocaleString(kit.lang());

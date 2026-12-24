@@ -36,7 +36,7 @@ export interface TabSettings {
 }
 
 /** What a tab needs besides reading, to save and keep working copies: DocDeps without the editor and what is typed in it, which the tab itself supplies. */
-export type TabDocs = Omit<DocDeps, "editor" | "enterTyped">;
+export type TabDocs = Omit<DocDeps, "editor" | "enterTyped" | "hasTwin">;
 
 export class EditorTab {
 	private ed: EditorInstance | null = null;
@@ -64,7 +64,7 @@ export class EditorTab {
 			docs?.marker(dirty);
 			if (this.ed) setUnsaved(this.ed, dirty);
 		};
-		this.doc = docs ? new DeckDoc({ ...docs, editor: () => this.ed, enterTyped: () => this.enterTyped(), marker }) : null;
+		this.doc = docs ? new DeckDoc({ ...docs, editor: () => this.ed, enterTyped: () => this.enterTyped(), marker, hasTwin: () => host.hasTwin?.() ?? false }) : null;
 	}
 
 	/** Whether the tab shows that the deck could not be read, in place of an editor. */

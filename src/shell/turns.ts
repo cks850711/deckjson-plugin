@@ -2,6 +2,27 @@
  * land after a save that removed the copy. One of them can stop for a question to the person (saving over a file that
  * changed outside) and holds up all that come after it. Something that cannot wait for the answer (the app is
  * quitting) goes past it: nothing is being written while the question is open. */
+import type { Timers } from "./doc-types";
+
+/** One thing to be done after a quiet time: asking again puts it off. */
+export class Later {
+	private handle: unknown = null;
+
+	constructor(private readonly timers: Timers, private readonly ms: number) {}
+
+	run(fn: () => void): void {
+		this.cancel();
+		this.handle = this.timers.set(() => {
+			this.handle = null;
+			fn();
+		}, this.ms);
+	}
+
+	cancel(): void {
+		if (this.handle !== null) this.timers.clear(this.handle);
+		this.handle = null;
+	}
+}
 
 export class Turns {
 	private chain: Promise<unknown> = Promise.resolve();

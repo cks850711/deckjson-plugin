@@ -23,6 +23,14 @@ export interface DialogStrings {
 	/** The reason given to copyFailed() by a second tab of one deck, which leaves the copy to the first. */
 	copyInOtherTab: string;
 	copyUnreadable(name: string): string;
+	/** A window was closed over unsaved edits and the working copy holds them all. */
+	closedKept(name: string): string;
+	/** The same while another tab has the deck: it offers the copy only once that one is closed too. */
+	closedKeptTwin(name: string): string;
+	/** The last write of the copy failed and an earlier one is all there is. `why` may be "". */
+	closedOlder(name: string, why: string): string;
+	/** No copy holds anything of the edits. `why` may be "". */
+	closedLost(name: string, why: string): string;
 	/** The deck was not written because it would not open: it unpacks to more than `limit` ("256 MiB"). */
 	deckTooLarge(name: string, limit: string): string;
 	/** Paragraphs shown when the copy found at open cannot be read and was moved to `at`. */
@@ -101,6 +109,10 @@ const EN: DialogStrings = {
 	copyFailed: (why) => `Could not write the working copy: ${why}\nUntil you save, closing the tab or a crash loses your unsaved changes.`,
 	copyInOtherTab: "this deck is also open in another tab, and the working copy belongs to that tab",
 	copyUnreadable:(name) => `The unsaved copy left for “${name}” cannot be read and was skipped.`,
+	closedKept: (name) => `“${name}” was closed before saving. A copy of the changes was kept: open the deck again to restore them.`,
+	closedKeptTwin: (name) => `“${name}” was closed before saving. A copy of the changes was kept. The deck is still open in another tab: close that one too, then open it again to restore them.`,
+	closedOlder: (name, why) => `“${name}” was closed before saving, and the latest changes could not be kept${why ? ` (${why})` : ""}. Opening it again can only restore an earlier copy.`,
+	closedLost: (name, why) => `“${name}” was closed before saving, and no copy could be kept${why ? ` (${why})` : ""}. The unsaved changes are lost.`,
 	deckTooLarge: (name, limit) => `Could not save “${name}”: it unpacks to more than ${limit} and could not be opened again, so the file was not written.\nYour changes are still in the tab. Use smaller pictures or remove some, then save again.`,
 	copyKeptBody: (name, at) => [
 		`The unsaved changes kept for “${name}” cannot be read (damaged, too large, or not enough memory), so they were not restored.`,
@@ -178,6 +190,10 @@ const ZH: DialogStrings = {
 	copyFailed: (why) => `無法寫入工作副本：${why}\n存檔之前，關掉分頁或當機會丟掉未存的改動。`,
 	copyInOtherTab: "這份簡報也開在另一個分頁，工作副本歸那個分頁",
 	copyUnreadable:(name) => `「${name}」上次留下的未存副本讀不出來，已略過。`,
+	closedKept: (name) => `「${name}」還沒存檔就關掉了，改動已留一份。重新打開這份簡報就能還原。`,
+	closedKeptTwin: (name) => `「${name}」還沒存檔就關掉了，改動已留一份。這份簡報還開在別的分頁，把那個分頁也關掉再重新打開，就能還原。`,
+	closedOlder: (name, why) => `「${name}」還沒存檔就關掉了，最後的改動沒能留下${why ? `（${why}）` : ""}。重新打開只能還原到較早留下的內容。`,
+	closedLost: (name, why) => `「${name}」還沒存檔就關掉了，而且沒能留下副本${why ? `（${why}）` : ""}，沒存檔的改動沒有保住。`,
 	deckTooLarge: (name, limit) => `無法儲存「${name}」：簡報解開後超過 ${limit}，存下去會打不開，所以沒有寫入檔案。\n改動還在分頁裡。把圖片換小一點或刪掉一些，再存一次。`,
 	copyKeptBody: (name, at) => [
 		`「${name}」上次留下的未存改動讀不回來（副本損壞、太大，或記憶體不足），所以沒有還原。`,

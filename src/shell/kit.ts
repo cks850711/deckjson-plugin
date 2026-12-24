@@ -17,6 +17,8 @@ export interface ShellKit {
 	readonly dialogs: Dialogs;
 	/** Shows a short message; one that is long stays up longer. */
 	notice(message: string): void;
+	/** The same, in the main window whichever window is the active one. */
+	noticeInMain(message: string): void;
 	/** Obsidian's interface language as its full code, as it is now. */
 	lang(): string;
 	readonly vault: SaveVault;
@@ -32,9 +34,21 @@ export function noticeMs(message: string): number {
 
 export function createKit(api: KitApi): ShellKit {
 	const dialogs = new Dialogs({ Modal: api.Modal, app: api.app, lang: () => api.getLanguage() });
+	const notice = (message: string): void => void new api.Notice(message, noticeMs(message));
 	return {
 		dialogs,
-		notice: (message) => void new api.Notice(message, noticeMs(message)),
+		notice,
+		/* A Notice goes into the window `activeWindow` names when it is made (read in Obsidian 1.13.7's code,
+		   2026-12-25), which during and after the closing of a pop-out can be that window or another pop-out. */
+		noticeInMain: (message) => {
+			const active = window.activeWindow;
+			window.activeWindow = window;
+			try {
+				notice(message);
+			} finally {
+				window.activeWindow = active;
+			}
+		},
 		lang: () => api.getLanguage(),
 		vault: api.vault,
 		dispose: () => dialogs.closeAll(),

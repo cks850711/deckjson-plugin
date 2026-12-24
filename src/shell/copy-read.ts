@@ -11,6 +11,7 @@ import { deckFromBytes, type OpenLimits } from "../core/io/container";
 import { MIB } from "../core/io/zip-read";
 import { DeckError } from "../core/model/errors";
 import { sameJson } from "../core/model/same-json";
+import type { DocDeps } from "./doc-types";
 import type { CopyStore } from "./working-copy";
 
 export const COPY_LIMITS: OpenLimits = { jsonMax: 512 * MIB, totalMax: 512 * MIB };
@@ -61,4 +62,12 @@ export async function keepAside(copies: CopyStore, path: string): Promise<KeptCo
 		console.error("[deckjson] cannot move the unreadable working copy aside", e);
 	}
 	return { at: copies.location?.(path) ?? "", moved: false };
+}
+
+/** A window was closed over the tab (K60): says how much of its unsaved edits the copy holds, and nothing when there
+ *  are none. `now`: the editor's deck, undefined when it cannot be read; the rest as the tab's DeckDoc knows it. */
+export function tellClosed(d: DocDeps, s: { now: unknown; baseline: unknown; copied: unknown; onDisk: boolean; why: string }): void {
+	if (s.now === null || s.baseline === null || (s.now !== undefined && sameJson(s.now, s.baseline))) return;
+	const all = s.now !== undefined && s.copied !== null && sameJson(s.now, s.copied);
+	d.ui.windowClosed?.({ left: all ? "all" : s.onDisk ? "older" : "none", twin: d.hasTwin?.() ?? false, why: s.why });
 }

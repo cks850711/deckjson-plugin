@@ -29,6 +29,14 @@ export interface Timers {
 	clear(handle: unknown): void;
 }
 
+/** What became of the unsaved edits of a tab whose window was closed: how much of them the working copy holds,
+ *  whether another tab has the deck, and why the last write of the copy failed ("" when none did). */
+export interface ClosedUnsaved {
+	readonly left: "all" | "older" | "none";
+	readonly twin: boolean;
+	readonly why: string;
+}
+
 /** What the person is told or asked; the words are the shell's (doc-ui.ts). */
 export interface DocUi {
 	/** `fileUnsafe`: the file may be left half written, because putting the old one back failed too.
@@ -39,6 +47,8 @@ export interface DocUi {
 	copyElsewhere?(): void;
 	/** The copy found at open cannot be read; `kept` says where it is. */
 	copyUnreadable(kept?: KeptCopy): void;
+	/** A window was closed over unsaved edits; said in the main window, after the copy was written or not. */
+	windowClosed?(info: ClosedUnsaved): void;
 	/** True to put the working copy's edits back into the tab, false to throw them away. */
 	askRestore(info: { savedAt: number; stale: boolean }): Promise<boolean>;
 	/** True to write over a file that is not the one the edits were made on. */
@@ -62,6 +72,8 @@ export interface DocDeps {
 	ui: DocUi;
 	/** The tab shows (true) or stops showing (false) that it holds edits the file does not. */
 	marker(dirty: boolean): void;
+	/** Whether another tab has this deck, looked at now. */
+	hasTwin?(): boolean;
 	now?(): number;
 	limits?: DeckLimits;
 }
