@@ -3,13 +3,15 @@
  * "fit rows to content" gives. Cell styles, merging and borders are in table.ts, inserting in table-insert.ts. */
 import { snapEdgeX, snapEdgeY, type SnapGuides } from "./snap";
 import { tableInsertCol, tableInsertRow } from "./table-insert";
-import type { PageElement, TableCell, TableElement } from "./types";
+import type { BorderLine, PageElement, TableCell, TableElement } from "./types";
 
 /** The parts of a table element these rules read and write. */
 export interface TableParts {
 	colW: number[];
 	rowH: number[];
 	cells: TableCell[][];
+	/** The line of a side a cell says nothing about. */
+	border?: BorderLine | null;
 }
 
 /** A dragged column is never narrower than this, a row never shorter, in slide pixels. */
