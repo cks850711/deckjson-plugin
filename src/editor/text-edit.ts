@@ -21,7 +21,7 @@ import { carryMoved, formatKey, settleCarry } from "./format";
 import type { EditorInstance } from "./instance";
 import { markOverflow } from "./overflow";
 import { isNode } from "./realm";
-import { holding } from "./typed-field";
+import { keepsFocus, leaveTyped } from "./typed-field";
 
 export interface TextEdit {
 	id: string;
@@ -31,6 +31,8 @@ export interface TextEdit {
 	root: HTMLElement | null;
 	/** The element's paragraphs when the current text block was drawn: span keys point into it. */
 	src: Paragraph[];
+	/** The paragraphs the block shows, as JSON; when the element has others the block is out of date. */
+	shows?: string;
 	/** The undo step has been recorded (on the first change, so opening alone leaves none). */
 	pushed: boolean;
 	snap: Snapshot;
@@ -75,6 +77,32 @@ export function startTextEdit(ed: EditorInstance, el: PageElement): void {
 	void ed.render();
 }
 
+/** The block holds the text of `el` as it is now. */
+function filled(te: TextEdit, el: Editable, root: HTMLElement): void {
+	te.src = cloneJson(el.paras ?? []);
+	te.shows = JSON.stringify(te.src);
+	/* K43: the caret may land in an empty paragraph (after Enter, or a box without text). */
+	styleEmptyParas(root, te.src);
+	/* Bullets cannot be edited. The placeholder <br> of an empty paragraph stays an ordinary one: marked as not
+	   editable, Chrome puts the caret behind it when the line below is removed, and what is typed there starts a
+	   second line (Backspace there also left a stray <br> outside every paragraph, where Return did nothing). */
+	for (const mk of Array.from(root.querySelectorAll<HTMLElement>("[data-mk]:not(br)"))) mk.contentEditable = "false";
+}
+
+/** Fills the block again from the element, when the element's text was changed by anything but the block: with what
+ *  `draw` makes. The block itself stays, with its focus and the selection. */
+export function refreshText(ed: EditorInstance, draw: () => HTMLElement | null): void {
+	const te = ed.textEdit;
+	const el = editEl(ed);
+	if (!te?.root || !el || te.composing || te.shows === JSON.stringify(el.paras ?? [])) return;
+	const inside = readSel(ed) !== null;
+	const fresh = draw();
+	if (!fresh) return;
+	te.root.replaceChildren(...Array.from(fresh.childNodes));
+	filled(te, el, te.root);
+	if (inside && te.sel) setTextSel(ed, te.sel);
+}
+
 /** Takes over the freshly drawn text block of the element being edited (called by every draw). */
 export function openTextEdit(ed: EditorInstance): void {
 	const te = ed.textEdit;
@@ -85,18 +113,12 @@ export function openTextEdit(ed: EditorInstance): void {
 		ed.editing = null;
 		return;
 	}
-	te.src = cloneJson(el.paras ?? []);
 	te.root = root;
-	/* K43: the caret may land in an empty paragraph (after Enter, or a box without text). */
-	styleEmptyParas(root, te.src);
+	filled(te, el, root);
 	root.contentEditable = "true";
 	root.spellcheck = false;
-	/* Bullets cannot be edited. The placeholder <br> of an empty paragraph stays an ordinary one: marked as not
-	   editable, Chrome puts the caret behind it when the line below is removed, and what is typed there starts a
-	   second line (Backspace there also left a stray <br> outside every paragraph, where Return did nothing). */
-	for (const mk of Array.from(root.querySelectorAll<HTMLElement>("[data-mk]:not(br)"))) mk.contentEditable = "false";
 	/* A panel field saved without being left keeps the focus (typed-field.ts). */
-	if (holding(ed, ed.root)) return;
+	if (keepsFocus(ed)) return;
 	root.focus({ preventScroll: true });
 	if (te.sel) setTextSel(ed, te.sel);
 	else {
@@ -153,6 +175,7 @@ export function sync(ed: EditorInstance): void {
 	const el = editEl(ed);
 	if (!te?.root || !el) return;
 	el.paras = parasFromDom(te.root, te.src);
+	te.shows = JSON.stringify(el.paras);
 	dropPlaceholders(te.root);
 	/* K43: a paragraph the browser has just emptied is typed into without a span around the text. */
 	styleEmptyParas(te.root, te.src);
@@ -160,6 +183,8 @@ export function sync(ed: EditorInstance): void {
 
 /** Ends editing and keeps the text. `redraw` false when the caller draws anyway. */
 export function commitTextEdit(ed: EditorInstance, redraw = true): void {
+	/* A format typed in the panel is for the text while it is edited. */
+	leaveTyped(ed);
 	/* A table cell edited in place ends the same way (every caller that ends text editing means it). */
 	if (ed.cellEdit) commitCellEdit(ed, redraw);
 	const te = ed.textEdit;

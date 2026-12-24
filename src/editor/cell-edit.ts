@@ -22,7 +22,7 @@ import type { EditorInstance } from "./instance";
 import { drawSelection } from "./overlay";
 import { cellAt } from "./table-cells";
 import { isNode } from "./realm";
-import { holding } from "./typed-field";
+import { keepsFocus } from "./typed-field";
 
 export interface CellEdit {
 	/** The table and the cell (its top-left cell when it is a merged one). */
@@ -35,6 +35,8 @@ export interface CellEdit {
 	root: HTMLElement | null;
 	/** The cell's resolved runs when the current block was drawn: span keys point into it. */
 	src: Run[];
+	/** The cell's runs the block shows, as JSON; when the cell has others the block is out of date. */
+	shows?: string;
 	/** The undo step has been recorded (on the first change, so opening alone leaves none). */
 	pushed: boolean;
 	snap: Snapshot;
@@ -75,7 +77,7 @@ function readSel(ed: EditorInstance): CharSel | null {
 	return root && s && s.rangeCount ? cellSelOf(root, s.getRangeAt(0)) : null;
 }
 
-function setSel(ed: EditorInstance, sel: CharSel): void {
+export function setSel(ed: EditorInstance, sel: CharSel): void {
 	const ce = ed.cellEdit;
 	const s = ed.viewDoc.getSelection();
 	if (!ce?.root || !s) return;
@@ -99,6 +101,27 @@ export function cellSelection(ed: EditorInstance): CharSel | null {
 	return readSel(ed) ?? ed.cellEdit?.sel ?? null;
 }
 
+/** Puts the cell's text as it is in the deck into the block. */
+function fill(ed: EditorInstance, ce: CellEdit, cell: TableCell, root: HTMLElement): void {
+	ce.src = cellRuns(cell);
+	ce.shows = JSON.stringify(ce.src);
+	ce.unsynced = false;
+	fillCellEdit(ed.doc, root, ce.src);
+	/* K43: the caret may land outside every span (an empty cell, or everything deleted). */
+	styleCellRoot(root, ce.src[0] ?? { text: "" });
+}
+
+/** Fills the block again when the cell was changed by anything but the block. The block itself stays, with its
+ *  focus and the selection. Text typed since it was read back last is not in the deck: the draw sees to that. */
+export function refreshCell(ed: EditorInstance): void {
+	const cur = editedCell(ed);
+	const ce = cur?.ce;
+	if (!cur || !ce?.root || ce.unsynced || ce.composing || ce.shows === JSON.stringify(cellRuns(cur.cell))) return;
+	const inside = readSel(ed) !== null;
+	fill(ed, ce, cur.cell, ce.root);
+	if (inside && ce.sel) setSel(ed, ce.sel);
+}
+
 /** Takes over the freshly drawn cell of the table being edited (called by every draw). */
 export function openCellEdit(ed: EditorInstance): void {
 	const cur = editedCell(ed);
@@ -109,12 +132,8 @@ export function openCellEdit(ed: EditorInstance): void {
 		ed.editing = null;
 		return;
 	}
-	ce.src = cellRuns(cur.cell);
-	ce.unsynced = false;
 	const root = ed.doc.createElement("div");
-	fillCellEdit(ed.doc, root, ce.src);
-	/* K43: the caret may land outside every span (an empty cell, or everything deleted). */
-	styleCellRoot(root, ce.src[0] ?? { text: "" });
+	fill(ed, ce, cur.cell, root);
 	try {
 		root.contentEditable = "plaintext-only";
 	} catch {
@@ -125,7 +144,7 @@ export function openCellEdit(ed: EditorInstance): void {
 	td.replaceChildren(root);
 	ce.root = root;
 	/* A panel field saved without being left keeps the focus (typed-field.ts). */
-	if (holding(ed, ed.root)) return;
+	if (keepsFocus(ed)) return;
 	root.focus({ preventScroll: true });
 	if (ce.sel) setSel(ed, ce.sel);
 	else {
@@ -163,6 +182,7 @@ function sync(ed: EditorInstance): void {
 	const cur = editedCell(ed);
 	if (!cur?.ce.root) return;
 	setCellRuns(cur.cell, runsFromCell(cur.ce.root, cur.ce.src), mdOptsOf(ed.deck));
+	cur.ce.shows = JSON.stringify(cellRuns(cur.cell));
 	cur.ce.unsynced = false;
 }
 
@@ -173,10 +193,10 @@ function sync(ed: EditorInstance): void {
  *  stale block). */
 export function flushCellEdit(ed: EditorInstance): void {
 	const ce = ed.cellEdit;
-	if (!ce?.root || !ce.unsynced) return;
+	if (!ce?.root) return;
 	const s = readSel(ed);
 	if (s) ce.sel = s;
-	sync(ed);
+	if (ce.unsynced) sync(ed);
 }
 
 /** Ends editing and keeps the text. `redraw` false when the caller draws anyway. `read` false when
@@ -235,6 +255,7 @@ function insert(ed: EditorInstance, text: string): void {
 function beginChange(ed: EditorInstance): void {
 	const ce = ed.cellEdit;
 	if (!ce) return;
+	ce.sel = cellSelection(ed); // selectionchange may still be on its way, and the block is filled again
 	sync(ed);
 	ed.commitUndo(ce.pushed ? undefined : ce.snap);
 	ce.pushed = true;

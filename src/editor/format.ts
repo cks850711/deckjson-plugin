@@ -56,6 +56,7 @@ export function applyFormat(ed: EditorInstance, fn: FormatFn): void {
 		return;
 	}
 	const sel = formatSel(ed);
+	te.sel = sel; // selectionchange may still be on its way, and the block is filled again below
 	sync(ed);
 	ed.commitUndo(te.pushed ? undefined : te.snap);
 	te.pushed = true;

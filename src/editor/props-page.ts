@@ -35,6 +35,7 @@ import { colorRow, sub } from "./props-tabs";
 import { button, checkField, numberField, row, selectField, textField, unit, type Builder } from "./props-widgets";
 import { batchKey, batchPressed, batchRows, hasTools as hasToolTab, pageTabBar, shownPageTab, toolRows } from "./props-batch";
 import { openTemplates } from "./templates";
+import { showEntered } from "./typed-field";
 import { isInput } from "./realm";
 
 type PageSection = (b: Builder, st: PropsState) => HTMLElement[];
@@ -191,7 +192,7 @@ export function pageChange(ed: EditorInstance, node: HTMLInputElement | HTMLText
 			/* Enter leaves the field, as the reference does (it builds the panel again): a Ctrl+Z that
 			   follows undoes the deck and not the text of the field. A repeated name was given a
 			   suffix, so the field shows what the page really has once it is drawn. */
-			void change(ed, (_p, pages, i) => renameSection(pages, i, node.value, ed.t("章節"))).then(() => void (node.value = ed.page().section ?? node.value));
+			showEntered(ed, node, change(ed, (_p, pages, i) => renameSection(pages, i, node.value, ed.t("章節"))), () => ed.page().section);
 			node.blur();
 			return true;
 		case "page-notes":
@@ -201,7 +202,7 @@ export function pageChange(ed: EditorInstance, node: HTMLInputElement | HTMLText
 			void change(ed, (p) => setTransition(p, node.value));
 			return true;
 		case "page-transition-dur":
-			void change(ed, (p) => void setTransitionDur(p, Number(node.value))).then(() => void (node.value = String(ed.page().transition?.dur ?? node.value)));
+			showEntered(ed, node, change(ed, (p) => void setTransitionDur(p, Number(node.value))), () => ed.page().transition?.dur?.toString());
 			/* Enter leaves the box, as the reference does, so a Ctrl+Z that follows undoes the deck and not the box's text. */
 			node.blur();
 			return true;

@@ -13,7 +13,7 @@ import type { CellSel } from "../core/model/table-cells";
 import type { Deck, Page, PageElement } from "../core/model/types";
 import { attachCanvas, type DragState } from "./canvas";
 import { cropId } from "./crop";
-import { attachCellEdit, cellEditState, cellSelectionChanged, flushCellEdit, openCellEdit, type CellEdit } from "./cell-edit";
+import { attachCellEdit, cellEditState, cellSelectionChanged, flushCellEdit, openCellEdit } from "./cell-edit";
 import { defaultEaFont } from "./env";
 import { translator, uiLang, type Translate } from "./i18n";
 import { attachBreakHint, destroyBreakHint, scheduleBreakHint } from "./break-hint";
@@ -36,8 +36,12 @@ import { thumbsSettled } from "./page-thumbs";
 import { attachPages, destroyPages, drawPages, newPagesState, type PagesState } from "./pages";
 import { attachProps, drawProps, syncProps } from "./props";
 import { newPropsState, type PropsState } from "./props-state";
-import { attachTextEdit, commitTextEdit, openTextEdit, textSelectionChanged, type TextEdit } from "./text-edit";
+import { composed, noteCarets, refreshBlocks } from "./edit-blocks";
+import { EditorTarget } from "./target";
+import { attachTextEdit, commitTextEdit, openTextEdit, textSelectionChanged } from "./text-edit";
+import { attachLeaving, leaveTyped } from "./typed-field";
 import { attachChange, currentDeck } from "./current-deck";
+import { renderLive } from "./live-render";
 import { placeBoxes } from "./place-boxes";
 import { buildToolbar } from "./toolbar";
 import { applyView, attachView, destroyView, newViewState, type ViewState } from "./view";
@@ -63,7 +67,7 @@ export interface EditorDebugState {
 	cropping: string | null;
 }
 
-export class EditorInstance {
+export class EditorInstance extends EditorTarget {
 	/** The document the editor's elements are made with and measured against: the one it was mounted
 	 *  in, then the one of the window a moved tab is in (follow-window.ts). */
 	doc: Document;
@@ -86,22 +90,13 @@ export class EditorInstance {
 	readonly settings: EditorSettings;
 	/** Environment defaults for normalization; measured once per instance. */
 	readonly defaults: { eaFont: string };
-	deck: Deck;
-	pageId: string;
-	selIds: string[] = [];
 	zoom: number;
 	/** Id of the element whose text is being edited in place (K13), or null. */
 	editing: string | null = null;
-	/** State of the in-place text editor while `editing` is set (K13). */
-	textEdit: TextEdit | null = null;
-	/** State of the in-place cell editor while `editing` is a table (K21). */
-	cellEdit: CellEdit | null = null;
 	/** The last press on an element, for detecting a double-click by hand (canvas.ts). */
 	lastPress: { id: string | null; t: number; x: number; y: number } = { id: null, t: 0, x: 0, y: 0 };
-	masterEdit = false;
-	/** The cells highlighted in the selected table (K20). It lives only while that table is the one thing
-	 *  selected; a change of selection drops it. */
-	cellSel: CellSel | null = null;
+	/** While a field is written once more: the drawn heights tables had before it was written the first time. */
+	heightsBefore: ReadonlyMap<string, number> | null = null;
 	drag: DragState | null = null;
 	/** Undo and redo (K10). */
 	readonly history = new UndoHistory();
@@ -127,11 +122,10 @@ export class EditorInstance {
 	/** The deck as it is right now, as a copy, with text still being typed included and the editing going on (current-deck.ts). */
 	readonly currentDeck = (): Deck => currentDeck(this);
 	private renderChain: Promise<void> = Promise.resolve();
-	private liveBusy = false;
-	private livePending = false;
 	private destroyed = false;
 
 	constructor(readonly root: HTMLElement, options: MountOptions) {
+		super();
 		this.doc = root.ownerDocument;
 		const win = this.doc.defaultView;
 		if (!win) throw new Error("DeckJsonEditor.mount: the root must belong to a document with a window");
@@ -150,6 +144,7 @@ export class EditorInstance {
 		this.deck = opened.deck;
 		this.pageId = this.deck.pages[0]?.id ?? "";
 		this.layout = buildLayout(root, this.t);
+		attachLeaving(this);
 		buildToolbar(this);
 		attachView(this);
 		attachGrid(this);
@@ -219,8 +214,11 @@ export class EditorInstance {
 		if (el.type !== "table") return modelSize(el);
 		const table = this.boxOf(el.id)?.querySelector("table");
 		const m = modelSize(el);
-		return table ? { w: m.w, h: table.offsetHeight } : m;
+		return table ? { w: m.w, h: this.heightsBefore?.get(el.id) ?? table.offsetHeight } : m;
 	};
+
+	/** What is typed in a field and not in the deck yet is written before the target of the field changes (target.ts). */
+	protected leaveTarget(): void { leaveTyped(this); }
 
 	/** The state a change can be undone back to: the deck, the open page and the selection. */
 	snapshot(): Snapshot {
@@ -233,9 +231,16 @@ export class EditorInstance {
 		this.history.commit(before);
 	}
 
-	undo(): void { this.restore(this.history.undo(this.snapshot())); }
+	/* What is typed in a field is a step of its own, the first one to go back. */
+	undo(): void {
+		leaveTyped(this);
+		this.restore(this.history.undo(this.snapshot()));
+	}
 
-	redo(): void { this.restore(this.history.redo(this.snapshot())); }
+	redo(): void {
+		leaveTyped(this);
+		this.restore(this.history.redo(this.snapshot()));
+	}
 
 	private restore(s: Snapshot | null): void {
 		if (!s) return;
@@ -286,33 +291,27 @@ export class EditorInstance {
 	/** Draws the current page and the editing aids above it. Draws never overlap: each waits for
 	 *  the one before it. */
 	render(): Promise<void> {
+		refreshBlocks(this); // not only by the draw, which may have to wait
 		const run = this.renderChain.then(() => this.draw());
 		this.renderChain = run.catch(() => undefined);
 		return run;
 	}
 
-	/** Draws again while a drag is in progress: one draw at a time, and the moves that arrive while
-	 *  it runs share the next one. */
-	renderLive(): void {
-		if (this.liveBusy) {
-			this.livePending = true;
-			return;
-		}
-		this.liveBusy = true;
-		void this.render()
-			.catch(() => undefined)
-			.then(() => {
-				this.liveBusy = false;
-				if (!this.livePending) return;
-				this.livePending = false;
-				this.renderLive();
-			});
+	/** The draws asked for from now on wait until the event being handled is over. */
+	drawAfterEvent(): void {
+		this.renderChain = this.drawsDone().then(() => new Promise((done) => void this.win.setTimeout(done, 0)));
 	}
 
+	drawsDone(): Promise<void> { return this.renderChain; }
+
+	/** Draws again while a drag is in progress (live-render.ts). */
+	renderLive(): void { renderLive(this); }
+
 	private async draw(): Promise<void> {
+		if (this.textEdit?.composing) await composed(this);
 		if (this.destroyed) return;
 		applyView(this);
-		flushCellEdit(this); // the block is rebuilt from the deck below
+		noteCarets(this); // the blocks are rebuilt from the deck below
 		const opts = { idPrefix: this.idPrefix, lang: this.envLang, defaults: this.defaults, ...(this.editing !== null ? { editingId: this.editing } : {}) };
 		/* renderPage() builds the slide before its first await (it then waits for fonts, images and
 		   charts), so the new text block is taken over here at once: keys typed while the page

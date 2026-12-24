@@ -13,6 +13,7 @@ import { groupBBox, type Box } from "../core/model/selection";
 import { multiTarget, panelTarget, sub } from "./props-tabs";
 import { button, checkField, row, unit, type Builder } from "./props-widgets";
 import { applyBox, formatTarget, type Editable } from "./text-edit";
+import { showEntered } from "./typed-field";
 
 type Flags = { flipH?: boolean; flipV?: boolean; rot?: number };
 
@@ -153,17 +154,16 @@ function lengthChange(role: string): Change {
 		if (!el || !read) return;
 		const st = ed.propsState;
 		const px = dimPx(node.value, st.dimUnit);
-		const show = (): void => {
-			const now = panelTarget(ed);
-			if (now) node.value = dimText(read(ed, now), st.dimUnit);
-		};
 		if (role === "pos-x" || role === "pos-y") {
 			mutate(ed, (e) => void Object.assign(e, { [role === "pos-x" ? "x" : "y"]: Math.round(px) }));
 		} else {
 			const patch = dimPatch(cloneJson(el), role === "size-w", px, ed.sizeOf(el), st);
 			if (patch) mutate(ed, (e) => void Object.assign(e, patch));
 		}
-		void ed.render().then(show);
+		showEntered(ed, node, ed.render(), () => {
+			const now = panelTarget(ed);
+			return now ? dimText(read(ed, now), st.dimUnit) : undefined;
+		});
 	};
 }
 

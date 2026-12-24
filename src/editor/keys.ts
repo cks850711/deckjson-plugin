@@ -7,6 +7,7 @@ import { escapeTaken } from "./cell-edit";
 import { chartEscape, chartUndoOk, syncChartModal } from "./chart-modal";
 import { cropKey } from "./crop";
 import { closeDeckSettings, deckSettingsOpen } from "./deck-settings";
+import { backToBlock } from "./edit-blocks";
 import { geomKey } from "./geom-session";
 import { geomOpen } from "./geom-state";
 import { closeGallery } from "./gallery";
@@ -62,6 +63,8 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	/* The shape editor, while open, takes the keys it uses and lets the slide have none (K32). */
 	if (geomOpen(ed)) return geomKey(ed, e);
 	const field = inField(ed);
+	/* Not these three: the block handles them itself, and only when they are sent to it. */
+	if (!/^(Enter|Escape|Tab)$/.test(e.key)) backToBlock(ed);
 	/* Enter and Escape end the crop of a picture, and nothing else happens (K34). */
 	if (!field && cropKey(ed, e)) return true;
 	if (e.key === "Escape") return escapeKey(ed, e, field);
@@ -86,6 +89,8 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	}
 	if (field || !ed.selIds.length) return false;
 	if (e.key === "Delete" || e.key === "Backspace") {
+		/* Tab goes from a field of the panel to its buttons too: the key was meant for a field there. */
+		if (ed.layout.props.contains(ed.viewDoc.activeElement)) return false;
 		e.preventDefault();
 		deleteSelected(ed);
 		return true;

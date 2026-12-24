@@ -16,6 +16,7 @@ import { defaultMathLoader, runMath } from "./render/math";
 import { isDataImage } from "./render/media";
 import { buildSlide } from "./render/stage";
 import { SLIDE_CLASS, adoptSlideStyles } from "./render/styles";
+import { txtBlock, type TextBoxLike } from "./render/text";
 
 export type { MathLoader, MathRender, RenderProblem } from "./render/context";
 
@@ -125,6 +126,14 @@ async function fontsReady(doc: Document, root: HTMLElement): Promise<void> {
  *  Nothing stays behind in `slide`. */
 export async function measureText(deck: unknown, el: PageElement, slide: HTMLElement, options: RenderOptions): Promise<{ w: number; h: number } | null> {
 	return el.type === "text" ? measureTextBox(makeContext(slide, deck, options), el as TextElement, slide) : null;
+}
+
+/** The text block of a text box or a shape alone, as renderPage() draws it inside the element's box, for the editor to
+ *  bring the block it edits up to date without waiting for a draw. `host` is only where it is made for. */
+export function drawText(deck: unknown, el: PageElement, host: HTMLElement, options: RenderOptions): HTMLElement {
+	const ctx = makeContext(host, deck, options);
+	ctx.elementId = el.id;
+	return txtBlock(ctx, el as TextBoxLike);
 }
 
 /** The height each row of the table `el` needs for its content (see measureTableRows), measured on

@@ -16,6 +16,7 @@ import type { PropsState } from "./props-state";
 import { colorRow, fieldRow, panelTarget, sub } from "./props-tabs";
 import { checkField, numberField, row, textField, type Builder } from "./props-widgets";
 import type { Editable } from "./text-edit";
+import { showEntered } from "./typed-field";
 
 type Linked = { link?: ElementLink; shadow?: Shadow };
 const linkOf = (el: Editable): ElementLink | undefined => (el as Linked).link;
@@ -79,9 +80,9 @@ type Change = (ed: EditorInstance, node: HTMLInputElement | HTMLSelectElement) =
    range) once the page is drawn again. */
 const shadowField = (key: ShadowKey): Change => (ed, node) => {
 	setShadow(ed, { [key]: shadowValue(key, node.value) });
-	void ed.render().then(() => {
+	showEntered(ed, node, ed.render(), () => {
 		const el = panelTarget(ed);
-		if (el) node.value = String(shadowShown(el, key));
+		return el ? String(shadowShown(el, key)) : undefined;
 	});
 };
 

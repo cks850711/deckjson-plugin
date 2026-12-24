@@ -57,6 +57,12 @@ export class UndoHistory {
 		return this.joined;
 	}
 
+	/** Takes the newest step away: joining more to it has led back to where it started. */
+	drop(): void {
+		this.undos.pop();
+		this.onChange();
+	}
+
 	/** Records the state from before a change. A new change ends the redo side. */
 	commit(before: Snapshot): void {
 		if (this.joining) this.joined = true;

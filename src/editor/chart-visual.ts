@@ -8,6 +8,7 @@ import { nativeChartOk } from "../core/model/chart";
 import type { ChartElement } from "../core/model/types";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
+import { keepFocus } from "./keep-focus";
 import { buildPalette, seedPalette } from "./palette";
 import { chartTarget, formKey, optionOf, type ChartUi } from "./chart-state";
 import { holding } from "./typed-field";
@@ -131,8 +132,12 @@ function placePalette(ed: EditorInstance, ui: ChartUi): void {
 /** Draws the visual page for the chart the window is for. */
 export function drawVisual(ed: EditorInstance, ui: ChartUi): void {
 	const el = chartTarget(ed, ui);
-	/* A field entered without being left stays (typed-field.ts). */
+	/* A field that is being typed in stays (typed-field.ts). */
 	if (!el || holding(ed, ui.vis)) return;
+	keepFocus(ed, ui.vis, el.id, () => fillVisual(ed, ui, el), true);
+}
+
+function fillVisual(ed: EditorInstance, ui: ChartUi, el: ChartElement): void {
 	const form = buildChartForm(optionOf(el), { nat: isNative(el), stack: ed.t("總計"), item: (n) => ed.t("項目 {0}", n) });
 	ui.fields = new Map();
 	const seen = new Map<string, number>();

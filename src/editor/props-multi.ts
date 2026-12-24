@@ -14,6 +14,7 @@ import { centerRow, dimRow, DIMS, lockRow, unitRow } from "./props-layout";
 import { multiTarget, sub } from "./props-tabs";
 import { button, row, unit, type Builder } from "./props-widgets";
 import type { Editable } from "./text-edit";
+import { showEntered } from "./typed-field";
 
 type Change = (ed: EditorInstance, node: HTMLInputElement | HTMLSelectElement) => void;
 
@@ -105,10 +106,6 @@ export function multiLength(role: string): Change {
 		const st = ed.propsState;
 		const px = dimPx(node.value, st.dimUnit);
 		const box = groupBBox(els, ed.sizeOf);
-		const show = (): void => {
-			const now = multiTarget(ed)?.[0];
-			if (now) node.value = dimText(read(ed, now), st.dimUnit);
-		};
 		if (role === "pos-x" || role === "pos-y") {
 			const moved = role === "pos-x" ? shiftAll(els, px - box.x, 0) : shiftAll(els, 0, px - box.y);
 			mutateAll(ed, (list) => apply(list, moved.map((m) => ({ id: m.id, patch: { x: m.x, y: m.y } }))));
@@ -117,7 +114,10 @@ export function multiLength(role: string): Change {
 			const patches = boxScale(cloneJson(els), box, isWidth ? px : undefined, isWidth ? undefined : px, st);
 			if (patches) mutateAll(ed, (list) => apply(list, patches));
 		}
-		void ed.render().then(show);
+		showEntered(ed, node, ed.render(), () => {
+			const now = multiTarget(ed)?.[0];
+			return now ? dimText(read(ed, now), st.dimUnit) : undefined;
+		});
 	};
 }
 

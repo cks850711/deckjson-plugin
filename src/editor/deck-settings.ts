@@ -18,6 +18,7 @@ import { footerSection, fontSection, infoSection, markdownSection, modeSection, 
 import type { Ctx } from "./deck-widgets";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
+import { keepFocus } from "./keep-focus";
 import { buildPalette, seedPalette, syncCode } from "./palette";
 import { commitTextEdit } from "./text-edit";
 import { isElement, isInput, isSelect } from "./realm";
@@ -51,8 +52,13 @@ function placePalette(ed: EditorInstance, ui: DeckUi): void {
 }
 
 function drawBody(ed: EditorInstance, ui: DeckUi): void {
-	/* A field entered without being left stays; the key is not noted, so a later draw builds the body. */
+	/* A field that is being typed in stays; the key is not noted, so a later draw builds the body. */
 	if (holding(ed, ui.body)) return;
+	/* Only a text or number box: Cmd/Ctrl+Z undoes the deck again once a tick or a list has lost the focus (K37). */
+	keepFocus(ed, ui.body, "deck", () => fillBody(ed, ui), true);
+}
+
+function fillBody(ed: EditorInstance, ui: DeckUi): void {
 	const c: Ctx = { ed, d: ed.doc, t: ed.t, deck: ed.deck };
 	const scroll = ui.body.scrollTop;
 	ui.body.replaceChildren(

@@ -15,6 +15,7 @@ import { linkFlag } from "../core/model/link-scan";
 import { isLineEl } from "../core/model/shapes";
 import { panelRun, type PanelRun } from "../core/model/runs";
 import type { EditorInstance } from "./instance";
+import { keepFocus } from "./keep-focus";
 import { masterRows } from "./master";
 import { isPaletteTab, syncCode, typedColor } from "./palette";
 import { CHANGES, isColorRole, isTab, pressed, setColor, setSize } from "./props-actions";
@@ -102,11 +103,16 @@ function drawPage(ed: EditorInstance): void {
 	st.sync(NO_RUN, ed.page() as unknown as Editable);
 }
 
-/** Draws the panel for the current selection. Cheap to call: it rebuilds only when it has to. */
+/** Draws the panel for the current selection. Cheap to call: it rebuilds only when it has to. The control that has
+ *  the focus keeps it while the panel is for the same thing. */
 export function drawProps(ed: EditorInstance): void {
+	keepFocus(ed, ed.layout.props, JSON.stringify([ed.pageId, ed.masterEdit, ed.selIds]), () => draw(ed));
+}
+
+function draw(ed: EditorInstance): void {
 	const st = ed.propsState;
 	const el = subject(ed);
-	/* Not built again under a field entered without being left (typed-field.ts): that would take it away. */
+	/* Not built again under a field that is being typed in (typed-field.ts): that would take it away. */
 	if (st.sync && holding(ed, ed.layout.props)) {
 		st.sync(el ? runOf(ed) : NO_RUN, el ?? (ed.page() as unknown as Editable));
 		return;
@@ -220,8 +226,7 @@ export function attachProps(ed: EditorInstance): void {
 		closePalette(ed);
 	});
 	listenTyped(ed, props, (node) => entered(ed, node), () => {
-		/* Not under a control of the panel that has the focus by now. */
-		if (!ed.isDestroyed() && !props.contains(ed.viewDoc.activeElement)) drawProps(ed);
+		if (!ed.isDestroyed()) drawProps(ed);
 	});
 }
 
