@@ -4,7 +4,7 @@
 import { nudgeOffset } from "../core/model/selection";
 import { deleteSelected, duplicateSelected } from "./actions";
 import { escapeTaken } from "./cell-edit";
-import { chartEscape, chartUndoOk, syncChartModal } from "./chart-modal";
+import { chartEscape, chartHasFocus, chartUndoOk, syncChartModal } from "./chart-modal";
 import { cropKey } from "./crop";
 import { closeDeckSettings, deckSettingsOpen } from "./deck-settings";
 import { backToBlock } from "./edit-blocks";
@@ -89,8 +89,8 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	}
 	if (field || !ed.selIds.length) return false;
 	if (e.key === "Delete" || e.key === "Backspace") {
-		/* Tab goes from a field of the panel to its buttons too: the key was meant for a field there. */
-		if (ed.layout.props.contains(ed.viewDoc.activeElement)) return false;
+		/* Tab goes from a field of the panel or the chart window to a button too: the key was meant for a field there. */
+		if (ed.layout.props.contains(ed.viewDoc.activeElement) || chartHasFocus(ed)) return false;
 		e.preventDefault();
 		deleteSelected(ed);
 		return true;

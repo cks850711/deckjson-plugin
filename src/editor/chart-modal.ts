@@ -62,6 +62,12 @@ export function chartEscape(ed: EditorInstance): boolean {
 	return !!a && ui.modal.contains(a) && closeChart(ed);
 }
 
+/** Whether the focus is in the window: the keys of the slide are not meant for the slide then. */
+export function chartHasFocus(ed: EditorInstance): boolean {
+	const ui = chartUis.get(ed);
+	return !!ui && !ui.modal.hidden && ui.modal.contains(ed.viewDoc.activeElement);
+}
+
 /** Whether Ctrl/Cmd+Z with the focus in the window should undo the deck. A text or number box keeps the
  *  key for its own undo (as in the reference: its change was entered but the box still has the focus);
  *  a tick, a list or a colour draws the page again, which takes the focus off, so those never get here. */

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
+import { openChart } from "../../src/editor/chart-modal";
 import { open, type Field } from "./typed-field-helpers";
 
 /* K47: a field that is left with Tab may bring rows into the panel or take some away. The panel is then built again,
@@ -91,6 +92,17 @@ describe("K47 leaving a field with Tab", () => {
 		o.find("rotate-90").focus();
 		expect([o.key("Backspace"), o.key("Delete")]).toEqual([false, false]);
 		expect(o.all().map((e) => e.id)).toEqual(["t1", "t2", "tb", "s1", "u1"]);
+	});
+
+	it("K47 Backspace and Delete on a button of the chart window do not delete the chart", async () => {
+		const o = await open();
+		o.ed.page().elements.push({ id: "ch", type: "chart", x: 0, y: 0, w: 300, h: 200, option: { series: [{ type: "bar", data: [1, 2] }] } });
+		o.ed.setSelection(["ch"]);
+		openChart(o.ed, { id: "ch" });
+		o.find("chart-ok").focus();
+		expect(focused()).toBe("chart-ok");
+		expect([o.key("Backspace"), o.key("Delete")]).toEqual([false, false]);
+		expect(o.el("ch")).toBeDefined();
 	});
 
 	it("K47 another element's panel does not take the focus", async () => {
