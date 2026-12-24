@@ -96,12 +96,15 @@ function kinds(accept: string, glue: string): string {
 	return accept.split(",").map((k) => k.trim()).filter((k) => k !== "").join(glue);
 }
 
+/* A path without a folder reads like a bare file name, which does not say where to look. */
+const topLevel = (path: string, note: string): string => (path.includes("/") ? "" : note);
+
 const EN: DialogStrings = {
 	title: "DeckJSON",
 	ok: "OK",
 	cancel: "Cancel",
 	notAccepted: (name, accept) => `“${name}” is not a kind of file that can be chosen here. Accepted: ${kinds(accept, ", ")}.`,
-	saved: (path) => `Saved to ${path}`,
+	saved: (path) => `Saved to ${path}${topLevel(path, " (top level of the vault)")}`,
 	saveFailed: (name, why) => `Could not save “${name}”: ${why}`,
 	noDeck: "This tab has no open file, so there is no folder to save beside or to take the attachment location from.",
 	saveCommand: "Save deck",
@@ -144,22 +147,25 @@ const EN: DialogStrings = {
 	leaveDiscard: "Don't save",
 	leftoverMissingBody: (path, when) => [
 		`“${path}” no longer exists, but unsaved changes to it were kept (${when}).`,
-		"Save them as a new file, or discard the copy?",
+		"Save them as a new file, or delete the copy?",
+		"“Delete the copy” deletes that copy, and the changes cannot be got back.",
 	],
 	leftoverStaleBody: (path, when) => [
 		`“${path}” has unsaved changes that were kept ${when} and the deck has not been opened since.`,
 		"Open it? You are then asked whether to restore the changes.",
+		"“Delete the copy” deletes that copy, and the changes cannot be got back. The deck file itself is not touched.",
 	],
 	leftoverTooBigBody: (path, when) => [
 		`“${path}” no longer exists, but unsaved changes to it were kept (${when}).`,
 		"They are too large to be saved as a new file that would open.",
 		`To get them back, put a deck at “${path}” again (rename it back, or copy any deck there), open it, choose Restore, then make the pictures smaller and save.`,
+		"“Delete the copy” deletes that copy, and the changes cannot be got back.",
 	],
 	leftoverRecover: "Save as a new file",
 	leftoverOpen: "Open",
-	leftoverDiscard: "Discard the copy",
+	leftoverDiscard: "Delete the copy",
 	leftoverLater: "Later",
-	leftoverRecovered: (path) => `Saved the kept changes as “${path}”.`,
+	leftoverRecovered: (path) => `Saved the kept changes as “${path}”${topLevel(path, " (top level of the vault)")}.`,
 	leftoverUnreadable: (path, at) => `The unsaved copy kept for “${path}” cannot be read and was skipped.${at ? ` It was not deleted: “${at}”.` : ""}`,
 	exportCommand: "Export to PowerPoint",
 	takenOver: "DeckJSON now opens and embeds .deck files, which another plugin handled before. They go back to that plugin if this one is disabled.",
@@ -170,7 +176,7 @@ const EN: DialogStrings = {
 			d.videos ? (d.videos === 1 ? "1 local video was exported as its cover" : `${d.videos} local videos were exported as their covers`) : "",
 			d.unknown ? (d.unknown === 1 ? "1 unknown element was left out" : `${d.unknown} unknown elements were left out`) : "",
 		].filter((p) => p !== "");
-		return `Exported to ${path}${path.includes("/") ? "" : " (top level of the vault)"}${degradedLine(parts, "Note: ", "; ")}${links ? `\nLinks to a file on another computer or with an unusual protocol: ${String(links)} (exported as they are)` : ""}`;
+		return `Exported to ${path}${topLevel(path, " (top level of the vault)")}${degradedLine(parts, "Note: ", "; ")}${links ? `\nLinks to a file on another computer or with an unusual protocol: ${String(links)} (exported as they are)` : ""}`;
 	},
 	exportFailed: (name, why) => `Could not export “${name}”: ${why}`,
 	exportBusy: "An export is already running; please wait",
@@ -182,7 +188,7 @@ const ZH: DialogStrings = {
 	ok: "確定",
 	cancel: "取消",
 	notAccepted: (name, accept) => `「${name}」不是可選的檔案類型，只收：${kinds(accept, "、")}。`,
-	saved: (path) => `已存到「${path}」`,
+	saved: (path) => `已存到「${path}」${topLevel(path, "（庫的最上層）")}`,
 	saveFailed: (name, why) => `無法存檔「${name}」：${why}`,
 	noDeck: "這個分頁沒有開啟的檔案，不知道存到哪裡。",
 	saveCommand: "儲存簡報",
@@ -225,22 +231,25 @@ const ZH: DialogStrings = {
 	leaveDiscard: "不存",
 	leftoverMissingBody: (path, when) => [
 		`「${path}」已經不存在，但留著它沒存檔的改動（留在 ${when}）。`,
-		"要把改動另存成新檔，還是丟掉副本？",
+		"要把改動另存成新檔，還是刪掉這份副本？",
+		"選「刪掉副本」會刪掉這份副本，這些改動就找不回來了。",
 	],
 	leftoverStaleBody: (path, when) => [
 		`「${path}」有沒存檔的改動（留在 ${when}），之後這份簡報一直沒再打開過。`,
 		"要現在打開嗎？打開後會再問你要不要還原改動。",
+		"選「刪掉副本」會刪掉這份副本，這些改動就找不回來了。簡報檔本身不受影響。",
 	],
 	leftoverTooBigBody: (path, when) => [
 		`「${path}」已經不存在，但留著它沒存檔的改動（留在 ${when}）。`,
 		"改動太大，直接另存成新檔會打不開。",
 		`要取回：在原本的位置「${path}」放回一份簡報（改過名就改回來，刪掉了就複製任一份簡報過去），打開後選「還原」，把圖片換小再存檔。`,
+		"選「刪掉副本」會刪掉這份副本，這些改動就找不回來了。",
 	],
 	leftoverRecover: "另存成新檔",
 	leftoverOpen: "開啟",
-	leftoverDiscard: "丟掉副本",
+	leftoverDiscard: "刪掉副本",
 	leftoverLater: "稍後",
-	leftoverRecovered: (path) => `已把留著的改動另存成「${path}」。`,
+	leftoverRecovered: (path) => `已把留著的改動另存成「${path}」${topLevel(path, "（庫的最上層）")}。`,
 	leftoverUnreadable: (path, at) => `「${path}」留下的未存副本讀不出來，已略過。${at ? `副本沒有刪除：「${at}」。` : ""}`,
 	exportCommand: "匯出為 PowerPoint",
 	takenOver: "DeckJSON 現在負責開啟與嵌入 .deck 檔，原本是另一個外掛在處理。停用本外掛時會還給對方。",
@@ -251,7 +260,7 @@ const ZH: DialogStrings = {
 			d.videos ? `本機影片只匯出封面 ${d.videos} 處` : "",
 			d.unknown ? `未知元素沒有匯出 ${d.unknown} 處` : "",
 		].filter((p) => p !== "");
-		return `已匯出到「${path}」${path.includes("/") ? "" : "（庫的最上層）"}${degradedLine(parts, "注意：", "；")}${links ? `\n指向別台電腦的檔案或使用特殊協定的連結：${String(links)} 個（照原樣匯出）` : ""}`;
+		return `已匯出到「${path}」${topLevel(path, "（庫的最上層）")}${degradedLine(parts, "注意：", "；")}${links ? `\n指向別台電腦的檔案或使用特殊協定的連結：${String(links)} 個（照原樣匯出）` : ""}`;
 	},
 	exportFailed: (name, why) => `無法匯出「${name}」：${why}`,
 	exportBusy: "正在匯出，請稍候",

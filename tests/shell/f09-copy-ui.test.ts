@@ -65,13 +65,13 @@ describe("F09 the words", () => {
 		const info: LeftoverInfo = { path: "Notes/old.deck", savedAt: 1, missing: true, tooBig: true };
 		const a = leftoverUi(kitFor("zh-TW"), () => document).ask(info);
 		await until(() => FakeModal.made.length === 1);
-		expect(modal().shown.buttons).toEqual(["丟掉副本", "稍後"]);
+		expect(modal().shown.buttons).toEqual(["刪掉副本", "稍後"]);
 		expect(modal().shown.lines.join()).toContain("還原");
 		modal().close();
 		expect(await a).toBe("later");
 		const b = leftoverUi(kitFor("en"), () => document).ask(info);
 		await until(() => FakeModal.made.length === 2);
-		expect(modal().shown.buttons).toEqual(["Discard the copy", "Later"]);
+		expect(modal().shown.buttons).toEqual(["Delete the copy", "Later"]);
 		expect(modal().shown.lines.join()).toContain("Restore");
 		modal().close();
 		await b;

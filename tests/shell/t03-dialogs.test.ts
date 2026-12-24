@@ -83,11 +83,11 @@ describe("T03 the dialog before closing with unsaved edits", () => {
 describe("T03 the dialog for a copy left behind", () => {
 	const info = (missing: boolean) => ({ path: "Notes/old.deck", savedAt: 1_700_000_000_000, missing });
 
-	it("T03 file gone, in Chinese: offers 另存成新檔 first, then 丟掉副本 and 稍後; closing is 稍後", async () => {
+	it("T03 file gone, in Chinese: offers 另存成新檔 first, then 刪掉副本 and 稍後; closing is 稍後", async () => {
 		const a = leftoverUi(kitFor("zh-TW"), () => document).ask(info(true));
 		await until(() => FakeModal.made.length === 1);
 		expect(modal().shown.lines[0]).toContain("Notes/old.deck");
-		expect(modal().shown.buttons).toEqual(["另存成新檔", "丟掉副本", "稍後"]);
+		expect(modal().shown.buttons).toEqual(["另存成新檔", "刪掉副本", "稍後"]);
 		expect(cta(modal())).toBe("另存成新檔");
 		modal().close();
 		expect(await a).toBe("later");
@@ -100,12 +100,12 @@ describe("T03 the dialog for a copy left behind", () => {
 	it("T03 file there but not opened for a long time: offers 開啟 first", async () => {
 		const a = leftoverUi(kitFor("zh-TW"), () => document).ask(info(false));
 		await until(() => FakeModal.made.length === 1);
-		expect(modal().shown.buttons).toEqual(["開啟", "丟掉副本", "稍後"]);
+		expect(modal().shown.buttons).toEqual(["開啟", "刪掉副本", "稍後"]);
 		modal().button("開啟").click();
 		expect(await a).toBe("open");
 		const b = leftoverUi(kitFor("zh-TW"), () => document).ask(info(false));
 		await until(() => FakeModal.made.length === 2);
-		modal().button("丟掉副本").click();
+		modal().button("刪掉副本").click();
 		expect(await b).toBe("discard");
 	});
 
