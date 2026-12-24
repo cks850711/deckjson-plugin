@@ -38,6 +38,7 @@ import { attachProps, drawProps, syncProps } from "./props";
 import { newPropsState, type PropsState } from "./props-state";
 import { composed, noteCarets, refreshBlocks } from "./edit-blocks";
 import { EditorTarget } from "./target";
+import { noteCellSel, restoreCellSel } from "./table-insert";
 import { attachTextEdit, commitTextEdit, openTextEdit, textSelectionChanged } from "./text-edit";
 import { attachLeaving, leaveTyped } from "./typed-field";
 import { attachChange, currentDeck } from "./current-deck";
@@ -223,7 +224,7 @@ export class EditorInstance extends EditorTarget {
 	/** The state a change can be undone back to: the deck, the open page and the selection. */
 	snapshot(): Snapshot {
 		flushCellEdit(this); // text typed in a cell being edited is only in its block until now
-		return takeSnapshot(this.deck, this.pageId, this.selIds);
+		return noteCellSel(this, takeSnapshot(this.deck, this.pageId, this.selIds));
 	}
 
 	/** Records `before` (default: the state right now) as an undo step. Call it before the change. */
@@ -244,6 +245,7 @@ export class EditorInstance extends EditorTarget {
 
 	private restore(s: Snapshot | null): void {
 		if (!s) return;
+		restoreCellSel(this, s);
 		/* The snapshot's deck becomes the live one; the history no longer holds it. */
 		this.editing = null;
 		this.textEdit = null;
@@ -372,9 +374,7 @@ export class EditorInstance extends EditorTarget {
 		};
 	}
 
-	isDestroyed(): boolean {
-		return this.destroyed;
-	}
+	isDestroyed(): boolean { return this.destroyed; }
 
 	/** Resolves when every page thumbnail that was out of date has been drawn. */
 	thumbsSettled(): Promise<void> {

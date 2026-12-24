@@ -32,7 +32,7 @@ const tableOf = (ed: EditorInstance): TableElement | null => {
 const editedAt = (ed: EditorInstance, el: { id: string }): { r: number; c: number } | null => (ed.cellEdit && ed.cellEdit.id === el.id ? ed.cellEdit : null);
 
 /** The cells the controls reach: the one being edited, else the highlight of table `el` (null: none). */
-const selOf = (ed: EditorInstance, el: Editable): CellSel | null => {
+export const selOf = (ed: EditorInstance, el: Editable): CellSel | null => {
 	const at = editedAt(ed, el);
 	if (at && isTableEl(el)) return normalizeCellSel(el, at.r, at.c, at.r, at.c);
 	return ed.cellSel && ed.cellSel.id === el.id ? ed.cellSel : null;
