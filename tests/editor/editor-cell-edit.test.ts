@@ -187,13 +187,14 @@ describe("K21 Enter, Escape and Tab", () => {
 		expect(ed.debugState().selection).toEqual([]);
 	});
 
-	it("K21 Tab neither moves to another cell nor types a tab", async () => {
+	it("K21 Tab moves to the next cell and types no tab", async () => {
 		const { ed, block } = await edit(0, 0, 11);
 		const e = key(block, "Tab");
 		await tick();
 		expect(e.defaultPrevented).toBe(true);
 		expect(textOf(ed, 0, 0)).toBe("Hello world");
 		expect(ed.debugState().editing).toBe("tr");
+		expect(cellEdit(ed)).toMatchObject({ r: 0, c: 1 }); // K52
 	});
 
 	it("K21 an input method's keys are left to it, and an Enter just after it commits only confirms the choice", async () => {

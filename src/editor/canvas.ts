@@ -12,7 +12,7 @@
  *
  * A press on a cell of a selected table highlights cells instead (table-cells.ts, K20).
  *
- * A double-click on a table cell edits its text (cell-edit.ts, K21).
+ * A double-click on a table cell edits its text (cell-enter.ts, cell-edit.ts, K21).
  *
  * A double-click on a picture starts crop mode, whose presses are taken first (crop.ts, K34).
  *
@@ -24,7 +24,7 @@ import { BOX_DIRS, groupBBox, marqueeRect, marqueeSelection, pointerDownAction, 
 import type { ImageFix } from "../core/model/crop";
 import { moveSelection, type MovedPosition } from "../core/model/snap";
 import { cloneJson } from "../core/model/util";
-import { startCellEditAt } from "./cell-edit";
+import { startCellEditAt } from "./cell-enter";
 import { openChart } from "./chart-modal";
 import { attachCrop, cropFix, cropFrameMoved, cropMove, cropPress, startCrop, type CropDrag } from "./crop";
 import { closeGallery } from "./gallery";

@@ -18,9 +18,9 @@ import { mdOptsOf } from "../core/model/text";
 import { noBreakChar, pastedText } from "../core/model/text-input";
 import type { Run, TableCell, TableElement } from "../core/model/types";
 import { cellPoint, cellSelOf, fillCellEdit, runsFromCell, settleMark, styleCellRoot } from "../core/render/cell-dom";
+import { attachCellTab, tabKey } from "./cell-enter";
 import type { EditorInstance } from "./instance";
 import { drawSelection } from "./overlay";
-import { cellAt } from "./table-cells";
 import { isNode } from "./realm";
 import { keepsFocus } from "./typed-field";
 
@@ -61,16 +61,6 @@ function editedCell(ed: EditorInstance): { el: TableElement; cell: TableCell; ce
 	const el = ce ? ed.elements().find((e) => e.id === ce.id) : undefined;
 	const cell = ce && el && isTableEl(el) ? el.cells[ce.r]?.[ce.c] : undefined;
 	return ce && el && isTableEl(el) && cell ? { el, cell, ce } : null;
-}
-
-/** Starts editing the cell under the pointer of table `el`; a press that is on no cell edits nothing. */
-export function startCellEditAt(ed: EditorInstance, e: { clientX: number; clientY: number; target: EventTarget | null }, el: TableElement): void {
-	const at = cellAt(ed, el.id, e);
-	if (!at) return;
-	ed.cellSel = null;
-	ed.editing = el.id;
-	ed.cellEdit = { id: el.id, r: at.r, c: at.c, sel: null, root: null, src: [], pushed: false, snap: ed.snapshot(), composing: false, compEnd: 0 };
-	void ed.render();
 }
 
 function readSel(ed: EditorInstance): CharSel | null {
@@ -318,7 +308,7 @@ function onKey(ed: EditorInstance, ce: CellEdit, e: KeyboardEvent): void {
 		/* The break is made here, not by the browser, which would choose between <br> and <div>. */
 		e.preventDefault();
 		insert(ed, "\n");
-	} else if (e.key === "Tab") e.preventDefault(); // no jump to another cell, and no focus leaving the block
+	} else if (e.key === "Tab") tabKey(ed, e);
 	else if (e.key === "Escape") {
 		e.preventDefault();
 		escaped.set(ed, e);
@@ -341,6 +331,7 @@ function onFocusOut(ed: EditorInstance, root: HTMLElement, to: EventTarget | nul
 
 export function attachCellEdit(ed: EditorInstance): void {
 	const slide = ed.layout.slide;
+	attachCellTab(ed);
 	/** The edit state when `e` comes from the block being edited. */
 	const mine = (e: Event): CellEdit | null => {
 		const ce = ed.cellEdit;
