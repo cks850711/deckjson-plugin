@@ -13,7 +13,7 @@ export const EN_DECK: LanguagePack = {
 	"匯出樣式": "Export style",
 	"鎖定樣式": "Locked style",
 	"母版繼承": "Inherit from master",
-	"母版繼承：字體改成引用主題槽，頁碼與日期寫成不帶座標的空殼。貼到別的母版時，這些都由那個母版接手。": "Inherit from master: fonts refer to the theme slots, and the page number and date are written as shells without coordinates. Pasted onto another master, the master takes them over.",
+	"母版繼承：字體改成引用主題槽，頁碼與日期寫成不帶座標的空殼。貼到別的母版時，這些都由那個母版接手。匯出的檔案單獨打開時字體會和畫布不同，因為會改用 PowerPoint 的預設字體。": "Inherit from master: fonts refer to the theme slots, and the page number and date are written as shells without coordinates. Pasted onto another master, the master takes them over. Opened on its own, the exported file has fonts that differ from the canvas, because it uses PowerPoint's default fonts.",
 	"鎖定樣式：匯出時字體名與頁碼、日期的座標都寫死，貼到哪裡都長一樣。": "Locked style: font names and the page number and date coordinates are written out as they are, so it looks the same wherever it is pasted.",
 	"頁碼": "Page number",
 	"顯示頁碼": "Show page number",

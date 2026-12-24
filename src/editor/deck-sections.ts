@@ -33,7 +33,7 @@ export function modeSection(c: Ctx): HTMLElement {
 	const inherit = c.deck.fontMode === "inherit";
 	return sec(c, "mode", "樣式模式", [
 		row(c, "匯出樣式", select),
-		note(c, c.t(inherit ? "母版繼承：字體改成引用主題槽，頁碼與日期寫成不帶座標的空殼。貼到別的母版時，這些都由那個母版接手。" : "鎖定樣式：匯出時字體名與頁碼、日期的座標都寫死，貼到哪裡都長一樣。")),
+		note(c, c.t(inherit ? "母版繼承：字體改成引用主題槽，頁碼與日期寫成不帶座標的空殼。貼到別的母版時，這些都由那個母版接手。匯出的檔案單獨打開時字體會和畫布不同，因為會改用 PowerPoint 的預設字體。" : "鎖定樣式：匯出時字體名與頁碼、日期的座標都寫死，貼到哪裡都長一樣。")),
 	]);
 }
 
