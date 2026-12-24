@@ -33,6 +33,8 @@ export interface TabSettings {
 	settings(): EditorSettings;
 	/** What only the shell can do for the editor (keeping the grid settings, the new-deck defaults, ...). */
 	readonly services: EditorServices;
+	/** True once the plugin is unloading: no editor is mounted after that. */
+	unloaded?(): boolean;
 }
 
 /** What a tab needs besides reading, to save and keep working copies: DocDeps without the editor and what is typed in it, which the tab itself supplies. */
@@ -165,8 +167,15 @@ export class EditorTab {
 		}
 	}
 
-	/** Mounts the editor on `deck`; false when the tab was closed or reopened meanwhile (the new editor is dropped). */
+	/** Whether what was started as `mine` is to draw nothing: the tab was closed or reopened, or the plugin is
+	 *  unloading. A slide drawn after that would put back the stylesheets the unload takes out. */
+	private stale(mine: number): boolean {
+		return mine !== this.turn || (this.prefs?.unloaded?.() ?? false);
+	}
+
+	/** Mounts the editor on `deck`; false when it is not wanted any more (a new editor is dropped). */
 	private async mountDeck(deck: unknown, mine: number): Promise<boolean> {
+		if (this.stale(mine)) return false;
 		/* Only the active tab takes the focus: a tab restored in the background must not steal it. */
 		const { host, prefs } = this;
 		const ed = await mount(this.root, {
@@ -178,7 +187,7 @@ export class EditorTab {
 			...(prefs ? { settings: prefs.settings() } : {}),
 			services: { ...prefs?.services, ...(this.doc ? { save: () => void this.save() } : {}) },
 		});
-		if (mine !== this.turn) {
+		if (this.stale(mine)) {
 			ed.destroy();
 			return false;
 		}
@@ -194,7 +203,8 @@ export class EditorTab {
 	private async offerRestore(mine: number): Promise<void> {
 		const doc = this.doc;
 		const r = await doc?.offer();
-		if (!doc || !r || mine !== this.turn) return;
+		/* Disabling the plugin closes the question, which counts as "restore": the copy stays for the next time. */
+		if (!doc || !r || this.stale(mine)) return;
 		try {
 			this.unmount();
 			if (await this.mountDeck(r.deck, mine)) doc.restored(r);

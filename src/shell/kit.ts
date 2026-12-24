@@ -24,6 +24,8 @@ export interface ShellKit {
 	readonly vault: SaveVault;
 	/** The plugin is unloading: open dialogs are closed. */
 	dispose(): void;
+	/** True from then on: what a closed dialog's answer would go on to do is not done. */
+	disposed(): boolean;
 }
 
 /** How long a message stays: 4 seconds at least (Obsidian's own default), and about 70 ms per character after
@@ -35,6 +37,7 @@ export function noticeMs(message: string): number {
 export function createKit(api: KitApi): ShellKit {
 	const dialogs = new Dialogs({ Modal: api.Modal, app: api.app, lang: () => api.getLanguage() });
 	const notice = (message: string): void => void new api.Notice(message, noticeMs(message));
+	let disposed = false;
 	return {
 		dialogs,
 		notice,
@@ -51,6 +54,10 @@ export function createKit(api: KitApi): ShellKit {
 		},
 		lang: () => api.getLanguage(),
 		vault: api.vault,
-		dispose: () => dialogs.closeAll(),
+		dispose: () => {
+			disposed = true;
+			dialogs.closeAll();
+		},
+		disposed: () => disposed,
 	};
 }

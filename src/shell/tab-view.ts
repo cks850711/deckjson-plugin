@@ -28,7 +28,7 @@ function editorRoot(contentEl: HTMLElement): HTMLElement {
 function tabSettings(store: SettingsStore | undefined, kit: ShellKit | undefined, ctx: TabContext): { prefs: TabSettings; dispose: () => void; signal: () => AbortSignal } | undefined {
 	if (!store && !kit) return undefined;
 	const { services, dispose, signal } = editorServices(store, kit, ctx);
-	return { prefs: { settings: () => store?.editorSettings() ?? {}, services }, dispose, signal };
+	return { prefs: { settings: () => store?.editorSettings() ?? {}, services, unloaded: () => kit?.disposed() ?? false }, dispose, signal };
 }
 
 export function tabView(api: ObsidianApi, viewType: string) {

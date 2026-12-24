@@ -225,7 +225,7 @@ export async function makeWorld() {
 	const View = createDeckViewClass(api);
 	creators.set(VIEW_TYPE_DECK, (leaf) => new View(leaf as never) as unknown as AnyView);
 
-	return { workspace, app, files, reads, copies, timers, tabs, restore, unhooked, Leaf, View };
+	return { workspace, app, files, reads, copies, timers, tabs, restore, unhooked, Leaf, View, kit };
 }
 
 export type World = Awaited<ReturnType<typeof makeWorld>>;
