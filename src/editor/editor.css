@@ -94,6 +94,21 @@
   left: 0;
   top: 0;
 }
+/* Obsidian pops up a tooltip for the closest ancestor of the pointer that has an aria-label. These four
+   regions carry one for screen readers only, so hovering the slide or a blank spot showed the region's
+   name. Obsidian holds the tooltip back where --no-tooltip computes to "true" (read in its app.js,
+   1.13.7). The property is inherited, so the named controls inside set it back. */
+.deckjson-editor .dje-slide,
+.deckjson-editor .dje-toolbar,
+.deckjson-editor .dje-pages,
+.deckjson-editor .dje-props {
+  --no-tooltip: true;
+}
+.deckjson-editor .dje-toolbar [aria-label],
+.deckjson-editor .dje-pages [aria-label],
+.deckjson-editor .dje-props [aria-label] {
+  --no-tooltip: false;
+}
 .deckjson-editor .dje-slide .deckjson-slide .el {
   cursor: move;
 }
