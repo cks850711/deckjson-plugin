@@ -79,7 +79,7 @@ export function closeGallery(ed: EditorInstance): boolean {
 export function toggleGallery(ed: EditorInstance): void {
 	if (closeGallery(ed)) return;
 	const g = galleryShapes();
-	const close = h(ed.doc, "button", { cls: "dje-gallery-close", role: "shape-close", text: "×", attrs: { title: ed.t("關閉") } });
+	const close = h(ed.doc, "button", { cls: "dje-gallery-close", role: "shape-close", sign: "×", attrs: { title: ed.t("關閉") } });
 	close.addEventListener("click", () => closeGallery(ed));
 	const top = h(ed.doc, "div", { cls: "dje-gallery-top" }, [h(ed.doc, "b", { text: ed.t("插入形狀") }), close]);
 	const body = h(ed.doc, "div", { cls: "dje-gallery-body" }, [

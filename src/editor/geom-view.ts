@@ -7,7 +7,7 @@
 import { N3 } from "../core/model/geom";
 import { segData, subsData } from "../core/model/geom-ops";
 import type { GNode } from "../core/model/geom-nodes";
-import { h } from "./dom";
+import { h, setSign } from "./dom";
 import { geomUis, type GeomSession, type GeomUi } from "./geom-state";
 import type { EditorInstance } from "./instance";
 
@@ -107,11 +107,14 @@ export function buildGeomPanel(ed: EditorInstance): GeomUi {
 	const doc = ed.doc;
 	const t = ed.t;
 	const close = btn(ed, "geom-close", "×", t("關閉"));
+	setSign(doc, close, "×");
 	const head = h(doc, "div", { cls: "dje-geom-head" }, [h(doc, "b", { text: t("圖形編輯器") }), close]);
 	const pen = btn(ed, "geom-tool", t("鋼筆"), t("鋼筆"), { "data-tool": "pen" });
 	const edit = btn(ed, "geom-tool", t("編輯點"), t("編輯點"), { "data-tool": "edit" });
 	const undo = btn(ed, "geom-undo", "↶", t("復原（Cmd/Ctrl+Z）"));
 	const redo = btn(ed, "geom-redo", "↷", t("重做（Cmd/Ctrl+Shift+Z）"));
+	setSign(doc, undo, "↶");
+	setSign(doc, redo, "↷");
 	const flip = btn(ed, "geom-flip", t("反轉方向"), t("反轉選取子路徑的繞行方向（挖洞用）"));
 	const clear = btn(ed, "geom-clear", t("清空"), t("清空所有點"));
 	const snap = h(doc, "input", { role: "geom-snap", attrs: { type: "checkbox" } });

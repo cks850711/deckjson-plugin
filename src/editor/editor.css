@@ -109,6 +109,14 @@
 .deckjson-editor .dje-props [aria-label] {
   --no-tooltip: false;
 }
+/* The floating bar's controls carry a title as well as an aria-label, and both would pop up over each
+   other (K62): Obsidian's is held back there and the browser's title is the one tooltip. */
+.deckjson-editor .dje-viewbar [aria-label] {
+  --no-tooltip: true;
+}
+.deckjson-editor .dje-sign {
+  pointer-events: none;
+}
 .deckjson-editor .dje-slide .deckjson-slide .el {
   cursor: move;
 }

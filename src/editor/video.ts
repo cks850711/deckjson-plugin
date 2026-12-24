@@ -42,7 +42,7 @@ export function closeVideo(ed: EditorInstance): boolean {
 function build(ed: EditorInstance): VideoUi {
 	const doc = ed.doc;
 	const button = (role: string, text: string, cls = "dje-json-btn"): HTMLButtonElement => h(doc, "button", { cls, role, text: ed.t(text), attrs: { type: "button" } });
-	const close = h(doc, "button", { cls: "dje-json-close", role: "video-close", text: "×", attrs: { type: "button", title: ed.t("關閉") } });
+	const close = h(doc, "button", { cls: "dje-json-close", role: "video-close", sign: "×", attrs: { type: "button", title: ed.t("關閉") } });
 	const head = h(doc, "div", { cls: "dje-json-head" }, [h(doc, "b", { text: ed.t("插入影片") }), close]);
 	const url = h(doc, "input", { cls: "dje-video-url", role: "video-url", attrs: { type: "text", placeholder: ed.t("https://www.youtube.com/watch?v=… 或 https://youtu.be/…") } });
 	const online = button("video-online", "插入連結影片", "dje-json-btn dje-json-primary");

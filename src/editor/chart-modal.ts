@@ -5,7 +5,7 @@
  * It is for one chart, remembered as a page id and an element id; selecting something else does not move
  * it, changing the page closes it. It follows the deck: when the chart's option was changed another way
  * (undo) the visual page is drawn again; when the chart or its page is gone the window closes. */
-import { h } from "./dom";
+import { h, setSign } from "./dom";
 import type { EditorInstance } from "./instance";
 import { attachPanelDrag, keepPanelInFrame } from "./panel-drag";
 import { fieldChanged, pageClicked } from "./chart-actions";
@@ -22,6 +22,7 @@ const APPLY_WHY = "視覺編輯的改動已即時反映在畫布上，不需要�
 const APPLY_NOW = "寫入並重繪，面板留著繼續改";
 
 function setTab(ed: EditorInstance, ui: ChartUi, tab: ChartTab): void {
+	const from = ui.tab;
 	ui.tab = tab;
 	ui.palette = null;
 	for (const t of ["vis", "json"] as const) {
@@ -35,8 +36,11 @@ function setTab(ed: EditorInstance, ui: ChartUi, tab: ChartTab): void {
 	ui.json.hidden = tab !== "json";
 	ui.apply.disabled = tab === "vis";
 	ui.apply.title = ed.t(tab === "vis" ? APPLY_WHY : APPLY_NOW);
-	if (tab === "vis") drawVisual(ed, ui);
-	else readJsonPage(ed, ui);
+	if (tab === "vis") {
+		drawVisual(ed, ui);
+		/* back from the JSON tab the page starts at the top again (K62) */
+		if (from === "json") ui.vis.scrollTop = 0;
+	} else readJsonPage(ed, ui);
 }
 
 /** Closes the window; false when it was not open. */
@@ -96,6 +100,7 @@ function build(ed: EditorInstance): ChartUi {
 	const d = ed.doc;
 	const btn = (role: string, text: string, attrs: Record<string, string> = {}, cls = "dje-json-btn"): HTMLButtonElement => h(d, "button", { cls, role, text, attrs: { type: "button", ...attrs } });
 	const close = btn("chart-close", "×", { title: ed.t("關閉") }, "dje-json-close");
+	setSign(d, close, "×");
 	const tag = h(d, "span", { cls: "dje-json-name", role: "chart-target" });
 	const head = h(d, "div", { cls: "dje-json-head dje-chart-head" }, [h(d, "b", { text: ed.t("編輯圖表") }), tag, close]);
 	const tabs = { vis: btn("chart-tab", ed.t("視覺編輯"), { "data-tab": "vis" }), json: btn("chart-tab", "option JSON", { "data-tab": "json" }) };

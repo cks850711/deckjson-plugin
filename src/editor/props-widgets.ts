@@ -44,9 +44,11 @@ interface ButtonSpec {
 	on?: Read<boolean>;
 }
 
+/* A panel button is named by aria-label alone: Obsidian pops it up as the tooltip, in popout windows too, and a
+ * title beside it would bring the browser's own box up over that one (K62). */
 export function button(b: Builder, spec: ButtonSpec): HTMLElement {
 	const title = b.ed.t(spec.title);
-	const attrs = { type: "button", title, "aria-label": title, ...(spec.on ? { "aria-pressed": "false" } : {}), ...spec.attrs };
+	const attrs = { type: "button", "aria-label": title, ...(spec.on ? { "aria-pressed": "false" } : {}), ...spec.attrs };
 	const node = h(b.ed.doc, "button", { cls: "dje-prop-btn", role: spec.role, text: spec.text, attrs });
 	const on = spec.on;
 	if (on) {

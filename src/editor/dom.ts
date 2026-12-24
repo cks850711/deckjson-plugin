@@ -9,6 +9,8 @@ export interface NodeSpec {
 	role?: string;
 	attrs?: Readonly<Record<string, string>>;
 	text?: string;
+	/** A face that is only a sign; see setSign. */
+	sign?: string;
 }
 
 export function h<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, spec: NodeSpec = {}, children: readonly Node[] = []): HTMLElementTagNameMap[K] {
@@ -17,8 +19,16 @@ export function h<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, 
 	if (spec.role) node.dataset.role = spec.role;
 	for (const [k, v] of Object.entries(spec.attrs ?? {})) node.setAttribute(k, v);
 	if (spec.text !== undefined) node.textContent = spec.text;
+	if (spec.sign !== undefined) setSign(doc, node, spec.sign);
 	for (const c of children) node.appendChild(c);
 	return node;
+}
+
+/** A button face that is only a sign (×, ↶, ◉) is hidden from screen readers, so that they read the button's title
+ *  and not the sign (K62). It takes no pointer events (editor.css): a press still lands on the button. */
+export function setSign(doc: Document, node: HTMLElement, sign: string): void {
+	if (node.textContent === sign && node.firstElementChild) return;
+	node.replaceChildren(h(doc, "span", { cls: "dje-sign", text: sign, attrs: { "aria-hidden": "true" } }));
 }
 
 /** Writes a reminder into `node`; a warning sign it begins with goes into a part of its own, which alone has the

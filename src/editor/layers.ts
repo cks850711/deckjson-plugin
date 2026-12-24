@@ -10,7 +10,7 @@ import { groupMembers } from "../core/model/selection";
 import { layerText, selectionAfterLock, toggleFlag } from "../core/model/layers";
 import { LINE_KINDS, SHAPES } from "../core/model/shapes";
 import type { PageElement } from "../core/model/types";
-import { h } from "./dom";
+import { h, setSign } from "./dom";
 import type { EditorInstance } from "./instance";
 import { attachLayersDrag, endRowDrag, type RowDrag } from "./layers-drag";
 import { keepPanelInFrame } from "./panel-drag";
@@ -68,8 +68,8 @@ function updateRow(ed: EditorInstance, row: HTMLElement, el: PageElement): void 
 	row.classList.toggle("dje-layer-hid", !!el.hidden);
 	const eye = row.querySelector('[data-role="layer-eye"]');
 	const lock = row.querySelector('[data-role="layer-lock"]');
-	if (eye) eye.textContent = el.hidden ? "◌" : "◉";
-	if (lock) lock.textContent = el.locked ? "▣" : "▢";
+	if (eye) setSign(row.ownerDocument, eye as HTMLElement, el.hidden ? "◌" : "◉");
+	if (lock) setSign(row.ownerDocument, lock as HTMLElement, el.locked ? "▣" : "▢");
 	const mark = row.querySelector('[data-role="layer-mark"]');
 	if (mark) mark.textContent = own(TYPE_MARKS, String(el.type)) ? (TYPE_MARKS[String(el.type)] ?? "◇") : "◇";
 	const name = layerLabel(ed, el);
@@ -129,7 +129,7 @@ function flip(ed: EditorInstance, el: PageElement, key: "hidden" | "locked"): vo
 
 export function attachLayers(ed: EditorInstance): void {
 	const doc = ed.doc;
-	const close = h(doc, "button", { cls: "dje-layers-close", role: "layers-close", text: "×", attrs: { type: "button", title: ed.t("關閉") } });
+	const close = h(doc, "button", { cls: "dje-layers-close", role: "layers-close", sign: "×", attrs: { type: "button", title: ed.t("關閉") } });
 	const head = h(doc, "div", { cls: "dje-layers-head", role: "layers-head" }, [h(doc, "b", { text: ed.t("圖層") }), close]);
 	const list = h(doc, "div", { cls: "dje-layers-list", role: "layers-list" });
 	const panel = h(doc, "div", { cls: "dje-layers", role: "layers-panel", attrs: { hidden: "" } }, [head, list]);

@@ -46,7 +46,7 @@ function insert(ed: EditorInstance, name: string): void {
 
 export function attachTemplates(ed: EditorInstance): void {
 	const doc = ed.doc;
-	const close = h(doc, "button", { cls: "dje-json-close", role: "template-close", text: "×", attrs: { type: "button", title: ed.t("關閉") } });
+	const close = h(doc, "button", { cls: "dje-json-close", role: "template-close", sign: "×", attrs: { type: "button", title: ed.t("關閉") } });
 	const head = h(doc, "div", { cls: "dje-json-head" }, [h(doc, "b", { text: ed.t("插入範本頁") }), close]);
 	const options = TEMPLATES.map((s) => {
 		const name = ed.t(s.name);

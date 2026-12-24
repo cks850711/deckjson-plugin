@@ -60,7 +60,7 @@ function buildBody(ed: EditorInstance): HTMLElement {
 
 function build(ed: EditorInstance): HelpState {
 	const doc = ed.doc;
-	const close = h(doc, "button", { cls: "dje-json-close", role: "help-close", text: "×", attrs: { type: "button", title: ed.t("關閉") } });
+	const close = h(doc, "button", { cls: "dje-json-close", role: "help-close", sign: "×", attrs: { type: "button", title: ed.t("關閉") } });
 	const head = h(doc, "div", { cls: "dje-json-head" }, [h(doc, "b", { text: ed.t("使用說明") }), close]);
 	const body = buildBody(ed);
 	const ok = h(doc, "button", { cls: "dje-json-btn dje-json-primary", role: "help-ok", text: ed.t("關閉"), attrs: { type: "button" } });

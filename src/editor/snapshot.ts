@@ -115,7 +115,7 @@ export function attachSnapshot(ed: EditorInstance): void {
 	const scale = h(doc, "select", { role: "snap-scale" }, SNAP_SCALES.map((n) => h(doc, "option", { text: `${String(n)}×`, attrs: { value: String(n) } })));
 	scale.value = "2";
 	const row = h(doc, "form", { cls: "dje-snap-row" }, [png.node, jpg.node, h(doc, "label", { cls: "dje-snap-opt" }, [doc.createTextNode(`${ed.t("解析度")} `), scale])]);
-	const close = h(doc, "button", { cls: "dje-json-close", role: "snap-close", text: "×", attrs: { type: "button", title: ed.t("關閉") } });
+	const close = h(doc, "button", { cls: "dje-json-close", role: "snap-close", sign: "×", attrs: { type: "button", title: ed.t("關閉") } });
 	const head = h(doc, "div", { cls: "dje-json-head" }, [h(doc, "b", { text: ed.t("快照匯出") }), h(doc, "span", { cls: "dje-json-sub", text: ed.t("圖片") }), close]);
 	const note = h(doc, "div", { cls: "dje-json-note", text: ed.t("把投影片輸出成圖片（不含輔助線與把手）。全部輸出打包成 zip。JPG 沒有透明背景。") });
 	const all = h(doc, "button", { cls: "dje-json-btn", role: "snap-all", text: ed.t("全部（zip）"), attrs: { type: "button" } });

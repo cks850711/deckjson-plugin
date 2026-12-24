@@ -128,11 +128,11 @@ export function layoutRows(b: Builder, el: Editable): HTMLElement[] {
 	const rows = [unitRow(b), dimRow(b, "X", "pos-x"), dimRow(b, "Y", "pos-y"), dimRow(b, "寬", "size-w"), dimRow(b, "高", "size-h")];
 	if (el.type === "text") {
 		const title = b.ed.t("把框縮放到剛好裝下文字：橫書調高、直書調寬");
-		rows.push(row(b, null, h(b.ed.doc, "button", { cls: "dje-prop-btn", role: "fit-content", text: b.ed.t("貼合內容"), attrs: { type: "button", title, "aria-label": title } })));
+		rows.push(row(b, null, h(b.ed.doc, "button", { cls: "dje-prop-btn", role: "fit-content", text: b.ed.t("貼合內容"), attrs: { type: "button", "aria-label": title } })));
 	}
 	if (el.type === "table") {
 		const title = b.ed.t("每一列調成剛好裝下文字，再上下留約 5px 的空隙，列會變高也會變矮。\n儲存格上下沒有內距，不留空隙字會貼著框線。");
-		rows.push(row(b, null, h(b.ed.doc, "button", { cls: "dje-prop-btn", role: "table-fit-rows", text: b.ed.t("列高貼合內容"), attrs: { type: "button", title, "aria-label": title } })));
+		rows.push(row(b, null, h(b.ed.doc, "button", { cls: "dje-prop-btn", role: "table-fit-rows", text: b.ed.t("列高貼合內容"), attrs: { type: "button", "aria-label": title } })));
 	}
 	if (k.lock) {
 		rows.push(lockRow(b));

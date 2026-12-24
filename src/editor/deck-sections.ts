@@ -9,6 +9,7 @@ import { mdOptsOf } from "../core/model/text";
 import { DATE_DEF, PAGENUM_DEF } from "../core/model/constants";
 import { MAX_ZONES } from "../core/model/profile";
 import { button, check, note, numBox, row, sec, swatchBtn, textBox, type Ctx } from "./deck-widgets";
+import { setSign } from "./dom";
 
 /** The unit or small label written next to a box. */
 const unit = (c: Ctx, text: string): HTMLElement => {
@@ -118,6 +119,7 @@ function zoneRows(c: Ctx): HTMLElement[] {
 	const rows: HTMLElement[] = [];
 	c.deck.zones.forEach((z, i) => {
 		const del = button(c, "deck-zone-delete", "✕", false, { "data-index": String(i) }, "刪除此預留區");
+		setSign(c.d, del, "✕");
 		rows.push(row(c, null, textBox(c, "deck-zone-name", z.name, { "data-index": String(i) }, "預留區名稱"), del));
 		const field = (k: "x" | "y" | "w" | "h", label: string) => [unit(c, label), numBox(c, "deck-zone-field", z[k], k === "w" || k === "h" ? 1 : ZONE_POS.min, ZONE_POS.max, { "data-zone-field": `${String(i)}:${k}` })];
 		rows.push(row(c, null, ...field("x", "X"), ...field("y", "Y")), row(c, null, ...field("w", c.t("寬")), ...field("h", c.t("高"))));

@@ -49,8 +49,8 @@ function buildRow(ed: EditorInstance, page: Page): RowNode {
 	const box = h(doc, "div", { cls: "dje-page-thumb", role: "page-thumb", attrs: { "aria-hidden": "true" } }, [host]);
 	const name = h(doc, "div", { cls: "dje-page-name" });
 	const num = h(doc, "span", { cls: "dje-page-num" });
-	const dup = h(doc, "button", { cls: "dje-page-btn dje-page-dup", role: "page-duplicate", text: "⧉", attrs: { type: "button", title: ed.t("複製此頁（元素 id 保留，供日後 Morph 配對）") } });
-	const del = h(doc, "button", { cls: "dje-page-btn dje-page-del", role: "page-delete", text: "×", attrs: { type: "button", title: ed.t("刪除此頁（可復原）") } });
+	const dup = h(doc, "button", { cls: "dje-page-btn dje-page-dup", role: "page-duplicate", sign: "⧉", attrs: { type: "button", title: ed.t("複製此頁（元素 id 保留，供日後 Morph 配對）") } });
+	const del = h(doc, "button", { cls: "dje-page-btn dje-page-del", role: "page-delete", sign: "×", attrs: { type: "button", title: ed.t("刪除此頁（可復原）") } });
 	const item = h(doc, "div", { cls: "dje-page-item", role: "page-item", attrs: { "data-page-id": page.id } }, [box, h(doc, "div", { cls: "dje-page-meta" }, [name, num]), dup, del]);
 	return { item, thumb: { box, host, sig: "" }, name, num, skip: null };
 }

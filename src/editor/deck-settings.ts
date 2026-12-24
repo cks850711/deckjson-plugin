@@ -100,7 +100,7 @@ export function closeDeckSettings(ed: EditorInstance): boolean {
 
 function build(ed: EditorInstance): DeckUi {
 	const d = ed.doc;
-	const close = h(d, "button", { cls: "dje-json-close", role: "deck-close", text: "×", attrs: { type: "button", title: ed.t("關閉") } });
+	const close = h(d, "button", { cls: "dje-json-close", role: "deck-close", sign: "×", attrs: { type: "button", title: ed.t("關閉") } });
 	const head = h(d, "div", { cls: "dje-json-head" }, [h(d, "b", { text: ed.t("全簡報設定") }), h(d, "span", { cls: "dje-json-sub", text: ed.t("整份簡報的尺寸、字體、頁碼與日期、預留區等") }), close]);
 	const body = h(d, "div", { cls: "dje-ds-body" });
 	const ok = h(d, "button", { cls: "dje-json-btn dje-json-primary", role: "deck-ok", text: ed.t("完成"), attrs: { type: "button" } });

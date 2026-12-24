@@ -61,6 +61,8 @@ function fieldNodes(ed: EditorInstance, sec: string, row: string, key: string, f
 	if (f.off) node.disabled = true;
 	if (f.type === "color") {
 		node.style.background = `#${f.value}`;
+		/* a swatch has no face to read: its title names the field first */
+		node.title = [fillText(f.name), title ?? ""].filter(Boolean).map((s) => tr(ed, s)).join("\n");
 		return [node];
 	}
 	const text = f.name === "" ? [] : [d.createTextNode(tr(ed, f.name))];
