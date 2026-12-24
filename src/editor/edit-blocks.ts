@@ -31,6 +31,8 @@ export function backToBlock(ed: EditorInstance): void {
 	const { textEdit: te, cellEdit: ce } = ed;
 	const root = (te ?? ce)?.root;
 	if (!root?.isConnected || ed.viewDoc.activeElement !== ed.root) return;
+	/* The press left the text itself: that ends the edit, and a key can come before the timer that does it. */
+	if ((te ?? ce)?.leaving === root) return;
 	root.focus({ preventScroll: true });
 	if (te?.sel) setTextSel(ed, te.sel);
 	else if (ce?.sel) setSel(ed, ce.sel);

@@ -39,6 +39,8 @@ export interface TextEdit {
 	composing: boolean;
 	/** Time of the last compositionend (Date.now()), 0 when none. */
 	compEnd: number;
+	/** The block that has just lost the focus, until it is known whether that ends the edit (onFocusOut). */
+	leaving?: HTMLElement | null;
 	/** The last format shortcut taken, so the same key event is applied once even when it reaches
 	 *  both the text block and the shell's handler. */
 	formatKeyEvent: Event | null;
@@ -258,10 +260,12 @@ function onKey(ed: EditorInstance, te: TextEdit, e: KeyboardEvent): void {
 	modelEdit(ed, (ps, s) => splitParagraph(ps, clear(ps, s)));
 }
 
-function onFocusOut(ed: EditorInstance, root: HTMLElement): void {
+function onFocusOut(ed: EditorInstance, root: HTMLElement, to: EventTarget | null): void {
+	if (ed.textEdit) ed.textEdit.leaving = isNode(to) && ed.layout.props.contains(to) ? null : root;
 	ed.win.setTimeout(() => {
 		const cur = ed.textEdit;
 		if (!cur || cur.root !== root) return; // a redraw replaced this block
+		cur.leaving = null;
 		const a = ed.viewDoc.activeElement;
 		/* Focus in the property panel keeps editing: its buttons act on the text selection. */
 		if (a && (root.contains(a) || ed.layout.props.contains(a))) return;
@@ -324,7 +328,7 @@ export function attachTextEdit(ed: EditorInstance): void {
 	});
 	ed.listen(slide, "focusout", (e) => {
 		const te = mine(e);
-		if (te?.root) onFocusOut(ed, te.root);
+		if (te?.root) onFocusOut(ed, te.root, e.relatedTarget);
 	});
 }
 

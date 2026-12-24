@@ -130,6 +130,18 @@ describe("K47 text typed before the draw of a saved field is over", () => {
 	});
 
 	for (const part of [undefined, 'td[data-c="0"]']) {
+		it(`K47 a key right after a press that ends the edit does not open the ${part ? "cell" : "text"} again`, async () => {
+			const o = await editing(part);
+			o.block().focus();
+			await tick();
+			o.ed.focusEditor();
+			o.key("x");
+			await tick();
+			expect(o.ed.editing).toBeNull();
+		});
+	}
+
+	for (const part of [undefined, 'td[data-c="0"]']) {
 		it(`K47 a draw from before a field got the focus does not give it to the ${part ? "cell" : "text"} being edited`, async () => {
 			const o = await editing(part);
 			o.showTab("layout");

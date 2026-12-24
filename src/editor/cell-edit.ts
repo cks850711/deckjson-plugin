@@ -47,6 +47,8 @@ export interface CellEdit {
 	unsynced?: boolean;
 	/** Time of the last compositionend (Date.now()), 0 when none. */
 	compEnd: number;
+	/** The block that has just lost the focus, until it is known whether that ends the edit (onFocusOut). */
+	leaving?: HTMLElement | null;
 }
 
 /** After a commit with Enter, some engines send compositionend before the keydown, which then no
@@ -324,10 +326,12 @@ function onKey(ed: EditorInstance, ce: CellEdit, e: KeyboardEvent): void {
 	}
 }
 
-function onFocusOut(ed: EditorInstance, root: HTMLElement): void {
+function onFocusOut(ed: EditorInstance, root: HTMLElement, to: EventTarget | null): void {
+	if (ed.cellEdit) ed.cellEdit.leaving = isNode(to) && ed.layout.props.contains(to) ? null : root;
 	ed.win.setTimeout(() => {
 		const cur = ed.cellEdit;
 		if (!cur || cur.root !== root) return; // a redraw replaced this block
+		cur.leaving = null;
 		const a = ed.viewDoc.activeElement;
 		/* Focus in the property panel keeps editing: its buttons act on the selected characters. */
 		if (a && (root.contains(a) || ed.layout.props.contains(a))) return;
@@ -388,6 +392,6 @@ export function attachCellEdit(ed: EditorInstance): void {
 	});
 	ed.listen(slide, "focusout", (e) => {
 		const ce = mine(e);
-		if (ce?.root) onFocusOut(ed, ce.root);
+		if (ce?.root) onFocusOut(ed, ce.root, e.relatedTarget);
 	});
 }
