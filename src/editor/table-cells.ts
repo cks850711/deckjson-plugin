@@ -19,26 +19,37 @@ export const CELL_BUTTONS = ["cell-merge", "cell-unmerge"] as const;
 const BUTTON_SELECTOR = CELL_BUTTONS.map((r) => `[data-role="${r}"]`).join(",");
 
 /** The band along a table's border where a press moves the table: 16 screen pixels, but never more
- *  than 30% of the table's size on an axis, so a table drawn small still has cells to press. */
+ *  than 30% of the table's size on an axis, so a table drawn small still has cells to press, and never
+ *  more than a third of the cell pressed, or the middle of a low first row would move the table (K64). */
 const BAND_PX = 16;
 const BAND_SHARE = 0.3;
+const BAND_CELL_SHARE = 1 / 3;
 
-function nearEdge(box: HTMLElement, x: number, y: number): boolean {
+function nearEdge(box: HTMLElement, td: HTMLElement | null, x: number, y: number): boolean {
 	const r = box.getBoundingClientRect();
-	const mx = Math.min(BAND_PX, r.width * BAND_SHARE);
-	const my = Math.min(BAND_PX, r.height * BAND_SHARE);
+	const cell = td?.getBoundingClientRect();
+	const band = (size: number, cellSize: number | undefined): number => Math.min(BAND_PX, size * BAND_SHARE, cellSize ? cellSize * BAND_CELL_SHARE : BAND_PX);
+	const mx = band(r.width, cell?.width);
+	const my = band(r.height, cell?.height);
 	return x - r.left < mx || r.right - x < mx || y - r.top < my || r.bottom - y < my;
 }
 
-/** The cell of table `id` under a client position, by the browser's own hit test, so rotation and
- *  zoom need no arithmetic. A cell a merged cell covers has no td: the press lands on the td that
- *  spans it and gives that one's position. */
-export function cellAt(ed: EditorInstance, id: string, e: { clientX: number; clientY: number; target: EventTarget | null }): { r: number; c: number } | null {
+type Point = { clientX: number; clientY: number; target: EventTarget | null };
+
+/** The drawn cell of table `id` under a client position, by the browser's own hit test, so rotation and
+ *  zoom need no arithmetic. A cell a merged cell covers has no td: the press lands on the td that spans it. */
+function tdAt(ed: EditorInstance, id: string, e: Point): HTMLElement | null {
 	const box = ed.boxOf(id);
 	/* Without a hit test (a document that does no layout) the element the event went to stands in. */
 	const stack = (ed.doc as Partial<Document>).elementsFromPoint?.(e.clientX, e.clientY) ?? (isElement(e.target) ? [e.target] : []);
 	const td = stack.find((n) => n.tagName === "TD" && !!box?.contains(n));
-	if (!(isHtml(td))) return null;
+	return isHtml(td) ? td : null;
+}
+
+/** The row and column of the cell under a client position (of a merged cell: its first ones). */
+export function cellAt(ed: EditorInstance, id: string, e: Point): { r: number; c: number } | null {
+	const td = tdAt(ed, id, e);
+	if (!td) return null;
 	const r = Number(td.dataset.r);
 	const c = Number(td.dataset.c);
 	return Number.isFinite(r) && Number.isFinite(c) ? { r, c } : null;
@@ -55,7 +66,7 @@ export function startCellSel(ed: EditorInstance, e: PointerEvent, id: string | n
 	if (id === null || e.shiftKey || e.metaKey || e.ctrlKey || ed.selIds.length !== 1 || ed.selIds[0] !== id) return false;
 	const el = tableById(ed, id);
 	const box = ed.boxOf(id);
-	if (!el || el.locked || !box || nearEdge(box, e.clientX, e.clientY)) return false;
+	if (!el || el.locked || !box || nearEdge(box, tdAt(ed, id, e), e.clientX, e.clientY)) return false;
 	const at = cellAt(ed, id, e);
 	if (!at) return false;
 	/* Without this the press moves focus to the body. */
