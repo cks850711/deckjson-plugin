@@ -305,7 +305,8 @@ export class DeckDoc {
 				return null;
 			}
 			if (hash === this.diskHash) return null;
-			return { hash, clean: !this.hasChanges() };
+			const unfinished = this.d.enterTyped?.() ?? false; // text in a field that was not left is unsaved too
+			return { hash, clean: !unfinished && !this.hasChanges() };
 		});
 		if (!seen || mine !== this.turn) return "ignore";
 		if (seen.clean) return "reload";

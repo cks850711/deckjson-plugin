@@ -7,7 +7,7 @@
  * unsaved edits, saving, and the working copy with its offer to restore when the deck is opened. */
 import { deckFromBytes } from "../core/io/container";
 import type { Deck } from "../core/model/types";
-import { chosenView, enterTyped, followWindow, mount, openView, setUnsaved, typedWaiting, type ChosenView, type EditorInstance } from "../editor/index";
+import { chosenView, enterTyped, followWindow, mount, openView, setUnsaved, typedUnfinished, typedWaiting, type ChosenView, type EditorInstance } from "../editor/index";
 import type { EditorServices, EditorSettings } from "../editor/types";
 import { DeckDoc, type DocDeps, type SaveResult } from "./deck-doc";
 import { stringsFor } from "./i18n";
@@ -35,8 +35,8 @@ export interface TabSettings {
 	readonly services: EditorServices;
 }
 
-/** What a tab needs besides reading, to save and keep working copies: DocDeps without the editor, which the tab itself supplies. */
-export type TabDocs = Omit<DocDeps, "editor">;
+/** What a tab needs besides reading, to save and keep working copies: DocDeps without the editor and what is typed in it, which the tab itself supplies. */
+export type TabDocs = Omit<DocDeps, "editor" | "enterTyped">;
 
 export class EditorTab {
 	private ed: EditorInstance | null = null;
@@ -64,7 +64,7 @@ export class EditorTab {
 			docs?.marker(dirty);
 			if (this.ed) setUnsaved(this.ed, dirty);
 		};
-		this.doc = docs ? new DeckDoc({ ...docs, editor: () => this.ed, marker }) : null;
+		this.doc = docs ? new DeckDoc({ ...docs, editor: () => this.ed, enterTyped: () => this.enterTyped(), marker }) : null;
 	}
 
 	/** Whether the tab shows that the deck could not be read, in place of an editor. */
@@ -106,8 +106,10 @@ export class EditorTab {
 
 	/* A field writes into the deck only when it is left; before the deck is saved, asked about or copied, what is
 	   typed in one is entered. Not part of currentDeck(), which runs at every pause in typing. */
-	private enterTyped(): void {
-		if (this.ed && this.doc) enterTyped(this.ed);
+	private enterTyped(): boolean {
+		if (!this.ed || !this.doc) return false;
+		enterTyped(this.ed);
+		return typedUnfinished(this.ed);
 	}
 
 	/** The vault says the file was modified: shows the file again, or asks first when the tab has unsaved edits (T03). */

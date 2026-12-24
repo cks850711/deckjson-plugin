@@ -51,6 +51,9 @@ export interface DocUi {
 
 export interface DocDeps {
 	editor(): EditorInstance | null;
+	/** Writes what is typed in a field that was not left into the editor's deck. True when something typed cannot be
+	 *  written yet (half a number, characters still being composed). */
+	enterTyped?(): boolean;
 	file: DocFile;
 	copies: CopyStore;
 	/** The vault path of the deck, or null when the tab has none. */
