@@ -11,8 +11,11 @@ export interface SettingsStrings {
 	exportFolder: string;
 	exportFolderDesc: string;
 	exportFolderExample: string;
+	confirmMerge: string;
+	confirmMergeDesc: string;
 	/** Extra words the settings search also matches (the page's names are matched anyway). */
 	aliases: string[];
+	mergeAliases: string[];
 	/** Why a folder name cannot be used, written as a sentence of its own. */
 	problem(p: FolderProblem, configDir: string): string;
 	/** A path in the export folder setting runs into a file where a folder is needed. */
@@ -37,6 +40,9 @@ const EN: SettingsStrings = {
 	exportFolder: "Export folder",
 	exportFolderDesc: "A folder in the vault, used when the location above is the specified folder. Created if it does not exist.",
 	exportFolderExample: "Exports",
+	confirmMerge: "Ask before merging table cells",
+	confirmMergeDesc: "When cells you merge have text that would be hidden, ask first. The text comes back when you unmerge.",
+	mergeAliases: ["table", "merge", "cell", "confirm", "warning"],
 	aliases: ["export", "pptx", "powerpoint", "snapshot", "save", "folder", "directory"],
 	problem: (p, configDir) => {
 		switch (p.code) {
@@ -60,6 +66,9 @@ const ZH: SettingsStrings = {
 	exportFolder: "匯出資料夾",
 	exportFolderDesc: "vault 裡的資料夾，上面選「下方指定的資料夾」時使用；不存在時會自動建立。",
 	exportFolderExample: "匯出",
+	confirmMerge: "合併儲存格前先詢問",
+	confirmMergeDesc: "合併時如果有其他格的字會被藏起來，先問一次再合併。取消合併後字會回來。",
+	mergeAliases: ["表格", "合併", "儲存格", "警示", "提醒", "merge"],
 	aliases: ["匯出", "輸出", "快照", "存檔", "資料夾", "export", "pptx", "powerpoint"],
 	problem: (p, configDir) => {
 		switch (p.code) {

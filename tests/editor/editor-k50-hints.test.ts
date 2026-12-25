@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-/* The notes under the canvas are read in full: they share a box at the left of the bar, wrap onto more
- * lines when they do not fit and are never cut with an ellipsis. The test DOM computes no layout, so this
+/* The notes under the canvas can be read in full: they share a box, and opened (K67, editor-k67-notes-bar)
+ * they wrap onto more lines when they do not fit and are never cut with an ellipsis. The test DOM computes no layout, so this
  * reads the structure and the style sheet; what it looks like is checked in a browser. */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { cleanUp as cleanUpHints, open as openHints } from "./break-hint-helpers";
+import { cleanUp as cleanUpHints, open as openHints, wait } from "./break-hint-helpers";
 import { cleanUp, fireResize, open, role, sizeArea, zoomInput } from "./view-helpers";
 import { openView } from "../../src/editor/index";
 
@@ -30,24 +30,28 @@ function declared(el: Element): Record<string, string> {
 }
 
 const NOTES = ["link-bar", "font-warn", "break-hint", "overflow-hint"];
+/** Opens the panel of the notes. */
+const openPanel = (root: Element) => node(root, "notes-toggle").click();
 const node = (root: Element, r: string) => role<HTMLElement>(root, r) as HTMLElement;
 
-describe("K50 the notes under the canvas are read in full", () => {
+describe("K50 the notes under the canvas can be read in full", () => {
 	it("K50 the four notes share one box at the left of the bar, and the zoom and grid controls are beside it", async () => {
 		const { root } = await openHints();
 		const bar = node(root, "view-bar");
-		const box = bar.firstElementChild as HTMLElement;
+		const box = bar.children[1] as HTMLElement;
 		expect(box.dataset.role).toBe("notes");
-		expect(Array.from(box.children).map((c) => (c as HTMLElement).dataset.role)).toEqual(NOTES);
+		expect(Array.from(box.children).map((c) => (c as HTMLElement).dataset.role).filter((r) => r !== "link-list")).toEqual(NOTES);
 		for (const r of ["fit-page", "fit-width", "zoom-input", "zoom-slider", "grid-toggle", "grid-snap-toggle"]) {
 			expect(box.contains(node(root, r)), r).toBe(false);
 			expect(bar.contains(node(root, r)), r).toBe(true);
 		}
 	});
 
-	it("K50 no note, and no text inside one, is cut off or kept on one line", async () => {
+	it("K50 no note, and no text inside one, is cut off or kept on one line in the panel", async () => {
 		const { root } = await openHints();
-		for (const r of [...NOTES, "link-bar-text", "notes"]) {
+		await wait(350);
+		openPanel(root);
+		for (const r of [...NOTES, "link-bar-text"]) {
 			const d = declared(node(root, r));
 			expect(d["text-overflow"], r).toBeUndefined();
 			expect(d["white-space"] ?? "normal", r).toBe("normal");
@@ -55,12 +59,13 @@ describe("K50 the notes under the canvas are read in full", () => {
 		}
 	});
 
-	it("K50 the box puts a note that does not fit on the next line, and a note wider than the box wraps inside itself", async () => {
+	it("K50 in the panel the notes are under each other, and one wider than it wraps inside itself", async () => {
 		const { root } = await openHints();
+		await wait(350);
+		openPanel(root);
 		const box = declared(node(root, "notes"));
 		expect(box.display).toBe("flex");
-		expect(box["flex-wrap"]).toBe("wrap");
-		expect(box["min-width"]).toBe("0");
+		expect(box["flex-direction"]).toBe("column");
 		for (const r of NOTES) {
 			const d = declared(node(root, r));
 			expect(d["max-width"], r).toBe("100%");
@@ -76,21 +81,13 @@ describe("K50 the notes under the canvas are read in full", () => {
 		for (const r of NOTES) expect(declared(node(root, r))["border-left"], r).toMatch(/^2px solid /);
 	});
 
-	it("K50 the bar is 28 px when it holds no note, grows with them, and keeps the controls at the bottom", async () => {
-		const { root } = await openHints();
-		const bar = declared(node(root, "view-bar"));
-		expect(bar["min-height"]).toBe("28px");
-		expect(bar.height).toBeUndefined();
-		expect(bar["align-items"]).toBe("flex-end");
-	});
-
 	it("K50 in a narrow column the controls close up, so a bar without notes stays one row", () => {
 		const tight = css.slice(css.indexOf("@container (max-width: 519px)"));
 		expect(tight).toMatch(/\.dje-viewbar \{[^}]*column-gap: 2px;/);
 		expect(tight).toMatch(/\.dje-viewbar \.dje-vb \{[^}]*padding: 0 4px;/);
 	});
 
-	it("K50 when the bar grows and the canvas gets lower, the whole-slide view is worked out again", async () => {
+	it("K50 when the canvas gets lower, the whole-slide view is worked out again", async () => {
 		const { ed, root } = await open();
 		const area = { w: 1000, h: 500 };
 		sizeArea(ed, area);
@@ -101,7 +98,7 @@ describe("K50 the notes under the canvas are read in full", () => {
 		expect(zoomInput(root).value).toBe("53");
 	});
 
-	it("K50 the notes are not counted again while something is being dragged, so the canvas does not move under the pointer", async () => {
+	it("K50 the notes are not counted again while something is being dragged", async () => {
 		const { ed, root } = await openHints();
 		const settle = () => new Promise((r) => setTimeout(r, 350));
 		await settle();

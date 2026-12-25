@@ -4,7 +4,13 @@ import type { LanguagePack } from "../i18n";
 
 export const EN_VIEW: LanguagePack = {
 	"整頁": "Fit page",
-	"縮放至看得到整張投影片": "Zoom to show the whole slide",
+	"整頁：整張投影片都看得到，最大 100%": "Fit page: the whole slide is in view, up to 100%",
+	"適寬：投影片寬度填滿畫布，上下可能要捲動": "Fit width: the slide fills the canvas from side to side; you may have to scroll up and down",
+	"適高：投影片高度填滿畫布，左右可能要捲動": "Fit height: the slide fills the canvas from top to bottom; you may have to scroll sideways",
+	/* the notes of the bar (K67) */
+	"提醒": "Notes",
+	"收起提醒": "Close the notes",
+	"展開看全部提醒，會蓋在畫布下緣，不會擠到畫布": "Show all notes in full, over the bottom of the canvas",
 	"ℹ 本頁 {0} 處文字超出外框": "ℹ Overflowing text on this slide: {0}",
 	"ℹ 母版 {0} 處文字超出外框": "ℹ Overflowing text on the master: {0}",
 	"只算這一頁（編輯母版時只算母版）裡畫著紅色虛線框的文字框。按一下跳到下一個；放大外框、縮小字級或刪一些字就會消失。只是提醒，不改也能匯出。":

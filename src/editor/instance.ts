@@ -12,7 +12,7 @@ import { liveSelection, modelSize, type SelectableElement } from "../core/model/
 import type { CellSel } from "../core/model/table-cells";
 import type { Deck, Page, PageElement } from "../core/model/types";
 import { attachCanvas, type DragState } from "./canvas";
-import { cropId } from "./crop";
+import { cropId, drawCrop } from "./crop";
 import { attachCellEdit, cellEditState, cellSelectionChanged, flushCellEdit, openCellEdit } from "./cell-edit";
 import { defaultEaFont } from "./env";
 import { translator, uiLang, type Translate } from "./i18n";
@@ -330,6 +330,7 @@ export class EditorInstance extends EditorTarget {
 		}
 		if (this.textEdit) openTextEdit(this);
 		if (this.cellEdit) openCellEdit(this);
+		drawCrop(this); // before the page is painted without them (K66)
 		await drawn;
 		markOverflow(this);
 		this.setSelection(this.selIds);

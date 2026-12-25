@@ -1,5 +1,5 @@
 /* The plugin's page in Obsidian's settings: where exported files go (the location, and the folder when
- * it is a folder of its own). The classes it extends come in as `api` instead of an import of "obsidian",
+ * it is a folder of its own), and whether merging table cells asks first. The classes it extends come in as `api` instead of an import of "obsidian",
  * whose package has no code to load outside Obsidian (as in deck-view.ts). What the page says and does is
  * in settings-page.ts; this file only hands it to Obsidian.
  *

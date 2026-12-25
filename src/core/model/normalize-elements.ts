@@ -163,7 +163,8 @@ function cellSource(c: unknown): Rec {
 
 function normTableOrSize(el: Rec, ctx: ElementContext): void {
 	if (el.type !== "table") {
-		el.w = Math.max(1, Math.round(num(el.w ?? 100)));
+		/* A line may be upright, 0 wide, as it may be 0 high: made 1 wide it would lean (K65). */
+		el.w = Math.max(own(LINE_KINDS, el.shape) && el.type === "shape" ? 0 : 1, Math.round(num(el.w ?? 100)));
 		el.h = Math.max(0, Math.round(num(el.h ?? 40)));
 		return;
 	}

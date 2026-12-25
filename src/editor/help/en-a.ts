@@ -9,7 +9,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
         <li><b>Slide list on the left</b>: slide thumbnails you can drag to reorder, with “New slide” and “Master” at the bottom.</li>
         <li><b>Canvas in the middle</b>: the slide itself. Things dragged past the edge stay there, semi-transparent; they don't disappear.</li>
         <li><b>Properties panel on the right</b>: its content follows <b>what you selected</b> — an element shows its settings; with nothing selected it shows the slide's properties.</li>
-        <li><b>Floating bar at the bottom right of the canvas</b>: zoom, fit width / height, grid and snapping. This bar holds <b>view settings</b> and doesn't travel with the deck file. The zoom slider has 100% in its middle, smaller to the left and larger to the right; a number can be typed too.</li>
+        <li><b>Floating bar at the bottom right of the canvas</b>: zoom, fit width / height, grid and snapping. This bar holds <b>view settings</b> and doesn't travel with the deck file. “Fit page” keeps the whole slide in view; “Fit width” fills the canvas from side to side, so you may have to scroll up and down; “Fit height” fills it from top to bottom. When there is something to tell you, a <b>“Notes” button with a number</b> appears at the left of this bar: click it to read all notes over the bottom of the canvas, click again to close them. The zoom slider has 100% in its middle, smaller to the left and larger to the right; a number can be typed too.</li>
       </ul>
       <h4>Saving</h4>
       <ul>
@@ -98,7 +98,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
         <li><b>Double-click</b> a text box or shape to start typing; bold, colors and highlights are <b>visible and editable</b>. Double-clicking a table cell edits its content; double-clicking a chart edits its option.</li>
         <li><b>Select a few characters and the formatting buttons in the right panel apply to just those</b>; with no selection they apply to the whole text box.</li>
         <li>Clicking buttons in the right panel while editing <b>doesn't end the editing</b>, and your selection stays — set one thing, then the next.</li>
-        <li><b>Keeping “2 GHz” or “F-42%” from being split across lines</b>: while editing text, <kbd>Cmd/Ctrl+Shift+Space</kbd> types a <b>no-break space</b> and <kbd>Cmd/Ctrl+Shift+Hyphen</kbd> a <b>no-break hyphen</b>, as in Word — table cells too. They look like an ordinary space and hyphen but hold the text together at line breaks; they are also the only way PowerPoint honors. <b>Where to use them</b>: when some text could be split, the floating bar under the canvas shows “ℹ Numbers and units that may split across two lines: N”; click it to jump to the next element and list the spots. It is only a hint; you can export without changing anything.</li>
+        <li><b>Keeping “2 GHz” or “F-42%” from being split across lines</b>: while editing text, <kbd>Cmd/Ctrl+Shift+Space</kbd> types a <b>no-break space</b> and <kbd>Cmd/Ctrl+Shift+Hyphen</kbd> a <b>no-break hyphen</b>, as in Word — table cells too. They look like an ordinary space and hyphen but hold the text together at line breaks; they are also the only way PowerPoint honors. <b>Where to use them</b>: when some text could be split, the notes under the canvas show “ℹ Numbers and units that automatic line wrapping may split: N”; click it to jump to the next element and list the spots. It is only a hint; you can export without changing anything.</li>
         <li>The <b>plain-text box</b> in the right panel is a shortcut for “replace the whole box” and clears mixed formatting inside it. When it detects mixed formatting it asks first. To keep formatting, edit in place on the canvas.</li>
       </ul>
       <h4>Character styles</h4>
@@ -149,7 +149,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
       <h4 data-tab="Tables">Columns, rows and merging</h4>
       <div data-fig="tbl-handles"></div>
       <ul>
-        <li><b>Column widths and row heights</b>: with the table selected, blue handles appear along the top and left edges; drag them. To add a column or row, use “＋ Column” / “＋ Row” under Structure in the right panel's <b>“Table” tab</b>; it goes at the end. To add one in between, click a cell first (or drag over several): “Row above”, “Row below”, “Column left” and “Column right” then appear in the same place.</li>
+        <li><b>Column widths and row heights</b>: with the table selected, blue handles appear along the top and left edges; drag them. To add a column or row, use “＋ Column” / “＋ Row” under Structure in the right panel's <b>“Table” tab</b>; it goes at the end. To add one in between, click a cell first (or drag over several): a square that stands for the selected cells then appears in the same place, with “Row above”, “Row below”, “Column left” and “Column right” around it.</li>
         <li><b>Fit rows to content</b>: the button on the right panel's “Layout” tab sets each row just tall enough for its text, with about 5px above and below. Cells have no top or bottom padding, so a row that hugs its text puts the text right against the borders. Press it again after changing the font size, the text or a column width.</li>
         <li><b>Deleting a whole column or row</b>: the grey segments between the handles turn red on hover; click to delete. Merged cells shrink automatically, and other column widths and row heights are unaffected.</li>
       </ul>
@@ -157,7 +157,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
       <p class="hWhere">Merging uses a button that pops up on the canvas, not the right panel. The “Merge” section of the right panel's <b>“Cells” tab</b> only holds instructions, no button.</p>
       <div data-fig="tbl-merge"></div>
       <ul>
-        <li><b>How to merge</b>: drag across the cells to select the ones to merge, then press “Merge cells”, which pops up next to the selection.</li>
+        <li><b>How to merge</b>: drag across the cells to select the ones to merge, then press “Merge cells”, which pops up next to the selection. After merging only the text of the top left cell shows; the other text is hidden and comes back when you unmerge. To be asked before text is hidden, turn on “Ask before merging table cells” on the DeckJSON page of Obsidian's settings.</li>
         <li><b>Existing merges are never cut</b>: if the selection only covers half of a merged cell, it grows outward to include the whole block before merging.</li>
         <li><b>Unmerge</b>: select a single merged cell and the button becomes “Unmerge”; pressing it splits it back into the original cells.</li>
         <li><b>Grab the outer rim to move the whole table</b>: the inside of the cells is taken by drag-selection, so move the table by its outermost border (about 16px wide). To change a cell's text, double-click it.</li>

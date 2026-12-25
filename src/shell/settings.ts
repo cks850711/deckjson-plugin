@@ -3,6 +3,7 @@
  *
  * What is in it:
  *  - exportLocation, exportFolder: where files the editor makes are written (the settings page);
+ *  - confirmMerge: ask before merging table cells hides text (K69);
  *  - grid: the editor's grid settings as the editor last reported them (K30), given back as
  *    `settings.grid` when an editor is mounted;
  *  - profile: the settings a new deck starts from (K37), given back as `settings.profile`.
@@ -22,11 +23,13 @@ export interface PluginSettings {
 	exportLocation: ExportLocation;
 	/** Used only when exportLocation is "folder"; kept as typed. */
 	exportFolder: string;
+	/** Ask before merging cells when text would be hidden. */
+	confirmMerge: boolean;
 	grid: GridSettings | null;
 	profile: Profile | null;
 }
 
-export const DEFAULT_SETTINGS: Readonly<PluginSettings> = { exportLocation: "attachment", exportFolder: "", grid: null, profile: null };
+export const DEFAULT_SETTINGS: Readonly<PluginSettings> = { exportLocation: "attachment", exportFolder: "", confirmMerge: false, grid: null, profile: null };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -38,14 +41,16 @@ export function readSettings(data: unknown): PluginSettings {
 	return {
 		exportLocation: location,
 		exportFolder: typeof d.exportFolder === "string" ? d.exportFolder : DEFAULT_SETTINGS.exportFolder,
+		confirmMerge: d.confirmMerge === true,
 		grid: isRecord(d.grid) ? normGrid(d.grid) : null,
 		profile,
 	};
 }
 
-/** The document written to the data file: the grid and the profile only when there are some. */
+/** The document written to the data file: the grid, the profile and a switch that is on only when there are some. */
 export function storedForm(s: PluginSettings): Record<string, unknown> {
 	const doc: Record<string, unknown> = { exportLocation: s.exportLocation, exportFolder: s.exportFolder };
+	if (s.confirmMerge) doc.confirmMerge = true;
 	if (s.grid) doc.grid = { ...s.grid };
 	if (s.profile) doc.profile = s.profile;
 	return doc;
@@ -84,16 +89,22 @@ export class SettingsStore {
 		return this.cur;
 	}
 
-	/** What an editor is mounted with: only the parts that are set, as copies. */
+	/** What an editor is mounted with: only the parts that are set, as copies. The switch is read when it is
+	 *  needed, so a change on the settings page reaches the decks that are open. */
 	editorSettings(): EditorSettings {
-		const out: Record<string, unknown> = {};
+		const now = (): PluginSettings => this.cur;
+		const out: Record<string, unknown> = {
+			get confirmMerge() {
+				return now().confirmMerge || undefined;
+			},
+		};
 		if (this.cur.grid) out.grid = { ...this.cur.grid };
 		if (this.cur.profile) out.profile = JSON.parse(JSON.stringify(this.cur.profile)) as unknown;
 		return out;
 	}
 
-	/** Changes the export settings and writes them; rejects when the write fails (the change stays in memory). */
-	update(patch: Partial<Pick<PluginSettings, "exportLocation" | "exportFolder">>): Promise<void> {
+	/** Changes settings of the settings page and writes them; rejects when the write fails (the change stays in memory). */
+	update(patch: Partial<Pick<PluginSettings, "exportLocation" | "exportFolder" | "confirmMerge">>): Promise<void> {
 		this.cur = { ...this.cur, ...patch };
 		return this.flush();
 	}

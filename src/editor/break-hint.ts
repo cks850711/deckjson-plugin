@@ -9,7 +9,7 @@
  * Counting scans the whole deck, so it waits until the changes stop (each draw restarts the wait)
  * instead of running on every drag step or key. State is per editor instance, in a WeakMap.
  * The link reminder (S09, link-bar.ts) and the count of text that does not fit (K56, overflow-hint.ts) are
- * in the same row and counted in the same pause. */
+ * in the same row and counted in the same pause. How the row stays one line: notes-bar.ts (K67). */
 import { breakScan, type BreakSpot } from "../core/model/break-lint";
 import { h, setWarningText } from "./dom";
 import { fontAvailable } from "./env";
@@ -17,6 +17,7 @@ import type { NormalizeReport } from "../core/model/chart";
 import type { EditorInstance } from "./instance";
 import { layerLabel } from "./layers";
 import { attachLinkBar, destroyLinkBar, updateLinkBar } from "./link-bar";
+import { attachNotesBar, destroyNotesBar, updateNotesBar } from "./notes-bar";
 import { attachOverflowHint, destroyOverflowHint, updateOverflowHint } from "./overflow-hint";
 import { drop, later, type Timer } from "./timers";
 
@@ -50,7 +51,7 @@ function nameOf(ed: EditorInstance, it: BreakSpot): string {
 function hintText(ed: EditorInstance, st: HintState): string {
 	const n = st.list.reduce((a, it) => a + it.hits.length, 0);
 	if (!n) return "";
-	let txt = ed.t("ℹ {0} 處的數字和單位可能被拆成兩行", n);
+	let txt = ed.t("ℹ {0} 處的數字和單位，自動換行時可能被拆到兩行", n);
 	const it = st.list[st.cur];
 	if (it) {
 		const frags = it.hits.slice(0, SHOWN_FRAGMENTS).map((f) => ed.t("「{0}」", f)).join("") + (it.hits.length > SHOWN_FRAGMENTS ? ed.t("…等 {0} 處", it.hits.length) : "");
@@ -81,6 +82,7 @@ export function updateBreakHint(ed: EditorInstance): void {
 	showFonts(ed, st);
 	updateLinkBar(ed);
 	updateOverflowHint(ed);
+	updateNotesBar(ed);
 }
 
 /** Counts after the changes stop; every call restarts the wait. */
@@ -88,8 +90,7 @@ export function scheduleBreakHint(ed: EditorInstance): void {
 	const st = states.get(ed);
 	if (!st) return;
 	drop(st.timer);
-	/* A note that comes or goes can change the height of the bar, and a fitted slide is then placed again:
-	   not under a pointer that is dragging something on it (K50). */
+	/* Not while something is dragged (K50): the count walks the whole deck, and the notes would change meanwhile. */
 	st.timer = later(ed.win, () => (ed.drag ? scheduleBreakHint(ed) : updateBreakHint(ed)), PAUSE_MS);
 }
 
@@ -119,12 +120,13 @@ async function nextBreakHint(ed: EditorInstance, st: HintState): Promise<void> {
 
 export function attachBreakHint(ed: EditorInstance, opened: NormalizeReport): void {
 	const font = h(ed.doc, "span", { cls: "dje-font-warn", role: "font-warn", attrs: { hidden: "" } });
-	const tip = ed.t("換行時，「2 GHz」「2–18」這類寫法可能被拆成兩行。按一下跳到下一處。要黏在一起：空白改按 Cmd/Ctrl+Shift+空白，連字號改按 Cmd/Ctrl+Shift+連字號，範圍寫成「2 至 18」。不改也能匯出。");
+	const tip = ed.t("畫布和 PowerPoint 自動換行時，「2 GHz」「2–18」可能拆開。按一下看下一處。不拆開：空白改按 Cmd/Ctrl+Shift+空白，連字號改按 Cmd/Ctrl+Shift+連字號，範圍寫成「2 至 18」。不改也能匯出。");
 	const hint = h(ed.doc, "button", { cls: "dje-break-hint", role: "break-hint", attrs: { type: "button", hidden: "", title: tip } });
 	ed.layout.notes.prepend(font, hint);
 	const st: HintState = { hint, font, list: [], curId: null, curPage: null, cur: -1, timer: null };
 	states.set(ed, st);
 	ed.listen(hint, "click", () => void nextBreakHint(ed, st));
+	attachNotesBar(ed);
 	attachOverflowHint(ed, hint);
 	attachLinkBar(ed, opened);
 	scheduleBreakHint(ed);
@@ -136,4 +138,5 @@ export function destroyBreakHint(ed: EditorInstance): void {
 	states.delete(ed);
 	destroyLinkBar(ed);
 	destroyOverflowHint(ed);
+	destroyNotesBar(ed);
 }

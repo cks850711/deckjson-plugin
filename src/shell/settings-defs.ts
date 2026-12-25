@@ -30,6 +30,10 @@ export interface FolderControl extends ControlBase {
 	placeholder?: string;
 }
 
+export interface ToggleControl extends ControlBase {
+	type: "toggle";
+}
+
 export interface SettingDef {
 	name: string;
 	desc?: string;
@@ -37,5 +41,5 @@ export interface SettingDef {
 	aliases?: string[];
 	searchable?: Flag;
 	visible?: Flag;
-	control: DropdownControl | FolderControl;
+	control: DropdownControl | FolderControl | ToggleControl;
 }

@@ -7,6 +7,7 @@
  * drawing the page, also after the typing pauses. */
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
+import { updateNotesBar } from "./notes-bar";
 import { overflowing } from "./overflow";
 import { commitTextEdit } from "./text-edit";
 import { drop, later, type Timer } from "./timers";
@@ -27,6 +28,7 @@ export function updateOverflowHint(ed: EditorInstance): void {
 	const n = overflowing(ed).length;
 	st.hint.textContent = n ? ed.t(ed.masterEdit ? "ℹ 母版 {0} 處文字超出外框" : "ℹ 本頁 {0} 處文字超出外框", n) : "";
 	st.hint.hidden = !n;
+	updateNotesBar(ed);
 }
 
 /** Selects the box after the selected one, the first when the selection is none of them. */

@@ -41,13 +41,14 @@ export function lineEndDrag(el: { x: number; y: number; w: number; h: number; fl
 
 /** The line after its dragged end moved by (dx, dy) from the press. The end sticks to the slide's
  *  guides first, then lines up with the other end. A line is a box plus flips, so passing the
- *  other end turns the flips over. */
+ *  other end turns the flips over. The dragged end is put on a whole pixel before the box is worked out:
+ *  rounding the corner and the size apart would move the end that stays by a pixel now and then (K65). */
 export function lineEndPatch(d: LineEndDrag, dx: number, dy: number, guides: SnapGuides, zoom: number): LinePatch {
 	let px = snapEdgeX(d.moving.x + dx, guides, zoom);
 	let py = snapEdgeY(d.moving.y + dy, guides, zoom);
 	if (Math.abs(px - d.fixed.x) < LINE_ALIGN) px = d.fixed.x;
 	if (Math.abs(py - d.fixed.y) < LINE_ALIGN) py = d.fixed.y;
-	const moved = { x: px, y: py };
+	const moved = { x: Math.round(px), y: Math.round(py) };
 	const p1 = d.movingStart ? moved : d.fixed;
 	const p2 = d.movingStart ? d.fixed : moved;
 	return {

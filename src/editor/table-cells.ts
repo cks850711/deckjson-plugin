@@ -4,7 +4,7 @@
  * grown to hold every merged cell it touches (core table-cells.ts). A frame is drawn over the cells
  * inside the table's selection box, and next to it, for two cells or more, the button that merges
  * them, or for one merged cell the button that splits it. */
-import { mergeKind, mergeSel, normalizeCellSel, unmergeSel } from "../core/model/table-cells";
+import { hiddenByMerge, mergeKind, mergeSel, normalizeCellSel, unmergeSel, type CellSel } from "../core/model/table-cells";
 import { isTableEl, tableEdges } from "../core/model/table-structure";
 import type { TableElement } from "../core/model/types";
 import { h } from "./dom";
@@ -112,10 +112,29 @@ function onClick(ed: EditorInstance, e: MouseEvent): void {
 	const sel = ed.cellSel;
 	const el = sel ? tableById(ed, sel.id) : null;
 	if (!sel || !el || mergeKind(el, sel) === null) return;
+	if (node.dataset.role === "cell-merge") {
+		void mergeAsked(ed, sel);
+		return;
+	}
 	ed.commitUndo();
-	if (node.dataset.role === "cell-merge") mergeSel(el, sel);
-	else ed.cellSel = unmergeSel(el, sel);
+	ed.cellSel = unmergeSel(el, sel);
 	void ed.render();
+}
+
+/** Merges the range. With `settings.confirmMerge` on (K69) it asks first when text would be hidden; the answer
+ *  counts only while the same cells are still selected. */
+async function mergeAsked(ed: EditorInstance, sel: CellSel): Promise<void> {
+	const before = tableById(ed, sel.id);
+	const hidden = before && ed.settings.confirmMerge === true ? hiddenByMerge(before, sel) : 0;
+	if (hidden && ed.services.confirm) {
+		const text = ed.t("合併後只看得到左上角那一格的字，另外 {0} 格的字會藏起來；取消合併就會回來。要合併嗎？", hidden);
+		if (!(await ed.services.confirm(text)) || ed.isDestroyed() || ed.cellSel !== sel) return;
+	}
+	const el = tableById(ed, sel.id);
+	if (!el) return;
+	ed.commitUndo();
+	mergeSel(el, sel);
+	await ed.render();
 }
 
 export function attachCellButtons(ed: EditorInstance): void {

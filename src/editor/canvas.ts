@@ -29,7 +29,7 @@ import { moveSelection, type MovedPosition } from "../core/model/snap";
 import { cloneJson } from "../core/model/util";
 import { startCellEditAt } from "./cell-enter";
 import { openChart } from "./chart-modal";
-import { attachCrop, cropFix, cropFrameMoved, cropMove, cropPress, startCrop, type CropDrag } from "./crop";
+import { attachCrop, cropFix, cropFrameMoved, cropMove, cropPress, showCrop, startCrop, type CropDrag } from "./crop";
 import { closeGallery } from "./gallery";
 import { handleMove, startAdj, startLineEnd, type HandleDrag } from "./handles";
 import { openTextNow } from "./edit-blocks";
@@ -339,7 +339,8 @@ function resizeMove(ed: EditorInstance, d: Extract<DragState, { type: "resize" |
 	   tables are drawn at their size, so they need it), and finally on release. */
 	ed.placeBoxes(touched);
 	ed.setSelection(ed.selIds);
-	ed.renderLive();
+	if (d.type === "resize" && d.fix) for (const el of touched) showCrop(ed, el);
+	else ed.renderLive();
 }
 
 function onUp(ed: EditorInstance, e: PointerEvent, apply: boolean): void {

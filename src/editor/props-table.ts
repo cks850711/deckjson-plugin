@@ -17,7 +17,11 @@ const BESIDE: ReadonlyMap<string, Beside> = new Map([["table-row-above", "above"
 /** The panel is built again when the selected cells change, so the buttons come and go with them. */
 function besideRows(b: Builder, el: Editable): HTMLElement[] {
 	const one = (role: string, label: string): HTMLElement => button(b, { role, title: label, text: b.ed.t(label) });
-	if (selOf(b.ed, el)) return [row(b, null, one("table-row-above", "上方加列"), one("table-row-below", "下方加列")), row(b, null, one("table-col-left", "左側加欄"), one("table-col-right", "右側加欄"))];
+	if (selOf(b.ed, el)) {
+		/* Laid out as they act (K68): each on its side of a cell that stands for the selected ones. */
+		const cell = h(b.ed.doc, "span", { cls: "dje-beside-cell", role: "table-beside-cell", attrs: { role: "img", title: b.ed.t("選取的格"), "aria-label": b.ed.t("選取的格") } });
+		return [h(b.ed.doc, "div", { cls: "dje-beside", role: "table-beside" }, [one("table-row-above", "上方加列"), one("table-col-left", "左側加欄"), cell, one("table-col-right", "右側加欄"), one("table-row-below", "下方加列")])];
+	}
 	return [note(b, "要加在中間：先在表格裡點一格，這裡會出現加在它上下左右的按鈕。")];
 }
 

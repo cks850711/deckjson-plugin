@@ -1,7 +1,7 @@
 /* Cells of a table (K20), free of the DOM: the highlighted range and how it grows to whole merged
  * cells, merging and unmerging it, which cells a style reaches, and setting a cell's own style.
  * Borders are in table.ts. */
-import { normCell, tableMerge, type CellRange, type TableShape } from "./table";
+import { cellRuns, normCell, tableMerge, type CellRange, type TableShape } from "./table";
 import type { MarkdownOptions, TableCell } from "./types";
 
 /** The highlighted cells of one table: both corners included. */
@@ -61,6 +61,19 @@ export function mergeSel(el: TableShape, sel: CellRange): void {
 	const rs = sel.r1 - sel.r0 + 1;
 	if (cs < 2 && rs < 2) return;
 	tableMerge(el, sel.r0, sel.c0, cs, rs);
+}
+
+/** How many cells with text a merge of the range hides: all but its first one. They keep their text, so
+ *  splitting the cell again brings it back. */
+export function hiddenByMerge(el: TableShape, sel: CellRange): number {
+	let n = 0;
+	for (let r = sel.r0; r <= sel.r1; r++) {
+		for (let c = sel.c0; c <= sel.c1; c++) {
+			const cc = el.cells[r]?.[c];
+			if (cc && !cc.covered && !(r === sel.r0 && c === sel.c0) && cellRuns(cc).some((x) => x.text.trim() !== "")) n++;
+		}
+	}
+	return n;
 }
 
 /** Splits the merged cell the range is; the range shrinks to its anchor cell. */

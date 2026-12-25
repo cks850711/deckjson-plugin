@@ -35,27 +35,16 @@ describe("a narrow window", () => {
 		expect(rules(".dje-toolbar")).toContain("flex-wrap: wrap");
 	});
 
-	it("T09 the bar under the canvas is measured by its own width and wraps when that is small", () => {
+	it("T09 the bar under the canvas is measured by its own width, and in a small one keeps only the button of the notes (K67)", () => {
 		expect(rules(".dje-stagecol")).toContain("container-type: inline-size");
-		expect(rules(".dje-viewbar", narrow())).toContain("flex-wrap: wrap");
-		expect(rules(".dje-viewbar", narrow())).toContain("height: auto");
+		expect(rules(".dje-notes:not(.dje-notes-open) > *", narrow())).toContain("display: none");
+		expect(rules(".dje-notes-toggle", narrow())).not.toContain("display: none");
 	});
 
-	it("T09 there each note has a line of its own and shows all of its text", () => {
-		for (const note of ["link-bar", "font-warn", "break-hint"]) {
-			const own = rules(`[data-role="${note}"]`, narrow());
-			expect(own, note).toContain("flex: 1 1 100%");
-			expect(own, note).toContain("white-space: normal");
-		}
-		expect(rules('[data-role="link-bar-text"]', narrow())).toContain("white-space: normal");
-	});
-
-	it("T09 the list and the grid popup sit above the bar however tall it is", () => {
+	it("T09 the grid popup sits above the bar", () => {
 		expect(rules(".dje-stagecol")).toContain("display: grid");
-		for (const popup of [".dje-link-list", ".dje-gridpop"]) {
-			expect(rules(popup), popup).toContain("align-self: end");
-			expect(rules(popup), popup).not.toContain("bottom:");
-		}
+		expect(rules(".dje-gridpop")).toContain("align-self: end");
+		expect(rules(".dje-gridpop")).not.toContain("bottom:");
 	});
 
 	it("K26 the master bar sits at the bottom of the canvas, above the notes, not over them", async () => {

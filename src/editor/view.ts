@@ -195,9 +195,9 @@ function barButton(ed: EditorInstance, role: string, text: string, title: string
 /** Builds the zoom controls into the floating bar and starts watching the scroll area. */
 export function attachView(ed: EditorInstance): void {
 	const v = ed.viewState;
-	const page = barButton(ed, "fit-page", "整頁", "縮放至看得到整張投影片");
-	const fitW = barButton(ed, "fit-width", "適寬", "縮放至符合寬度");
-	const fitH = barButton(ed, "fit-height", "適高", "縮放至符合高度");
+	const page = barButton(ed, "fit-page", "整頁", "整頁：整張投影片都看得到，最大 100%");
+	const fitW = barButton(ed, "fit-width", "適寬", "適寬：投影片寬度填滿畫布，上下可能要捲動");
+	const fitH = barButton(ed, "fit-height", "適高", "適高：投影片高度填滿畫布，左右可能要捲動");
 	const input = h(ed.doc, "input", { cls: "dje-vb-zoom", role: "zoom-input", attrs: { type: "number", min: "10", max: "300", step: "1", title: ed.t("縮放 %"), "aria-label": ed.t("縮放 %") } });
 	v.input = input;
 	const slider = buildZoomSlider(ed, (pct) => setZoom(ed, Math.round(pct), "manual", true));

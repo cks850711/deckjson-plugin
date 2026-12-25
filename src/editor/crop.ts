@@ -75,10 +75,12 @@ export function cropFrameMoved(el: PageElement, fix: ImageFix): void {
 	setCrop(el, r.crop);
 }
 
-/** Moves the picture inside its frame without drawing the page again (the drawn images only). */
-function showCrop(ed: EditorInstance, el: ImageElement): void {
+/** Moves the picture inside its frame without drawing the page again (the drawn images only). A drag in crop mode
+ *  shows itself this way: drawing the page on every move left out the faded picture and the thirds, which are added
+ *  after a draw, for a moment each time, and the whole picture flickered (K66). */
+export function showCrop(ed: EditorInstance, el: PageElement): void {
 	const box = ed.boxOf(el.id);
-	if (!box) return;
+	if (!box || !isImage(el)) return;
 	const g = imgGeom(el, cropOf(el));
 	const css = `width:${String(g.dw)}px;height:${String(g.dh)}px;left:${String(g.left)}px;top:${String(g.top)}px`;
 	for (const im of Array.from(box.querySelectorAll<HTMLElement>(".imgc img"))) im.style.cssText = css;

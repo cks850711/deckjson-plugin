@@ -150,7 +150,8 @@ export function resizeElement(orig: ResizableElement, size: { w: number; h: numb
 	let d = localDelta(dx, dy, frame);
 	if (!frame.rotated && !lock) d = snapLocal(d, box, ed, guides, zoom, gridStep);
 	const next = newSize(box, ed, d, lock, line ? 0 : MIN_H);
-	const origin = anchoredOrigin(box, next, frame);
+	/* Placed by the size it is stored with, so the side that stays does not move by a pixel now and then. */
+	const origin = anchoredOrigin(box, orig.type === "table" ? next : { ...next, w: int(next.w), h: int(next.h) }, frame);
 	const patch: ElementPatch = { x: int(origin.x), y: int(origin.y), ...contentPatch(orig, box, next, !!opts.fontSync) };
 	if (orig.type === "table") return patch;
 	patch.w = int(next.w);
@@ -201,7 +202,7 @@ function scaleOne(o: ResizableElement, a: { x: number; y: number }, sx: number, 
 		patch.rowH = nums(o.rowH).map((v) => Math.max(MIN_GROUP_CELL, Math.round(v * sy)));
 		if (scaleFont && Array.isArray(o.cells)) patch.cells = scaleCells(o.cells, s);
 	} else if (Number.isFinite(Number(o.w)) && Number.isFinite(Number(o.h))) {
-		patch.w = Math.max(MIN_GROUP_W, int(Number(o.w) * sx));
+		patch.w = Math.max(isLineEl(o) ? 0 : MIN_GROUP_W, int(Number(o.w) * sx));
 		patch.h = Math.max(0, int(Number(o.h) * sy));
 		const option = scaleChartOption(o.option, Number(patch.w) / Number(o.w), Number(patch.h) / Number(o.h));
 		if (option !== undefined) patch.option = option;

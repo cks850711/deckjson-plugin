@@ -20,7 +20,8 @@ export interface Layout {
 	stagecol: HTMLElement;
 	/** The floating bar at the bottom of the canvas (K30); view.ts and grid.ts fill it. */
 	viewbar: HTMLElement;
-	/** The box at the left of that bar that holds its notes (break-hint.ts, link-bar.ts, overflow-hint.ts). */
+	/** The box at the left of that bar that holds its notes (break-hint.ts, link-bar.ts, overflow-hint.ts): one line
+	 *  or, opened, a panel over the canvas (notes-bar.ts). */
 	notes: HTMLElement;
 	/** Sized to the zoomed slide, so the scroll area knows how far to scroll. */
 	outer: HTMLElement;

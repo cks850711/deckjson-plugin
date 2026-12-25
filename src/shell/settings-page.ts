@@ -54,12 +54,18 @@ export class SettingsPage {
 				aliases: t.aliases,
 				control: { type: "folder", key: "exportFolder", placeholder: t.exportFolderExample, validate: (v) => this.problemText(v), disabled: () => this.folderOff() },
 			},
+			{
+				name: t.confirmMerge,
+				desc: t.confirmMergeDesc,
+				aliases: t.mergeAliases,
+				control: { type: "toggle", key: "confirmMerge" },
+			},
 		];
 	}
 
 	value(key: string): unknown {
 		const s = this.store.value;
-		return key === "exportLocation" ? s.exportLocation : key === "exportFolder" ? s.exportFolder : undefined;
+		return key === "exportLocation" ? s.exportLocation : key === "exportFolder" ? s.exportFolder : key === "confirmMerge" ? s.confirmMerge : undefined;
 	}
 
 	/** Stores a change. A value that is not acceptable is ignored: the page checks first, this is the second check. */
@@ -70,6 +76,8 @@ export class SettingsPage {
 				if (location) await this.store.update({ exportLocation: location });
 			} else if (key === "exportFolder" && typeof value === "string" && !this.problemText(value)) {
 				await this.store.update({ exportFolder: value });
+			} else if (key === "confirmMerge" && typeof value === "boolean") {
+				await this.store.update({ confirmMerge: value });
 			}
 		} catch (e) {
 			console.error("[deckjson] cannot save the settings", e);
@@ -113,6 +121,10 @@ export class SettingsPage {
 			});
 		});
 		show(this.store.value.exportFolder);
+		new api.Setting(container)
+			.setName(t.confirmMerge)
+			.setDesc(t.confirmMergeDesc)
+			.addToggle((c) => c.setValue(this.store.value.confirmMerge).onChange((v) => this.set("confirmMerge", v)));
 	}
 }
 

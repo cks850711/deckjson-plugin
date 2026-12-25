@@ -8,7 +8,7 @@ import type { FolderProblem } from "../../src/shell/export-folder";
 
 // T02: the settings page. Obsidian 1.13 and later read `getSettingDefinitions()` to draw the page and to
 // find its settings in the settings search; older versions call `display()`. Both must show the same
-// two settings, and both refuse a folder name the file system would refuse (F03) while it is typed.
+// settings, and both refuse a folder name the file system would refuse (F03) while it is typed.
 // The Obsidian classes are stand-ins; what is checked is what the page asks of them.
 
 class StubTab {
@@ -31,6 +31,14 @@ class StubComponent {
 	fire(v: string): unknown { this.value = v; return this.fn?.(v); }
 }
 
+class StubToggle {
+	value = false;
+	private fn: ((v: boolean) => unknown) | null = null;
+	setValue(v: boolean): this { this.value = v; return this; }
+	onChange(fn: (v: boolean) => unknown): this { this.fn = fn; return this; }
+	fire(v: boolean): unknown { this.value = v; return this.fn?.(v); }
+}
+
 class StubSetting {
 	static made: StubSetting[] = [];
 	settingEl = document.createElement("div");
@@ -39,11 +47,13 @@ class StubSetting {
 	desc = "";
 	dropdown: StubComponent | null = null;
 	text: StubComponent | null = null;
+	toggle: StubToggle | null = null;
 	constructor(readonly parent: HTMLElement) { StubSetting.made.push(this); parent.appendChild(this.settingEl); this.settingEl.appendChild(this.descEl); }
 	setName(n: string): this { this.name = n; return this; }
 	setDesc(d: string): this { this.desc = d; return this; }
 	addDropdown(cb: (c: StubComponent) => void): this { cb((this.dropdown = new StubComponent())); return this; }
 	addText(cb: (c: StubComponent) => void): this { cb((this.text = new StubComponent())); return this; }
+	addToggle(cb: (c: StubToggle) => void): this { cb((this.toggle = new StubToggle())); return this; }
 }
 
 class StubSuggest {
@@ -73,17 +83,17 @@ async function page(lang = "en") {
 }
 
 describe("T02 the definitions Obsidian 1.13 reads to draw the page and to search it", () => {
-	it("T02 there are two settings, with their names and descriptions in the interface language", async () => {
+	it("T02 the settings are there, with their names and descriptions in the interface language", async () => {
 		const en = (await page("en")).tab.getSettingDefinitions();
-		expect(en.map((d) => d.name)).toEqual(["Export location", "Export folder"]);
+		expect(en.map((d) => d.name)).toEqual(["Export location", "Export folder", "Ask before merging table cells"]);
 		const zh = (await page("zh-TW")).tab.getSettingDefinitions();
-		expect(zh.map((d) => d.name)).toEqual(["匯出位置", "匯出資料夾"]);
+		expect(zh.map((d) => d.name)).toEqual(["匯出位置", "匯出資料夾", "合併儲存格前先詢問"]);
 		for (const d of [...en, ...zh]) expect(d.desc && d.desc.length).toBeGreaterThan(10);
 	});
 
 	it("T02 each setting reads and writes its own key, so the search can open it", async () => {
 		const defs = (await page()).tab.getSettingDefinitions();
-		expect(defs.map((d) => [d.control.type, d.control.key])).toEqual([["dropdown", "exportLocation"], ["folder", "exportFolder"]]);
+		expect(defs.map((d) => [d.control.type, d.control.key])).toEqual([["dropdown", "exportLocation"], ["folder", "exportFolder"], ["toggle", "confirmMerge"]]);
 		const first = defs[0]?.control;
 		expect(first?.type === "dropdown" ? Object.keys(first.options) : []).toEqual(["attachment", "beside", "folder"]);
 	});
@@ -163,10 +173,10 @@ describe("F03 the settings page names a refused folder while it is typed", () =>
 });
 
 describe("T02 the page older Obsidian versions draw with display()", () => {
-	it("T02 shows the same two settings, the dropdown on the stored location and the folder field switched off", async () => {
+	it("T02 shows the same settings, the dropdown on the stored location and the folder field switched off", async () => {
 		const { tab } = await page("zh-TW");
 		tab.display();
-		expect(StubSetting.made.map((s) => s.name)).toEqual(["匯出位置", "匯出資料夾"]);
+		expect(StubSetting.made.map((s) => s.name)).toEqual(["匯出位置", "匯出資料夾", "合併儲存格前先詢問"]);
 		const [location, folder] = StubSetting.made;
 		expect(location?.dropdown?.value).toBe("attachment");
 		expect(Object.keys(location?.dropdown?.options ?? {})).toEqual(["attachment", "beside", "folder"]);
@@ -212,6 +222,37 @@ describe("T02 the page older Obsidian versions draw with display()", () => {
 		const { tab } = await page();
 		tab.display();
 		tab.display();
-		expect(tab.containerEl.children.length).toBe(2);
+		expect(tab.containerEl.children.length).toBe(3);
+	});
+});
+
+describe("K69 the switch for the question before a merge", () => {
+	it("K69 it is off to start with, is stored when turned on, and an open deck sees the change", async () => {
+		const { tab, store, persist } = await page();
+		const editor = store.editorSettings();
+		expect(tab.getControlValue("confirmMerge")).toBe(false);
+		expect(editor.confirmMerge).toBeFalsy();
+		await tab.setControlValue("confirmMerge", true);
+		expect(tab.getControlValue("confirmMerge")).toBe(true);
+		expect(persist.saves.at(-1)).toMatchObject({ confirmMerge: true });
+		expect(editor.confirmMerge).toBe(true);
+		await tab.setControlValue("confirmMerge", "yes");
+		expect(store.value.confirmMerge).toBe(true);
+		await tab.setControlValue("confirmMerge", false);
+		expect(editor.confirmMerge).toBeFalsy();
+	});
+
+	it("K69 the page of older Obsidian versions has it too", async () => {
+		const { tab, store } = await page("zh-TW");
+		tab.display();
+		const row = StubSetting.made[2];
+		expect(row?.toggle?.value).toBe(false);
+		await row?.toggle?.fire(true);
+		expect(store.value.confirmMerge).toBe(true);
+	});
+
+	it("K69 a value in the file that is not true is off", async () => {
+		const persist: SettingsPersist = { load: () => Promise.resolve({ confirmMerge: "true" }), save: () => Promise.resolve() };
+		expect((await SettingsStore.open(persist)).value.confirmMerge).toBe(false);
 	});
 });

@@ -17,6 +17,7 @@ import type { PageElement } from "../core/model/types";
 import { h, setWarningText } from "./dom";
 import type { EditorInstance } from "./instance";
 import { layerLabel } from "./layers";
+import { notesOpen, openNotes, updateNotesBar } from "./notes-bar";
 import { isElement } from "./realm";
 import { commitTextEdit } from "./text-edit";
 
@@ -84,6 +85,7 @@ export function updateLinkBar(ed: EditorInstance): void {
 	st.removeAll.textContent = ed.t(kept.length === 1 ? "移除這 {0} 個\u0004one" : "移除這 {0} 個", kept.length);
 	if (!txt) st.list.hidden = true;
 	if (!st.list.hidden) drawList(ed, st, kept);
+	updateNotesBar(ed);
 }
 
 /** Runs a change of the links as one undo step: nothing is recorded when it changed nothing. */
@@ -105,12 +107,14 @@ export function attachLinkBar(ed: EditorInstance, report: NormalizeReport): void
 	const skip = button("link-bar-skip", "略過");
 	const bar = h(d, "span", { cls: "dje-link-bar", role: "link-bar", attrs: { hidden: "" } }, [text, view, removeAll, skip]);
 	const list = h(d, "div", { cls: "dje-link-list", role: "link-list", attrs: { hidden: "" } });
-	ed.layout.notes.prepend(bar);
-	ed.layout.stagecol.append(list);
+	/* The list belongs to the panel of the notes, under this reminder (K67). */
+	ed.layout.notes.prepend(bar, list);
 	const st: BarState = { bar, text, view, removeAll, list, kept: [], dropped: report.linksDroppedAt, skipped: false };
 	states.set(ed, st);
 	ed.listen(view, "click", () => {
-		list.hidden = !list.hidden;
+		/* With the panel closed the list is out of sight even when it is on. */
+		list.hidden = !list.hidden && notesOpen(ed);
+		if (!list.hidden) openNotes(ed);
 		updateLinkBar(ed);
 	});
 	ed.listen(list, "click", (e) => {

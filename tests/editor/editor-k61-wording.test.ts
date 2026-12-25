@@ -73,7 +73,7 @@ describe("K61 the line-break note is in plain words", () => {
 	it("K61 (zh) says numbers and units may be split", async () => {
 		const { root } = await openHint(hintDeck());
 		await hintSettle();
-		expect(hintText(root)).toBe("ℹ 3 處的數字和單位可能被拆成兩行");
+		expect(hintText(root)).toBe("ℹ 3 處的數字和單位，自動換行時可能被拆到兩行");
 		const tip = hintRole<HTMLElement>(root, "break-hint")?.title ?? "";
 		expect(tip).toContain("Cmd/Ctrl+Shift+空白");
 		expect(tip).toContain("Cmd/Ctrl+Shift+連字號");
@@ -84,7 +84,7 @@ describe("K61 the line-break note is in plain words", () => {
 	it("K61 (en) says the same", async () => {
 		const { root } = await openHint(hintDeck(), "en");
 		await hintSettle();
-		expect(hintText(root)).toBe("ℹ Numbers and units that may split across two lines: 3");
+		expect(hintText(root)).toBe("ℹ Numbers and units that automatic line wrapping may split: 3");
 		const tip = hintRole<HTMLElement>(root, "break-hint")?.title ?? "";
 		expect(tip).toContain("Cmd/Ctrl+Shift+Space");
 		expect(tip).not.toMatch(/no-break|element/i);
@@ -147,8 +147,8 @@ describe("K61 the help puts things where the panel has them", () => {
 	});
 
 	it("K61 quotes the line-break note and the restore button as they are on screen", () => {
-		expect(text("zh")).toContain("ℹ N 處的數字和單位可能被拆成兩行");
-		expect(text("en")).toContain("ℹ Numbers and units that may split across two lines: N");
+		expect(text("zh")).toContain("ℹ N 處的數字和單位，自動換行時可能被拆到兩行");
+		expect(text("en")).toContain("ℹ Numbers and units that automatic line wrapping may split: N");
 		expect(text("zh")).toContain("不還原");
 		expect(text("en")).toContain("Don't restore");
 	});
