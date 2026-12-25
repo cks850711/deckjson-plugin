@@ -23,11 +23,20 @@ const riskyDeck = () => {
 
 describe("K67 the bar stays one line", () => {
 	it("K67 its height is fixed and nothing in the style sheet lets it wrap or grow", () => {
-		const rules = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g)).filter((m) => (m[1] ?? "").trim().endsWith(".dje-viewbar")).map((m) => m[2] ?? "");
+		const tiny = css.indexOf("@container (max-width: 359px)");
+		const wide = css.slice(0, tiny);
+		const rules = Array.from(wide.matchAll(/([^{}]+)\{([^{}]*)\}/g)).filter((m) => (m[1] ?? "").trim().endsWith(".dje-viewbar")).map((m) => m[2] ?? "");
 		expect(rules.length).toBeGreaterThan(0);
 		expect(rules[0]).toMatch(/[^-]height: 28px/);
 		for (const r of rules) expect(r).not.toMatch(/flex-wrap: wrap|min-height|height: auto/);
 		expect(css).toContain(".dje-notes:not(.dje-notes-open) > :not([hidden]) ~ *");
+	});
+
+	it("K67 only a canvas column under 360 pixels gives the controls a second row, where no note is in the bar", () => {
+		const at = css.indexOf("@container (max-width: 359px)");
+		expect(at).toBeGreaterThan(css.indexOf("@container (max-width: 899px)"));
+		const block = css.slice(at, css.indexOf(".dje-gridpop", at));
+		expect(block).toMatch(/\.dje-viewbar \{[^}]*flex-wrap: wrap;[^}]*height: auto;/);
 	});
 
 	it("K67 with several notes the bar shows the first one and a button with how many there are", async () => {

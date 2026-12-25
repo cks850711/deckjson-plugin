@@ -1323,6 +1323,22 @@
     display: none;
   }
 }
+/* Both side panes of Obsidian open in a small window: the controls take a second row rather than run over the
+   page list. The notes are not in the bar here, so they still never change its height. */
+@container (max-width: 359px) {
+  .deckjson-editor .dje-viewbar {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    height: auto;
+  }
+  .deckjson-editor .dje-notes-toggle {
+    bottom: 58px;
+  }
+  .deckjson-editor .dje-notes.dje-notes-open {
+    bottom: 86px;
+    max-height: calc(100% - 102px);
+  }
+}
 .deckjson-editor .dje-gridpop .dje-prop-check.dje-off {
   opacity: 0.45;
 }
