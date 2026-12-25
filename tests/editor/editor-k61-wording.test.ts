@@ -153,3 +153,17 @@ describe("K61 the help puts things where the panel has them", () => {
 		expect(text("en")).toContain("Don't restore");
 	});
 });
+
+describe("K70 the zoom buttons and the line-break note say what they mean", () => {
+	it.each([
+		["zh", ["整頁：整張投影片都看得到，最大 100%", "適寬：投影片寬度填滿畫布，上下可能要捲動", "適高：投影片高度填滿畫布，左右可能要捲動"], /自動換行時可能被拆到兩行/],
+		["en", ["Fit page", "Fit width", "Fit height"], /automatic line wrapping may split/],
+	])("K70 (%s) each of the three buttons says what is in view and the note says who splits", async (lang, titles, note) => {
+		const { root } = await openHint(hintDeck(), lang);
+		await hintSettle();
+		const said = ["fit-page", "fit-width", "fit-height"].map((r) => (role(root, r) as HTMLElement).title);
+		titles.forEach((t, i) => expect(said[i]).toContain(t));
+		expect(new Set(said).size).toBe(3);
+		expect(hintText(root)).toMatch(note);
+	});
+});
