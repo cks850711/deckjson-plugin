@@ -136,6 +136,9 @@ A `.deck` file from someone else is treated as data, never as code:
   newer and fall back to a fade in older versions. The exported file has not been played in
   PowerPoint for every feature; the parts of an exported file are compared one by one with those
   the web version of DeckJSON writes.
+- **Known differences in PowerPoint:** link text takes the default font of PowerPoint instead of the
+  font of the text around it; Chinese text in a native chart may appear in a different font; a diagonal
+  gradient on a wide or tall shape runs at a different angle in the editor than in PowerPoint.
 - **Links:** a link is exported as typed, so one that points at a file only works on a computer
   where that file exists, and one that points at a file on another computer (`\\server\share`) or at
   a custom protocol is handed to the system when it is clicked in PowerPoint. The plugin reminds you
@@ -270,6 +273,8 @@ Obsidian 的按鍵照常。
 - **PowerPoint 匯出：** 沒有對應原生圖表的圖表匯出成圖片、PowerPoint 吃不下的方程式變成文字、本機影片只留
   封面。Morph 轉場要 PowerPoint 2019 以後，舊版退成淡出。不是每個功能都在真的 PowerPoint 裡放映過；匯出檔的
   各個部件有和 DeckJSON 網頁版寫出的逐一比對。
+- **在 PowerPoint 裡看起來不同的地方：** 連結文字會變成 PowerPoint 的預設字型，和旁邊的字不同；原生圖表的
+  中文可能換成別的字型；又寬又扁或又高又窄的圖形設斜向漸層時，編輯畫面的角度和 PowerPoint 不同。
 - **超連結：** 連結原樣匯出，所以指向檔案的連結只在有那個檔案的電腦上有用，指向別台電腦的檔案
   （`\\伺服器\共用`）或自訂協定的連結，在 PowerPoint 裡點下去會交給系統處理。外掛會提醒這些（以及被當成
   腳本移除的連結）：打開簡報時畫布下方的提示列會寫出各有幾個，可以查看、逐個移除或全部移除；選到帶這類連結的
