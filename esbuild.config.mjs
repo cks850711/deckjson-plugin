@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { bundleStyles } from "./scripts/bundle-styles.mjs";
 import { checkVersion } from "./scripts/check-version.mjs";
 import { katexAssetsPlugin } from "./scripts/katex-assets.mjs";
+import { buildBanner, noticesComment } from "./scripts/release-text.mjs";
 import { scanBundle } from "./scripts/scan-bundle.mjs";
 import { vendorPatchesPlugin } from "./scripts/vendor-patches.mjs";
 
@@ -28,10 +29,10 @@ const watch = process.argv.includes("--watch");
 
 const { version } = checkVersion();
 
-/* Two builds can carry the same version number (every dev build before a bump does). So the
-   bundle opens with a legal comment naming the commit. Minify keeps comments that open with /*!,
-   so `head -c 200 main.js` on any installed copy answers "what exactly is this". "-dirty" means
-   uncommitted changes went in. */
+/* `head -c 200 main.js` answers "what exactly is this": minify keeps comments that open with /*!.
+   A build into a vault names its commit ("-dirty" means uncommitted changes went in) and the time; the
+   release build names only the version, so that building the same commit again gives the same bytes
+   (scripts/release-text.mjs). */
 function commitOf(dir) {
 	const run = (...a) => execFileSync("git", ["-C", dir, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 	try {
@@ -40,7 +41,7 @@ function commitOf(dir) {
 		return "unknown";
 	}
 }
-const banner = `/*! DeckJSON plugin ${version} (${commitOf(here)}), built ${new Date().toISOString().slice(0, 16)}Z */`;
+const banner = buildBanner({ version, installed: root ? { commit: commitOf(here), time: new Date() } : undefined });
 
 if (!existsSync(OUT_DIR)) mkdirSync(OUT_DIR, { recursive: true });
 
@@ -72,6 +73,7 @@ const options = {
 	// Dependency license headers have to survive into the output.
 	legalComments: "inline",
 	banner: { js: banner },
+	footer: { js: noticesComment(here) },
 	/* Release builds are minified. Beyond size, esbuild keeps ordinary comments verbatim when it
 	   does not minify; minifying drops every comment except legal ones. Watch builds stay readable. */
 	minify: !watch,
