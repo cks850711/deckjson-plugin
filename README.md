@@ -10,6 +10,8 @@ slide, templates, snapshots and undo.
 
 中文說明在本文後半（[繁體中文](#繁體中文)）。
 
+![A deck open in the slide editor](docs/images/editor.png)
+
 ## What it does
 
 ### Make a new deck
@@ -58,6 +60,8 @@ keys behave exactly as they do without the plugin.
 `![[talk.deck|600]]` sets the width in pixels (`|600x400` sets both). Without a width the slide
 shrinks to the width of the note and is never enlarged. Slides are drawn in Reading view and in Live
 Preview, and drawn again when the deck file changes.
+
+![A slide shown in a note](docs/images/note.png)
 
 ### Saving and working copies
 
@@ -117,8 +121,9 @@ A `.deck` file from someone else is treated as data, never as code:
 
 ## Known limits
 
-- **Mobile has not been tested.** The plugin does not use Node.js or Electron APIs, so it is not
-  marked desktop-only, but it was developed and checked on desktop only.
+- **Tested on macOS with Obsidian 1.13.7 only.** Windows, Linux, mobile and older Obsidian versions
+  (the plugin installs from 1.8.7 on) have not been tried. The plugin does not use Node.js or Electron
+  APIs, so it is not marked desktop-only. Reports from other systems are welcome.
 - **Embeds use an undocumented part of Obsidian** (`app.embedRegistry`, which Obsidian itself uses
   for PDF embeds). If a future Obsidian version changes it, slides stop showing in notes; opening and
   editing decks is not affected.
@@ -156,12 +161,14 @@ OBSIDIAN_VAULT=/path/to/a/test/vault npm run build
 
 The build writes `main.js`, `manifest.json` and `styles.css` into
 `<vault>/.obsidian/plugins/deckjson/` (or into `dist/` when `OBSIDIAN_VAULT` is not set). Use a
-disposable vault. `npm version x.y.z` carries the version into `manifest.json` and `versions.json`.
+disposable vault. Releases are built by GitHub Actions from a tag, and building the same commit again
+gives the same files. `npm version x.y.z` carries the version into `manifest.json` and `versions.json`.
 
 ## Third-party software
 
-The bundled `main.js` includes these packages; their copyright notices and licenses are in the
-packages themselves.
+The bundled `main.js` includes these packages. Their copyright notices and licenses, and those of the
+code inside them, are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) and at the end of `main.js`.
+The outlines of the preset shapes come from Apache POI (Apache-2.0).
 
 | Package | Version | License | Used for |
 |---|---|---|---|
@@ -254,8 +261,8 @@ Obsidian 的按鍵照常。
 
 ## 已知限制
 
-- **手機版沒有測試過。** 外掛沒有用 Node.js 或 Electron 的功能，所以沒有標成僅限桌面，但開發與檢查只在桌面
-  做。
+- **只在 macOS 與 Obsidian 1.13.7 測試過。** Windows、Linux、手機與較舊的 Obsidian（1.8.7 起可以安裝）都還沒
+  試過。外掛沒有用 Node.js 或 Electron 的功能，所以沒有標成僅限桌面。歡迎回報在其他系統上的情況。
 - **筆記嵌入用到 Obsidian 沒有公開的部分**（`app.embedRegistry`，Obsidian 自己用它做 PDF 嵌入）。日後
   Obsidian 改了，筆記裡的投影片會不顯示；打開與編輯簡報不受影響。
 - **同一種副檔名只能有一個外掛處理。** 如果另一個已啟用的外掛也處理 `.deck`，DeckJSON 載入時會接手並通知
@@ -276,4 +283,5 @@ Obsidian 的按鍵照常。
 
 ## 授權
 
-GPL-3.0-or-later，見 [LICENSE](LICENSE)。內含的第三方套件與授權見上面的 Third-party software。
+GPL-3.0-or-later，見 [LICENSE](LICENSE)。內含的第三方套件見上面的 Third-party software，授權全文在
+[THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) 與 `main.js` 的結尾。
