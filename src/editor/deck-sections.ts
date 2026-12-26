@@ -8,6 +8,7 @@ import { FOOTER_PT, STAGE_H, STAGE_W, ZONE_POS, footerOf, type FooterKey } from 
 import { mdOptsOf } from "../core/model/text";
 import { DATE_DEF, PAGENUM_DEF } from "../core/model/constants";
 import { MAX_ZONES } from "../core/model/profile";
+import { str } from "../core/model/util";
 import { button, check, note, numBox, row, sec, swatchBtn, textBox, type Ctx } from "./deck-widgets";
 import { setSign } from "./dom";
 
@@ -76,7 +77,8 @@ export function footerSection(c: Ctx, key: FooterKey): HTMLElement {
 export function infoSection(c: Ctx): HTMLElement {
 	const box = (key: "author" | "company" | "subject", label: string, ph?: string) =>
 		row(c, label, textBox(c, "deck-info", c.deck[key] ?? "", { "data-key": key, ...(ph ? { placeholder: c.t(ph) } : {}) }, "寫入 docProps（Finder／PowerPoint「資訊」看得到）"));
-	return sec(c, "info", "檔案資訊", [box("author", "作者", "填入 pptx 檔案屬性"), box("company", "公司"), box("subject", "主旨"), note(c, c.t("留空的欄位不會寫進檔案屬性。"))]);
+	const title = row(c, "標題", textBox(c, "deck-info", str(c.deck.title), { "data-key": "title" }, "寫入 docProps（Finder／PowerPoint「資訊」看得到），也是快照的檔名"));
+	return sec(c, "info", "檔案資訊", [title, box("author", "作者", "填入 pptx 檔案屬性"), box("company", "公司"), box("subject", "主旨"), note(c, c.t("留空的欄位不會寫進檔案屬性。"))]);
 }
 
 export function markdownSection(c: Ctx): HTMLElement {

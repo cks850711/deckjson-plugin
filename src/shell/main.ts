@@ -7,6 +7,7 @@ import { DrawQueue } from "./draw-queue";
 import { dialogStringsFor } from "./dialog-i18n";
 import { createKit } from "./kit";
 import { startLeftovers } from "./leftover-host";
+import { registerNewDeck } from "./new-deck";
 import { DeckTabs, interceptOpens } from "./one-tab";
 import { releaseStyles } from "./release-styles";
 import { SettingsStore } from "./settings";
@@ -49,6 +50,7 @@ export default class DeckJsonPlugin extends Plugin {
 		this.app.workspace.onLayoutReady(() => tabs.sweep());
 		registerDeckView(this, { FileView, Scope, getLanguage, settings, kit, docs: { copies, timers }, tabs, claimsExtension: true });
 		registerExportCommand(this, { FileView, kit }, VIEW_TYPE_DECK);
+		registerNewDeck(this, { kit, settings, win: window });
 		startLeftovers(this, kit, recoveryDir, copies);
 		claimDeckFiles(this, {
 			ext: DECK_EXT,

@@ -138,6 +138,21 @@ describe("K37 file properties", () => {
 		expect(deckOf(h)).toMatchObject({ company: "ACME", subject: "Review" });
 	});
 
+	it("K71 the title can be changed here; an empty one becomes the untitled name, and both can be undone", async () => {
+		const h = await open();
+		await openDialog(h);
+		const before = deckOf(h).title;
+		expect(valueOf(h, "deck-info", ["data-key", "title"])).toBe(before);
+		await enter(h, "deck-info", "  Street trees  ", ["data-key", "title"]);
+		expect(deckOf(h).title).toBe("Street trees");
+		await enter(h, "deck-info", " ", ["data-key", "title"]);
+		expect(deckOf(h).title).toBe("未命名簡報");
+		await undo(h);
+		expect(deckOf(h).title).toBe("Street trees");
+		await undo(h);
+		expect(deckOf(h).title).toBe(before);
+	});
+
 	it("K37 every file property can be undone (the reference could not undo these)", async () => {
 		const h = await open();
 		await openDialog(h);

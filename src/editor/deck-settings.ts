@@ -34,7 +34,7 @@ export const deckSettingsOpen = (ed: EditorInstance): boolean => {
 /** What a body drawn from the deck depends on; a different key means the body is out of date. */
 const settingsKey = (ed: EditorInstance): string => {
 	const d = ed.deck;
-	return JSON.stringify([d.stage, d.zones, d.fonts, d.lang, d.author, d.company, d.subject, d.pageNum, d.date, d.markdown, d.fontMode, d.master?.on, d.master?.flatten, d.profileName, ed.masterEdit]);
+	return JSON.stringify([d.stage, d.zones, d.fonts, d.lang, d.title, d.author, d.company, d.subject, d.pageNum, d.date, d.markdown, d.fontMode, d.master?.on, d.master?.flatten, d.profileName, ed.masterEdit]);
 };
 
 function placePalette(ed: EditorInstance, ui: DeckUi): void {

@@ -67,6 +67,11 @@ export interface DialogStrings {
 	leftoverUnreadable(path: string, at?: string): string;
 	/** Name of the command and the header button that export the deck as a PowerPoint file (F07). */
 	exportCommand: string;
+	/** Name of the command and the folder menu item that make a new deck (F10). */
+	newDeckCommand: string;
+	newDeckFailed(why: string): string;
+	/** The deck was made at `path` but its tab could not be opened. */
+	newDeckNotOpened(path: string, why: string): string;
 	/** Another plugin had the `.deck` files (tabs and embeds); this plugin took them over (T06). */
 	takenOver: string;
 	/** The file was written to `path`; when something could not be written as it is, a second line says how many places. */
@@ -168,6 +173,9 @@ const EN: DialogStrings = {
 	leftoverRecovered: (path) => `Saved the kept changes as “${path}”${topLevel(path, " (top level of the vault)")}.`,
 	leftoverUnreadable: (path, at) => `The unsaved copy kept for “${path}” cannot be read and was skipped.${at ? ` It was not deleted: “${at}”.` : ""}`,
 	exportCommand: "Export to PowerPoint",
+	newDeckCommand: "New deck",
+	newDeckFailed: (why) => `Could not make a new deck: ${why}`,
+	newDeckNotOpened: (path, why) => `Made “${path}”, but could not open it: ${why}`,
 	takenOver: "DeckJSON now opens and embeds .deck files, which another plugin handled before. They go back to that plugin if this one is disabled.",
 	exported: (path, d, links = 0) => {
 		const parts = [
@@ -252,6 +260,9 @@ const ZH: DialogStrings = {
 	leftoverRecovered: (path) => `已把留著的改動另存成「${path}」${topLevel(path, "（庫的最上層）")}。`,
 	leftoverUnreadable: (path, at) => `「${path}」留下的未存副本讀不出來，已略過。${at ? `副本沒有刪除：「${at}」。` : ""}`,
 	exportCommand: "匯出為 PowerPoint",
+	newDeckCommand: "新增簡報",
+	newDeckFailed: (why) => `無法新增簡報：${why}`,
+	newDeckNotOpened: (path, why) => `已新增「${path}」，但打不開：${why}`,
 	takenOver: "DeckJSON 現在負責開啟與嵌入 .deck 檔，原本是另一個外掛在處理。停用本外掛時會還給對方。",
 	exported: (path, d, links = 0) => {
 		const parts = [

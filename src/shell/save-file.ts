@@ -12,7 +12,7 @@
  *     tiresome, and a number loses nothing. The few moments between looking and writing are covered
  *     too: when the write fails because the name was taken meanwhile, the next number is tried.
  *  3. A refusal comes back as a SaveProblem the caller can word, before anything is created. */
-import { resolveExportFolder, writeIntoFolder, type FolderProblem, type VaultPort } from "./export-folder";
+import { resolveExportFolder, writeIntoFolder, type FolderPlan, type FolderProblem, type VaultPort } from "./export-folder";
 import type { ExportLocation } from "./settings";
 
 /** What the writer needs from the vault. */
@@ -78,25 +78,33 @@ function freeName(port: VaultPort, folder: string, name: string): string {
 
 const MOST_TRIES = 10;
 
+/** Writes `data` as a new file `name` into the folder `find` gives (asked again for each try); returns the path it got,
+ *  numbered when the name was taken. Throws what `find` throws and the vault's own error when the write fails. */
+export async function createNumbered(port: VaultPort, find: () => Promise<FolderPlan>, name: string, data: ArrayBuffer): Promise<string> {
+	for (let attempt = 1; ; attempt++) {
+		const plan = await find();
+		const dir = plan.missing.reduce(join, plan.existing);
+		const unique = freeName(port, dir, name);
+		try {
+			return await writeIntoFolder(port, plan, unique, data);
+		} catch (e) {
+			/* Taken between the look and the write: the next number. Anything else is the caller's to hear. */
+			const lost = port.children(dir).some((k) => k.name.toLowerCase() === unique.toLowerCase());
+			if (!lost || attempt >= MOST_TRIES) throw e;
+		}
+	}
+}
+
 /** Writes `data` as `name` into the folder `where` says; returns the path it got (numbered when the name was taken).
  *  Throws a SaveProblem when the setting or the name cannot be used, and the vault's own error when the write fails
  *  (no empty folder is left behind then). */
 export async function saveIntoVault(vault: SaveVault, where: SaveWhere, name: string, data: ArrayBuffer): Promise<string> {
 	const safe = safeSaveName(name);
 	const folder = await folderFor(vault, where, safe);
-	for (let attempt = 1; ; attempt++) {
+	const find = async (): Promise<FolderPlan> => {
 		const found = await resolveExportFolder(vault.port, folder, vault.configDir);
-		if (!found.ok) {
-			throw new SaveProblem(found.notAFolder !== undefined ? { kind: "notAFolder", path: found.notAFolder } : { kind: "folder", problem: found.problem ?? { code: "outside" } });
-		}
-		const dir = found.missing.reduce(join, found.existing);
-		const unique = freeName(vault.port, dir, safe);
-		try {
-			return await writeIntoFolder(vault.port, found, unique, data);
-		} catch (e) {
-			/* Taken between the look and the write: the next number. Anything else is the caller's to hear. */
-			const lost = vault.port.children(dir).some((k) => k.name.toLowerCase() === unique.toLowerCase());
-			if (!lost || attempt >= MOST_TRIES) throw e;
-		}
-	}
+		if (found.ok) return found;
+		throw new SaveProblem(found.notAFolder !== undefined ? { kind: "notAFolder", path: found.notAFolder } : { kind: "folder", problem: found.problem ?? { code: "outside" } });
+	};
+	return createNumbered(vault.port, find, safe, data);
 }

@@ -15,13 +15,14 @@ import { button, note, row, sec, type Ctx } from "./deck-widgets";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 
-/** What a profile's missing or invalid parts fall back to: the browser's language when it is a tag, else the interface's. */
-export function profileEnv(ed: EditorInstance): ProfileDefaults {
-	const nav = ed.win.navigator.language;
-	const lang = isLangTag(nav) ? nav : ed.envLang && isLangTag(ed.envLang) ? ed.envLang : FALLBACK_LANG;
-	const d = labelsFor(ed.envLang ?? lang).defaults;
-	return { eaFont: ed.defaults.eaFont, lang, untitledProfile: d.untitledProfile, zone: d.zone, defaultProfile: d.defaultProfile };
+/** What a profile's missing or invalid parts fall back to: the browser's language (`nav`) when it is a tag, else the interface's (`ui`). */
+export function profileDefaults(nav: string, ui: string | undefined, eaFont: string): ProfileDefaults {
+	const lang = isLangTag(nav) ? nav : ui && isLangTag(ui) ? ui : FALLBACK_LANG;
+	const d = labelsFor(ui ?? lang).defaults;
+	return { eaFont, lang, untitledProfile: d.untitledProfile, zone: d.zone, defaultProfile: d.defaultProfile };
 }
+
+export const profileEnv = (ed: EditorInstance): ProfileDefaults => profileDefaults(ed.win.navigator.language, ed.envLang, ed.defaults.eaFont);
 
 export function profileSection(c: Ctx, remembered: boolean): HTMLElement {
 	const name = c.deck.profileName || profileEnv(c.ed).defaultProfile;

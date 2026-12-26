@@ -5,9 +5,10 @@
 import { dateText } from "../core/model/constants";
 import {
 	addZone, deleteZone, renameZone, setDateFmt, setDateText, setFont, setFontMode, setFooterColor, setFooterOn, setFooterPos, setFooterSize, setFooterSkip, setInfo, setLang, setMdHighlight, setMdSyntax,
-	setMasterFlatten, setMasterOn, setStageHeight, setStagePreset, setStageWidth, setZoneField, typedNumber, type FooterKey, type InfoKey, type ZoneField,
+	setMasterFlatten, setMasterOn, setTitle, setStageHeight, setStagePreset, setStageWidth, setZoneField, typedNumber, type FooterKey, type InfoKey, type ZoneField,
 } from "../core/model/deck-settings";
 import type { FooterPos, Fonts, MarkdownSyntax } from "../core/model/types";
+import { labelsFor } from "../core/render/labels";
 import { clearDefault, exportProfile, loadProfile, rememberDefault } from "./deck-profile";
 import { edit, type DeckUi } from "./deck-edit";
 import type { EditorInstance } from "./instance";
@@ -81,7 +82,10 @@ const CHANGES = new Map<string, Change>([
 		return false;
 	})],
 	/* The box keeps what was typed (the reference does too); the deck holds it trimmed. */
-	["deck-info", (ed, ui, n) => edit(ed, ui, (d) => void setInfo(d, (n.dataset.key ?? "author") as InfoKey, n.value), false)],
+	["deck-info", (ed, ui, n) => edit(ed, ui, (d) => {
+		if (n.dataset.key === "title") setTitle(d, n.value, labelsFor(ed.envLang ?? d.lang).defaults.untitled);
+		else setInfo(d, (n.dataset.key ?? "author") as InfoKey, n.value);
+	}, false)],
 	["deck-hf-on", (ed, ui, n) => edit(ed, ui, (d) => void setFooterOn(d, footerKey(n.dataset.hf), (n as HTMLInputElement).checked))],
 	["deck-hf-size", (ed, ui, n) => edit(ed, ui, (d) => void setFooterSize(d, footerKey(n.dataset.hf), num(n)))],
 	["deck-hf-skip", (ed, ui, n) => edit(ed, ui, (d) => void setFooterSkip(d, footerKey(n.dataset.hf), (n as HTMLInputElement).checked))],

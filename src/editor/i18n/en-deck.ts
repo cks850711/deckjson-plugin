@@ -38,6 +38,7 @@ export const EN_DECK: LanguagePack = {
 	"畫布上的{0}只是預覽，點不到也選不起來，匯出時是 PowerPoint 原生的佔位符。": "The {0} on the canvas is only a preview and cannot be clicked or selected; on export it is a native PowerPoint placeholder.",
 	"切到「母版繼承」之後，位置與字級會改由目的端母版的頁尾決定；畫布上顯示的，是這個檔自己打開時的位置與字級（字體會改用 PowerPoint 的預設字體）。": "With “Inherit from master”, the position and size come from the footer of the master it is pasted onto; the canvas shows the position and size this file has when opened by itself (the fonts change to PowerPoint’s default ones).",
 	"寫入 docProps（Finder／PowerPoint「資訊」看得到）": "Written to docProps (shown in Finder and PowerPoint “Info”)",
+	"寫入 docProps（Finder／PowerPoint「資訊」看得到），也是快照的檔名": "Written to docProps (shown in Finder and PowerPoint “Info”), and the file name of snapshots",
 	"檔案資訊": "File info",
 	"作者": "Author",
 	"填入 pptx 檔案屬性": "Goes into the pptx file properties",

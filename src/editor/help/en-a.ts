@@ -2,6 +2,12 @@
  * shapes the sanitizer allows; no backtick and no dollar-brace inside. */
 export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4>
       <p>A <b>slide editor</b> for designing decks together with an AI: a deck is a <code>.deck</code> file in your vault, and opening it from Obsidian's file list edits it in a tab. Place text, tables, images, shapes, ECharts charts and videos on a canvas and export a <b>native PPTX</b>, with positions, sizes and formatting carried over faithfully. Fonts come from what is installed on your machine; no web fonts are downloaded.</p>
+      <h4>Making a new deck</h4>
+      <ul>
+        <li>In Obsidian's file list, right-click a folder and choose <b>New deck</b>; or run “New deck” from the command palette, which puts it where Obsidian puts new notes. You get one blank slide, already open. A name that is taken gets a number; nothing is overwritten.</li>
+        <li>It starts with the size, reserved zones, fonts and language you kept with “Set as default for new decks” in the deck settings; without that, 16:9.</li>
+        <li>Rename the file in the file list, like a note. The <b>title</b> inside the deck is set in deck settings under “File info”; snapshots are named after it.</li>
+      </ul>
       <h4>What's on screen</h4>
       <div data-fig="ui-layout"></div>
       <ul>

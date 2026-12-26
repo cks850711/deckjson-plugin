@@ -71,6 +71,11 @@ export function setInfo(deck: Deck, key: InfoKey, typed: string): void {
 	else delete deck[key];
 }
 
+/** The deck's title; it is never empty, so an emptied one becomes `untitled`. */
+export function setTitle(deck: Deck, typed: string, untitled: string): void {
+	deck.title = typed.trim() || untitled;
+}
+
 export function setFontMode(deck: Deck, mode: string): void {
 	deck.fontMode = mode === "inherit" ? "inherit" : "locked";
 }

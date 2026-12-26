@@ -2,6 +2,12 @@
  * shapes the sanitizer allows; no backtick and no dollar-brace inside. */
 export const HELP_ZH_A = String.raw`      <h4 data-tab="入門">這是什麼</h4>
       <p>人與 AI 協作設計簡報的<b>簡報編輯器</b>：簡報是 vault 裡的 <code>.deck</code> 檔，在 Obsidian 的檔案列表點開它，就在分頁裡編輯。在畫布上擺文字、表格、圖片、形狀、ECharts 圖表與影片，匯出<b>原生 PPTX</b>，位置、大小與格式如實呈現。字體用的是你電腦上已經安裝的，不下載網路字體。</p>
+      <h4>新增一份簡報</h4>
+      <ul>
+        <li>在 Obsidian 的檔案列表對資料夾按右鍵，選<b>「新增簡報」</b>；或在指令面板執行「新增簡報」，會放在 Obsidian 放新筆記的地方。新簡報是一頁空白，直接打開。撞名時加號碼，不會覆蓋。</li>
+        <li>新簡報沿用你在全簡報設定按「設為新簡報預設」記住的尺寸、預留區、字體與語言；沒設過就是 16:9。</li>
+        <li>檔名在檔案列表改，和筆記一樣。簡報裡的<b>標題</b>在全簡報設定的「檔案資訊」改，快照的檔名用的是它。</li>
+      </ul>
       <h4>畫面上有什麼</h4>
       <div data-fig="ui-layout"></div>
       <ul>

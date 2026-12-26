@@ -12,6 +12,12 @@ slide, templates, snapshots and undo.
 
 ## What it does
 
+### Make a new deck
+
+Right-click a folder in the file explorer and choose **New deck**, or run the command **New deck**,
+which puts it where Obsidian puts new notes. You get one blank slide with the settings you kept as the
+default for new decks, already open. A name already taken gets a number.
+
 ### Open and edit `.deck` files
 
 Click a `.deck` file in the file explorer and it opens in a tab with the slide editor. You can drag
@@ -105,7 +111,7 @@ A `.deck` file from someone else is treated as data, never as code:
 - **Files outside the vault:** only the ones you choose. Commands such as inserting a picture or
   importing a map open the system's file window, and the plugin reads that one file. It never
   looks at other places.
-- **Files it writes:** `.deck` files you save, `.pptx` and snapshot files you export (inside the
+- **Files it writes:** `.deck` files you make or save, `.pptx` and snapshot files you export (inside the
   vault, in the folder set above), and its own `data.json` and `recovery/` folder in
   `<vault>/.obsidian/plugins/deckjson/`.
 
@@ -177,6 +183,11 @@ GPL-3.0-or-later. See [LICENSE](LICENSE).
 
 ## 功能
 
+### 新增簡報
+
+在檔案總管對資料夾按右鍵選「新增簡報」，或執行指令「新增簡報」（放在 Obsidian 放新筆記的地方）。會得到一頁
+空白的簡報並直接打開，沿用你記住的新簡報預設；名稱重複就加號碼。
+
 ### 打開與編輯 `.deck`
 
 在檔案總管點 `.deck` 檔，會在分頁裡以投影片編輯器打開。分頁可以拖成獨立視窗。
@@ -238,7 +249,7 @@ Obsidian 的按鍵照常。
 - **網路：** 完全不連網，沒有遙測、帳號、付費或廣告。投影片上的連結外掛不會自己去抓。
 - **vault 以外的檔案：** 只有你自己選的。插入圖片、匯入地圖等會開系統的選檔視窗，外掛只讀那一個檔，不會
   去看其他地方。
-- **會寫的檔：** 你存檔的 `.deck`、匯出的 `.pptx` 與快照（在 vault 內、上面設定的資料夾），以及外掛資料夾
+- **會寫的檔：** 你新增或存檔的 `.deck`、匯出的 `.pptx` 與快照（在 vault 內、上面設定的資料夾），以及外掛資料夾
   `<vault>/.obsidian/plugins/deckjson/` 裡自己的 `data.json` 與 `recovery/`。
 
 ## 已知限制
