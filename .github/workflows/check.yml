@@ -18,7 +18,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run check
+      # The hosted machine has two slow cores (check:ci gives the tests more time) and no xmllint.
+      - run: sudo apt-get update && sudo apt-get install -y libxml2-utils
+      - run: npm run check:ci
       # The community directory builds the repository again and compares: two builds must be equal.
       - name: Build again and compare
         run: |

@@ -13,6 +13,7 @@
     "build:browser": "node scripts/build-browser.mjs",
     "dev": "node esbuild.config.mjs --watch",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "check:ci": "npm run lint && npm run typecheck && npm test -- --maxWorkers=2 --testTimeout=30000 && npm run build",
     "mutate": "stryker run",
     "version": "node scripts/version-bump.mjs"
   },

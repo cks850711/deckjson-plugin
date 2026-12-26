@@ -159,6 +159,8 @@ describe("shape gallery", () => {
 		for (const k of keys) {
 			click(role(root, "add-shape"));
 			click(roles(root, "shape-option").find((o) => o.dataset.shape === k) as HTMLElement);
+			// Without a turn in between nothing of the galleries is freed: 2.4 GB at the end instead of 60 MB
+			await new Promise((r) => setTimeout(r, 0));
 		}
 		expect(ed.elements()).toHaveLength(1 + 183);
 		expect(ed.elements().slice(1).map((e) => (e as unknown as { shape: string }).shape)).toEqual(keys);

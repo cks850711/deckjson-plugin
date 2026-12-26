@@ -36,8 +36,12 @@ const openPage = async (s: Shell, i: number) => {
 };
 const press = async (s: Shell, what: string, answer = true) => {
 	s.answers.push(answer);
+	const was = s.asked.length + s.told.length;
 	click(role(s.root, "batch-recode", ["data-batch", what]));
 	await wait(120);
+	// A slow machine is still working the pictures out: wait for the question or the notice
+	for (let i = 0; i < 500 && s.ed.services.confirm && s.asked.length + s.told.length === was; i++) await wait(10);
+	await wait(20);
 };
 const sum = (urls: string[]) => urls.reduce((a, u) => a + dataUrlBytes(u), 0);
 

@@ -11,6 +11,7 @@ import { exportPptx } from "../../src/core/export/pptx";
 import { installFakeCanvas } from "./render-dom";
 installFakeCanvas();
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+execFileSync("xmllint", ["--version"], { stdio: "pipe" }); // missing: say so, instead of calling every part malformed
 const dir = mkdtempSync(join(tmpdir(), "djp-repro-"));
 async function parts(deck: unknown): Promise<Record<string, string>> {
   const z = await JSZip.loadAsync((await exportPptx(deck, { doc: document, lang: "en" })).bytes);

@@ -37,6 +37,7 @@ describe("3b-B2 REVIEW typed cell text and a late picture insert", () => {
 		for (const ch of "ZZZ") { typeAtCaret(ch); input(block); }
 		give(fileOf(pic(400, 300)));
 		await wait(100);
+		for (let i = 0; i < 300 && !ed.elements().some((e) => e.type === "image"); i++) await wait(10);
 		const now = editRoot(root);
 		if (now) key(now, "Escape");
 		await wait(50);

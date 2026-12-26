@@ -105,6 +105,7 @@ describe("F06 closing a pop-out window with unsaved edits", () => {
 		await closeWindow(w, first);
 		expect(FakeModal.made).toHaveLength(0);
 		expect(gone(w, first)).toBe(true);
+		await until(() => w.copies.kept.has("a.deck"));
 		expect(w.copies.kept.has("a.deck")).toBe(true);
 		const second = w.workspace.tab();
 		w.workspace.setActiveLeaf(second);
