@@ -16,15 +16,15 @@ import { vendorPatchesPlugin } from "../../scripts/vendor-patches.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (f: string) => readFileSync(join(root, f), "utf8");
 
-describe("Release text: the first line of main.js", () => {
-	it("names only the version in a release build, whatever the commit and the time", () => {
+describe("W16 release text: the first line of main.js", () => {
+	it("W16 names only the version in a release build, whatever the commit and the time", () => {
 		expect(buildBanner({ version: "1.2.3" })).toBe("/*! DeckJSON plugin 1.2.3 */");
 	});
-	it("adds the commit and the time in a build that goes into a vault", () => {
+	it("W16 adds the commit and the time in a build that goes into a vault", () => {
 		const at = { commit: "abc1234-dirty", time: new Date("2026-01-02T03:04:05Z") };
 		expect(buildBanner({ version: "1.2.3", installed: at })).toBe("/*! DeckJSON plugin 1.2.3 (abc1234-dirty), built 2026-01-02T03:04Z */");
 	});
-	it("is what esbuild.config.mjs uses, with the commit and time only when a vault is set", () => {
+	it("W16 is what esbuild.config.mjs uses, with the commit and time only when a vault is set", () => {
 		const config = read("esbuild.config.mjs");
 		expect(config).toMatch(/installed: root \? \{ commit: commitOf\(here\), time: new Date\(\) \} : undefined/);
 		expect(config.match(/new Date\(/g)).toHaveLength(1);
@@ -32,18 +32,18 @@ describe("Release text: the first line of main.js", () => {
 	});
 });
 
-describe("Release text: third-party notices", () => {
-	it("the committed file is what the installed packages say", () => {
+describe("W16 release text: third-party notices", () => {
+	it("W16 the committed file is what the installed packages say", () => {
 		expect(read("THIRD_PARTY_NOTICES.txt")).toBe(noticesText(root));
 	});
-	it("carries the copyright line and the full license of each package", () => {
+	it("W16 carries the copyright line and the full license of each package", () => {
 		const text = noticesText(root);
 		for (const line of ["Stuart Knightley", "Vitaly Puzrin", "Brent Ely", "Khan Academy", "Baidu Inc.", "Mike Bostock"]) expect(text).toContain(line);
 		expect(text.match(/Permission is hereby granted, free of charge/g)?.length).toBe(4);
 		expect(text).toContain("TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION");
 		expect(text).toContain("Apache POI");
 	});
-	it("covers every package that ends up in main.js", async () => {
+	it("W16 covers every package that ends up in main.js", async () => {
 		const result = await esbuild.build({
 			entryPoints: [join(root, "src/shell/main.ts")],
 			bundle: true,
@@ -59,7 +59,7 @@ describe("Release text: third-party notices", () => {
 		expect(shipped.size).toBeGreaterThan(3);
 		for (const name of shipped) expect(NOTICE_PACKAGES).toContain(name);
 	}, 30000);
-	it("fits in one comment and does not trip the bundle scan", () => {
+	it("W16 fits in one comment and does not trip the bundle scan", () => {
 		const comment = noticesComment(root);
 		expect(comment.startsWith("/*!")).toBe(true);
 		expect(comment.indexOf("*/")).toBe(comment.length - 2);
