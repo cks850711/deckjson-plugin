@@ -36,6 +36,17 @@ export function keepPanelInFrame(ed: EditorInstance, panel: HTMLElement): void {
 	placeAt(ed, panel, r, { w: r.width, h: r.height });
 }
 
+/** Puts the top of a panel that was never dragged just under `bar`, however many rows the bar takes, and
+ *  ends it inside its frame (K81). Nothing is done when there is no layout to measure. */
+export function dockBelow(ed: EditorInstance, panel: HTMLElement, bar: HTMLElement): void {
+	const frame = frameOf(ed, panel.parentElement ?? ed.root);
+	const r = bar.getBoundingClientRect();
+	if (r.height <= 0) return;
+	const top = Math.round(r.bottom - frame.top) + 8;
+	panel.style.top = `${String(top)}px`;
+	panel.style.maxHeight = `${String(Math.max(0, frame.h - top - 8))}px`;
+}
+
 /** Lets `head` drag `panel`. A press on a button in the title bar is not a drag. */
 export function attachPanelDrag(ed: EditorInstance, head: HTMLElement, panel: HTMLElement, movedClass: string): void {
 	let drag: { id: number; dx: number; dy: number; w: number; h: number } | null = null;
