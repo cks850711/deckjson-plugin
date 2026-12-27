@@ -331,7 +331,7 @@ function resizeMove(ed: EditorInstance, d: Extract<DragState, { type: "resize" |
 		const el = els.find((x) => x.id === id);
 		if (!el) continue;
 		Object.assign(el, patch);
-		if (d.type === "resize" && d.fix) cropFrameMoved(el, d.fix);
+		if (d.type === "resize" && d.fix) cropFrameMoved(el, d.orig, d.dir, d.fix);
 		touched.push(el);
 	}
 	d.moved = true;

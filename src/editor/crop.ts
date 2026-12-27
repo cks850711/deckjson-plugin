@@ -1,14 +1,17 @@
 /* Crop mode of a picture (K34). A double-click on a picture, or the panel's Crop button, starts it; the
  * whole picture is then shown faded with a bright window on the frame. Dragging inside the window
- * reframes the picture, the wheel zooms, and pulling a corner of the frame moves only the window (the
- * picture stays where it was drawn). Enter, Escape, the panel button and a press outside the picture
+ * reframes the picture, the wheel zooms, and pulling a corner or a side (K79) of the frame moves only the
+ * window (the picture stays where it was drawn). Enter, Escape, the panel button and a press outside the picture
  * all just end it: every change was written as it was made, and taking one back is Undo.
  *
  * The rules (view, limits, edges) are in core/model/crop.ts. The crop-mode state is the id of the
  * picture, kept per instance; it is not part of the deck. The aids on the drawn picture (the faded
  * copy, the bright window, the thirds) are added after each draw by drawCrop(). */
 import { cropOfView, cropView, fixedFrameCrop, pannedView, setCrop, zoomedView, type CropView, type ImageFix } from "../core/model/crop";
+import { pullCropEdges } from "../core/model/crop-pull";
 import { normCrop } from "../core/model/normalize-media";
+import type { ResizableElement } from "../core/model/resize";
+import type { HandleDir } from "../core/model/selection";
 import { cropOf, imgGeom } from "../core/render/media";
 import type { ImageElement, PageElement } from "../core/model/types";
 import { h } from "./dom";
@@ -67,10 +70,18 @@ export function cropFix(ed: EditorInstance, el: PageElement): ImageFix | null {
 	return { ix: el.x + g.left, iy: el.y + g.top, dw: g.dw, dh: g.dh };
 }
 
-/** After a handle moved the frame: the picture stays, so the crop and the frame follow from where it is. */
-export function cropFrameMoved(el: PageElement, fix: ImageFix): void {
+/** After the handle `dir` moved the frame of `el`, which was `before` when it was pressed: the picture stays, so the crop
+ *  and the frame follow from where it is. `fix` knows nothing of a turn or a flip, and a side alone must not touch
+ *  the other sides, so only the corners of an upright picture go by it. */
+export function cropFrameMoved(el: PageElement, before: ResizableElement, dir: HandleDir, fix: ImageFix): void {
 	if (!isImage(el)) return;
-	const r = fixedFrameCrop({ x: el.x, y: el.y, w: el.w, h: el.h }, fix);
+	const orig = before as ImageElement;
+	const rot = Number(orig.rot) || 0;
+	const upright = !rot && !orig.flipH && !orig.flipV;
+	const { x, y, w, h: tall } = el;
+	const r = upright && dir.length === 2
+		? fixedFrameCrop({ x, y, w, h: tall }, fix)
+		: pullCropEdges({ x: orig.x, y: orig.y, w: orig.w, h: orig.h, rot, flipH: !!orig.flipH, flipV: !!orig.flipV, crop: cropOf(orig) }, dir, { w, h: tall });
 	Object.assign(el, r.frame);
 	setCrop(el, r.crop);
 }

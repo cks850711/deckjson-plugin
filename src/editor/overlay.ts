@@ -4,11 +4,11 @@
  * implementation's stylesheet (editor.css), because the comparison measures the box's outer edge and
  * every handle's centre. */
 import { adjDotPoints } from "../core/model/handle-drag";
-import { groupBBox, handleSpec, type Box } from "../core/model/selection";
+import { BOX_DIRS, groupBBox, handleSpec, type Box } from "../core/model/selection";
 import { lineEnds } from "../core/model/shapes";
 import { isTableEl } from "../core/model/table-structure";
 import type { PageElement } from "../core/model/types";
-import { drawCrop } from "./crop";
+import { cropId, drawCrop } from "./crop";
 import { drawDeckAids } from "./deck-aids";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
@@ -79,7 +79,9 @@ export function drawSelection(ed: EditorInstance): void {
 	} else {
 		singleBox(ed, box, first, spec.kind === "line");
 	}
-	for (const dir of spec.dirs) box.appendChild(handle(ed.doc, spec.kind === "group" ? { "data-dir": dir, "data-group": "1" } : { "data-dir": dir }));
+	/* A picture is resized by its corners, for its ratio; the frame it is cropped with has sides to pull as well (K79). */
+	const dirs = sel.length === 1 && cropId(ed) === first.id ? BOX_DIRS : spec.dirs;
+	for (const dir of dirs) box.appendChild(handle(ed.doc, spec.kind === "group" ? { "data-dir": dir, "data-group": "1" } : { "data-dir": dir }));
 	overlay.appendChild(box);
 }
 

@@ -36,7 +36,7 @@ export const HELP_EN_B = String.raw`      <h4 data-tab="Custom geometry">Custom 
         <li>The default is <b>“Fit”</b> — the whole image fits in the frame, always proportional.</li>
         <li><b>Double-click the image</b> (or press “Crop…”) to enter crop mode: <b>drag</b> to reframe, <b>scroll</b> to zoom, <b><kbd>Enter</kbd></b> to finish.</li>
         <li>The cropped-away part <b>is dimmed rather than hidden</b>, so you can see what you're throwing out.</li>
-        <li>In crop mode, <b>pulling the frame only moves the crop window; the image stays pinned</b>, as in PowerPoint.</li>
+        <li>In crop mode, <b>pulling the frame only moves the crop window; the image stays pinned</b>, as in PowerPoint. The handle <b>in the middle of a side</b> crops that side only; a corner crops two sides at once.</li>
         <li>You <b>can drag the image past the frame to leave blank space</b>, for margins on one side or all around. At least a tenth always overlaps, so you never end up with an empty frame and no image in sight.</li>
         <li><b>The cropped part is only hidden; the full original stays in the file</b>, and “Fit” brings it back anytime. There's also a <b>circle crop</b>.</li>
         <li>The framing is stored as ratios for the four sides and exports as PowerPoint's own crop, which you can keep adjusting there.</li>

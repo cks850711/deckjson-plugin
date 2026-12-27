@@ -13,7 +13,8 @@ import type { Crop } from "./types";
 export const CROP_KEEP = 0.1;
 /** One notch of the wheel changes the window by this factor. */
 export const CROP_ZOOM = 1.08;
-const MIN_SPAN = 0.05;
+/** The window is never smaller than this share of the picture. */
+export const MIN_SPAN = 0.05;
 
 export interface CropView {
 	vw: number;
@@ -37,7 +38,7 @@ export interface Frame {
 	h: number;
 }
 
-const r5 = (n: number): number => +n.toFixed(5);
+export const r5 = (n: number): number => +n.toFixed(5);
 
 export function cropView(c: Crop): CropView {
 	const vw = 1 - c.l - c.r;
@@ -48,9 +49,12 @@ export function cropView(c: Crop): CropView {
 /** The edge that keeps at least CROP_KEEP of a window `span` wide on the picture. */
 const clampEdge = (v: number, span: number): number => Math.min(1 - span * CROP_KEEP, Math.max(span * CROP_KEEP - span, v));
 
-/** Four edges to store; none at all when every edge is (almost) zero. */
+/** Whether every edge is (almost) zero: the whole picture is shown. */
+export const isWhole = (c: Crop): boolean => Math.abs(c.l) < 1e-4 && Math.abs(c.t) < 1e-4 && Math.abs(c.r) < 1e-4 && Math.abs(c.b) < 1e-4;
+
+/** Four edges to store; none at all when the whole picture is shown. */
 function edges(l: number, t: number, r: number, b: number): Crop | null {
-	if (Math.abs(l) < 1e-4 && Math.abs(t) < 1e-4 && Math.abs(r) < 1e-4 && Math.abs(b) < 1e-4) return null;
+	if (isWhole({ l, t, r, b })) return null;
 	return { l: r5(l), t: r5(t), r: r5(r), b: r5(b) };
 }
 
