@@ -115,19 +115,14 @@ export function dedupeShapeIds(s: string): string {
 const AFTER_FONTS = /<a:(?:sym|hlinkClick|hlinkMouseOver|rtl|extLst)\b/;
 
 /** latin, ea and cs of text without a face of its own: the deck fonts, or theme slots in inherit mode. */
-function fontTags(latinFont: string, mode: string, F: Fonts): string {
+export function fontTags(latinFont: string, mode: string, F: Fonts): string {
 	if (mode === "inherit") return '<a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/>';
 	const lf = xmlAttr(latinFont);
 	return `<a:latin typeface="${lf}"/><a:ea typeface="${xmlAttr(F.ea)}"/><a:cs typeface="${lf}"/>`;
 }
 
-/* Fonts of a native chart part. The library writes one face per text and only as latin (the legend
-   also as cs), "Arial" when it is given none, so PowerPoint drew Chinese in its own default font.
-   None of those faces comes from the deck: all of them become the fonts text boxes get. */
-export function patchChartFonts(xml: string, mode: string, F: Fonts): string {
-	const tags = fontTags(F.latin, mode, F);
-	return xml.replace(/<a:latin\b[^>]*\/>(?:\s*<a:(?:ea|cs)\b[^>]*\/>)*/g, () => tags);
-}
+/** latin, ea and cs of text with a face of its own, which is attribute text already. */
+export const sameFace = (face: string): string => `<a:latin typeface="${face}"/><a:ea typeface="${face}"/><a:cs typeface="${face}"/>`;
 
 /* Fonts: every run property gets latin, ea and cs explicitly (runs are not split by script) and the
    deck language. Locked mode writes the deck fonts; inherit mode writes theme slot references, so a
@@ -148,7 +143,7 @@ export function patchFonts(xml: string, latinFont: string, mode: string, F: Font
 	// it before handing it over), so it is copied as it is
 	const pick = (inner: string): string => {
 		const m = /<a:latin typeface="([^"]+)"[^>]*\/>/.exec(inner);
-		return m ? `<a:latin typeface="${m[1]}"/><a:ea typeface="${m[1]}"/><a:cs typeface="${m[1]}"/>` : mk;
+		return m?.[1] ? sameFace(m[1]) : mk;
 	};
 	const s = xml.replace(/<a:(rPr|endParaRPr|defRPr)((?:\s+[-\w:]+="[^"]*")*)\s*>([\s\S]*?)<\/a:\1>/g, (_m, t: string, at: string, inner: string) => `<a:${t}${fixA(at)}>${place(inner)}</a:${t}>`);
 	return s.replace(/<a:(rPr|endParaRPr|defRPr)((?:\s+[-\w:]+="[^"]*")*)\s*\/>/g, (_m, t: string, at: string) => `<a:${t}${fixA(at)}>${mk}</a:${t}>`);

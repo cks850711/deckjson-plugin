@@ -5,6 +5,7 @@
  * language packs. */
 import { seriesList } from "../model/chart";
 import { isObj, own, str, type Rec } from "../model/util";
+import { chartFontOpts } from "./chart-fonts";
 import type { LineSeriesStyle } from "./chart-xml";
 import type { ExportLabels } from "./labels";
 import type { Opts } from "./runs";
@@ -100,6 +101,7 @@ function titleOpts(op: Rec): Opts {
 
 /* Everything that can be fixed is fixed: fonts and colors are not left to the target theme. */
 function commonOpts(op: Rec, ss: Rec[]): Opts {
+	const flat = !isCat(op.xAxis) && isCat(op.yAxis);
 	const legendOn = isObj(op.legend) && op.legend.show !== false;
 	const lg = rec(op.legend);
 	const lb0 = rec(ss[0]?.label);
@@ -110,9 +112,6 @@ function commonOpts(op: Rec, ss: Rec[]): Opts {
 		showLegend: legendOn,
 		legendPos: legendOn ? own(LEGEND_POS, ["top", "bottom", "left", "right"].find((k) => lg[k] !== null && lg[k] !== undefined && lg[k] !== "auto")) || "b" : "b",
 		chartColors: ss.map((s, i) => serColor(s) || CHART_PAL[i % CHART_PAL.length]),
-		// Without a face, size or color the library writes no text properties for the legend, so there
-		// is nothing to put a font in. The face is a placeholder: patchChartFonts() replaces every one
-		legendFontFace: "Arial",
 		showValue: ss.some((s) => isObj(s.label) && s.label.show),
 		dataLabelFontSize: lb0.fontSize,
 		dataLabelColor: nvHex(lb0.color) || undefined,
@@ -122,6 +121,7 @@ function commonOpts(op: Rec, ss: Rec[]): Opts {
 		...(Number(bw) > 0 ? { dataBorder: { pct: bw, color: nvHex(it0.borderColor) || "FFFFFF" } } : {}),
 		...(typeof op.backgroundColor === "string" && nvHex(op.backgroundColor) ? { chartArea: { fill: { color: nvHex(op.backgroundColor) } } } : {}),
 		...titleOpts(op),
+		...chartFontOpts(op, ss, rec(flat ? op.yAxis : op.xAxis), rec(flat ? op.xAxis : op.yAxis)),
 	};
 }
 

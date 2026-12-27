@@ -4,11 +4,11 @@
 import type JSZip from "jszip";
 import { px2emu, stagePresetOf } from "../model/constants";
 import type { Deck, PageElement } from "../model/types";
+import { patchChartFonts } from "./chart-fonts";
 import type { LineSeriesStyle } from "./chart-xml";
 import { injectHf } from "./footer";
 import type { MathEnv } from "./math";
 import { patchSlide } from "./slide";
-import { patchChartFonts } from "./xml";
 
 export interface PackageContext {
 	readonly deck: Deck;
