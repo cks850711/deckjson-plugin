@@ -238,8 +238,9 @@ function itemsToParas(items: readonly Item[], last: RunStyle | null, s: Paragrap
 	return out;
 }
 
-/** The edited text block -> paragraphs. `src` is the element's paragraphs when editing began. */
-export function parasFromDom(root: HTMLElement, src: readonly Paragraph[]): Paragraph[] {
+/** The edited text block -> paragraphs. `src` is the element's paragraphs when the block was drawn. `oneLeft` says that
+ *  a block without text is one paragraph, however many divs it has: right after a deletion over several paragraphs. */
+export function parasFromDom(root: HTMLElement, src: readonly Paragraph[], oneLeft = src.some((p) => paraLen(p) > 0)): Paragraph[] {
 	const styleOf: StyleOf = (k) => {
 		const [pi, ri] = k.split(":").map(Number);
 		const r = src[pi ?? -1]?.runs[ri ?? -1];
@@ -263,8 +264,8 @@ export function parasFromDom(root: HTMLElement, src: readonly Paragraph[]): Para
 		const s = src[0] ?? { runs: [] };
 		paras.push({ align: s.align || "left", runs: [{ ...runStyle(s.runs[0] ?? {}), text: "" }] });
 	}
-	/* Selecting all and deleting often leaves two empty divs: an all-empty block is one paragraph
-	   (empty lines between text are deliberate and stay). */
-	if (paras.length > 1 && paras.every((p) => !paraLen(p))) paras.length = 1;
+	/* Selecting all and deleting may leave two empty divs. Empty paragraphs the user made are deliberate and stay, with
+	   text between them or without any (K86). */
+	if (oneLeft && paras.length > 1 && paras.every((p) => !paraLen(p))) paras.length = 1;
 	return paras;
 }

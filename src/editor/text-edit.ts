@@ -36,6 +36,8 @@ export interface TextEdit {
 	src: Paragraph[];
 	/** The paragraphs the block shows, as JSON; when the element has others the block is out of date. */
 	shows?: string;
+	/** The last change deleted over several paragraphs: without text the block is one (parasFromDom). */
+	oneLeft?: boolean;
 	/** The undo step has been recorded (on the first change, so opening alone leaves none). */
 	pushed: boolean;
 	snap: Snapshot;
@@ -87,6 +89,7 @@ export function startTextEdit(ed: EditorInstance, el: PageElement): void {
 /** The block holds the text of `el` as it is now. */
 function filled(te: TextEdit, el: Editable, root: HTMLElement): void {
 	te.src = cloneJson(el.paras ?? []);
+	delete te.oneLeft;
 	te.shows = JSON.stringify(te.src);
 	/* K43: the caret may land in an empty paragraph (after Enter, or a box without text). */
 	styleEmptyParas(root, te.src);
@@ -210,13 +213,16 @@ function settle(ed: EditorInstance, te: TextEdit, root: HTMLElement): void {
 	setTextSel(ed, { p0: p, o0: 0, p1: p, o1: 0 });
 }
 
+/** The paragraphs that are in the block now. */
+export const readBlock = (te: TextEdit): Paragraph[] => (te.root ? parasFromDom(te.root, te.src, te.oneLeft) : []);
+
 /** Reads the text block back into the element's paragraphs (a no-op when nothing is edited). */
 export function sync(ed: EditorInstance): void {
 	const te = ed.textEdit;
 	const el = editEl(ed);
 	if (!te?.root || !el) return;
 	settle(ed, te, te.root);
-	el.paras = parasFromDom(te.root, te.src);
+	el.paras = readBlock(te);
 	te.shows = JSON.stringify(el.paras);
 	dropPlaceholders(te.root);
 	/* K43: a paragraph the browser has just emptied is typed into without a span around the text. */
@@ -266,6 +272,8 @@ export function modelEdit(ed: EditorInstance, fn: (paras: Paragraph[], sel: Text
 	if (!el?.paras) return;
 	const at = fn(el.paras, sel);
 	te.sel = { p0: at.p, o0: at.o, p1: at.p, o1: at.o };
+	/* A break put in the place of a break: the text is the same, so the draw leaves the block and its selection. */
+	if (te.shows === JSON.stringify(el.paras)) setTextSel(ed, te.sel);
 	void ed.render();
 }
 
@@ -342,7 +350,10 @@ export function attachTextEdit(ed: EditorInstance): void {
 	});
 	ed.listen(slide, "beforeinput", (e) => {
 		const te = mine(e);
-		if (te) deleteAtEdge(ed, te, e);
+		if (!te) return;
+		const s = readSel(ed);
+		if (s && (s.p0 !== s.p1 || !te.composing)) te.oneLeft = s.p0 !== s.p1;
+		deleteAtEdge(ed, te, e);
 	});
 	ed.listen(slide, "paste", (e) => {
 		if (!mine(e)) return;

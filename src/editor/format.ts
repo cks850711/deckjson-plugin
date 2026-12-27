@@ -7,10 +7,9 @@ import { applyCarry, carryPanel, paraText, startCarry, type CharFormat } from ".
 import { applyRange, panelRun, setAllRuns, type PanelRun, type TextSel } from "../core/model/runs";
 import { formatShortcut } from "../core/model/text-input";
 import { toggleRun, type ToggleKind } from "../core/model/text-props";
-import { parasFromDom } from "../core/render/text-dom";
 import type { EditorInstance } from "./instance";
 import { syncProps } from "./props";
-import { canEditText, collapsed, editEl, readSel, setTextSel, sync, type Editable } from "./text-edit";
+import { canEditText, collapsed, editEl, readBlock, readSel, setTextSel, sync, type Editable } from "./text-edit";
 import { beforeFormat, formatUsed, keepShown } from "./text-undo";
 import { holding } from "./typed-field";
 
@@ -131,7 +130,7 @@ export function carryMoved(ed: EditorInstance, s: TextSel): void {
 	const c = te?.carry;
 	if (!te?.root || !c) return;
 	if (collapsed(s) && s.p0 === c.p && s.o0 === c.o) return;
-	if (paraText(parasFromDom(te.root, te.src), c.p).length !== c.text.length) return;
+	if (paraText(readBlock(te), c.p).length !== c.text.length) return;
 	te.carry = null;
 }
 

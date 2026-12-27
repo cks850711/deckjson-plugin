@@ -5,10 +5,9 @@
  * nothing but typing has happened the keys are the browser's alone. */
 import type { TextSel } from "../core/model/runs";
 import type { Paragraph } from "../core/model/types";
-import { parasFromDom } from "../core/render/text-dom";
 import type { EditorInstance } from "./instance";
 import { browserStep } from "./native-undo";
-import { dirty, editEl, readSel, type TextEdit } from "./text-edit";
+import { dirty, editEl, readBlock, readSel, type TextEdit } from "./text-edit";
 
 interface TextState {
 	/** The paragraphs as read from the block, as JSON. */
@@ -42,14 +41,7 @@ function keep(steps: TextSteps, { json, sel }: TextState): void {
 	steps.at = steps.list.length - 1;
 }
 
-const empty = (paras: Paragraph[]): boolean => paras.every((p) => p.runs.every((r) => !r.text));
-
-function onScreen(te: TextEdit): string {
-	const paras = te.root ? parasFromDom(te.root, te.src) : [];
-	/* A block without any text reads as one paragraph; a Return in an empty box has made two. */
-	if (te.shows && empty(paras) && empty(JSON.parse(te.shows) as Paragraph[])) return te.shows;
-	return JSON.stringify(paras);
-}
+const onScreen = (te: TextEdit): string => JSON.stringify(readBlock(te));
 
 /** Keeps the text that is in the block now: after a draw, and before a change that ends in one. */
 export const keepShown = (te: TextEdit, sel: TextSel | null): void => keep(te.steps, { json: onScreen(te), sel });
