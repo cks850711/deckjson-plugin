@@ -83,6 +83,8 @@ overwritten: a name already taken gets a number. The notice says what could not 
 as it is (a chart that became a picture, an equation that became text, a local video that kept only
 its cover).
 
+It works in one direction: the plugin cannot open or import `.pptx` files.
+
 ### Settings
 
 Settings → DeckJSON:
@@ -130,6 +132,8 @@ A `.deck` file from someone else is treated as data, never as code:
 - **Only one plugin can handle `.deck` files.** If another enabled plugin handles them too,
   DeckJSON takes the extension over when it loads and says so once; it gives it back when you
   disable DeckJSON.
+- **No PowerPoint import:** `.pptx` files can be written but not opened or imported. A table copied in
+  PowerPoint can be pasted, and stays an editable table.
 - **PowerPoint export:** a chart that has no native PowerPoint equivalent is exported as a picture,
   an equation that PowerPoint cannot take becomes text, and a local video keeps only its cover frame
   (the slide list in the export notice tells you which). Morph transitions need PowerPoint 2019 or
@@ -138,7 +142,9 @@ A `.deck` file from someone else is treated as data, never as code:
   the web version of DeckJSON writes.
 - **Known differences in PowerPoint:** link text takes the default font of PowerPoint instead of the
   font of the text around it; Chinese text in a native chart may appear in a different font; a diagonal
-  gradient on a wide or tall shape runs at a different angle in the editor than in PowerPoint.
+  gradient on a wide or tall shape runs at a different angle in the editor than in PowerPoint; the
+  opacity of an object fades its text too in the editor, but only its fill and outline in PowerPoint; a
+  shadow with a blur of 0 has a sharp edge in the editor and a soft one in PowerPoint.
 - **Links:** a link is exported as typed, so one that points at a file only works on a computer
   where that file exists, and one that points at a file on another computer (`\\server\share`) or at
   a custom protocol is handed to the system when it is clicked in PowerPoint. The plugin reminds you
@@ -181,6 +187,13 @@ standard. The colours on the palette's Open Color page come from
 | [JSZip](https://stuk.github.io/jszip/) | 3.10.1 | MIT (dual-licensed MIT or GPL-3.0-or-later; used under MIT) | `.deck` and `.pptx` containers |
 | [KaTeX](https://katex.org) | 0.18.9 | MIT; its fonts SIL OFL 1.1 | Equations |
 | [PptxGenJS](https://gitbrent.github.io/PptxGenJS/) | 3.12.0 | MIT | PowerPoint export |
+
+## Contributing
+
+Bug reports, ideas and comments are welcome as [issues](https://github.com/cks850711/deckjson-plugin/issues).
+If you send code, please say in the pull request that you offer it under the MIT license; otherwise
+the author may write the change again instead of merging it. That way the author can still choose
+the license of the project later.
 
 ## License
 
@@ -239,6 +252,8 @@ Obsidian 的按鍵照常。
 寫進 vault。不會覆蓋舊檔，名稱重複就加號碼。通知會列出沒辦法原樣帶過去的地方（圖表退成圖片、方程式變成
 文字、本機影片只留封面）。
 
+只有匯出這個方向：外掛不能開啟或匯入 `.pptx`。
+
 ### 設定
 
 設定 → DeckJSON：**匯出位置**（與新附件相同〔預設〕、與簡報同資料夾、或指定的資料夾，不存在時自動建立）。
@@ -272,11 +287,15 @@ Obsidian 的按鍵照常。
   Obsidian 改了，筆記裡的投影片會不顯示；打開與編輯簡報不受影響。
 - **同一種副檔名只能有一個外掛處理。** 如果另一個已啟用的外掛也處理 `.deck`，DeckJSON 載入時會接手並通知
   一次；停用 DeckJSON 時會還回去。
+- **不能匯入 PowerPoint：** 只能匯出 `.pptx`，不能開啟或匯入。從 PowerPoint 複製的表格可以貼上，仍是可編輯的
+  表格。
 - **PowerPoint 匯出：** 沒有對應原生圖表的圖表匯出成圖片、PowerPoint 吃不下的方程式變成文字、本機影片只留
   封面。Morph 轉場要 PowerPoint 2019 以後，舊版退成淡出。不是每個功能都在真的 PowerPoint 裡放映過；匯出檔的
   各個部件有和 DeckJSON 網頁版寫出的逐一比對。
 - **在 PowerPoint 裡看起來不同的地方：** 連結文字會變成 PowerPoint 的預設字型，和旁邊的字不同；原生圖表的
-  中文可能換成別的字型；又寬又扁或又高又窄的圖形設斜向漸層時，編輯畫面的角度和 PowerPoint 不同。
+  中文可能換成別的字型；又寬又扁或又高又窄的圖形設斜向漸層時，編輯畫面的角度和 PowerPoint 不同；
+  物件設了透明度時，編輯畫面連裡面的字一起變淡，PowerPoint 只有填色與框線變淡；陰影的模糊設 0 時，
+  編輯畫面是銳利的邊，PowerPoint 是柔邊。
 - **超連結：** 連結原樣匯出，所以指向檔案的連結只在有那個檔案的電腦上有用，指向別台電腦的檔案
   （`\\伺服器\共用`）或自訂協定的連結，在 PowerPoint 裡點下去會交給系統處理。外掛會提醒這些（以及被當成
   腳本移除的連結）：打開簡報時畫布下方的提示列會寫出各有幾個，可以查看、逐個移除或全部移除；選到帶這類連結的
@@ -287,6 +306,12 @@ Obsidian 的按鍵照常。
 
 上架社群外掛目錄後：設定 → 社群外掛 → 瀏覽 → DeckJSON。手動安裝：從最新的 release 下載 `main.js`、
 `manifest.json`、`styles.css`，放進 `<vault>/.obsidian/plugins/deckjson/` 並啟用。最低 Obsidian 版本 1.8.7。
+
+## 參與
+
+歡迎到 [issues](https://github.com/cks850711/deckjson-plugin/issues) 回報問題、提想法或留下評語。如果要送程式碼，
+請在 pull request 註明以 MIT 授權提供；沒有註明的話，作者可能會自己重寫，不直接合併。這樣日後才能
+調整整個專案的授權。
 
 ## 授權
 
