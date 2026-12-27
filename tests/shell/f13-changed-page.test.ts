@@ -48,6 +48,10 @@ describe("F13 the first page that is different", () => {
 		expect(at(page("a"), page("b"), page("d"), page("c"))).toBe(2);
 	});
 
+	it("F13 another order and a page removed before it: where the order is different", () => {
+		expect(at(page("b"), page("d"), page("c"))).toBe(1);
+	});
+
 	it("F13 another order and a changed page: the changed one, where it is now", () => {
 		expect(at(page("d"), page("a"), page("b", "new"), page("c"))).toBe(2);
 	});

@@ -163,6 +163,21 @@ describe("F11 the two files of a copy that do not belong together", () => {
 		await expect(store(folder).read(PATH)).rejects.toThrow();
 	});
 
+	it("F11 a deck file cut off over a copy of 0.2.0 never goes with that copy's marker", async () => {
+		const folder = new CopyFolder();
+		asOldVersion(folder, 0);
+		folder.stopAt(3, "before"); // 0.2.0's copy is not removed yet
+		await store(folder).write(copy(1)).catch(() => undefined);
+		folder.restart();
+		expect(folder.files.size).toBe(4);
+		folder.stopAt(2, "before"); // its marker removed, the next deck written, the marker of that not
+		await store(folder).write(copy(2)).catch(() => undefined);
+		folder.restart();
+		expect(await readBack(folder)).toBe(1);
+		expect(await store(folder).setAside(PATH)).not.toBeNull();
+		await expect(store(folder).read(PATH)).rejects.toThrow("marker");
+	});
+
 	it("F11 the clock was set back between two copies: the later one is still the one that is read", async () => {
 		const folder = new CopyFolder();
 		await store(folder).write(copy(3));
