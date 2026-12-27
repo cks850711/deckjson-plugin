@@ -171,13 +171,15 @@ gives the same files. `npm version x.y.z` carries the version into `manifest.jso
 
 The bundled `main.js` includes these packages. Their copyright notices and licenses, and those of the
 code inside them, are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) and at the end of `main.js`.
-The outlines of the preset shapes come from Apache POI (Apache-2.0).
+The outlines of the preset shapes come from Apache POI (Apache-2.0), which has them from the ECMA-376
+standard. The colours on the palette's Open Color page come from
+[Open Color](https://github.com/yeun/open-color) (MIT).
 
 | Package | Version | License | Used for |
 |---|---|---|---|
 | [Apache ECharts](https://echarts.apache.org) (with ZRender, BSD-3-Clause) | 5.5.1 | Apache-2.0 | Charts |
 | [JSZip](https://stuk.github.io/jszip/) | 3.10.1 | MIT (dual-licensed MIT or GPL-3.0-or-later; used under MIT) | `.deck` and `.pptx` containers |
-| [KaTeX](https://katex.org) | 0.18.9 | MIT | Equations |
+| [KaTeX](https://katex.org) | 0.18.9 | MIT; its fonts SIL OFL 1.1 | Equations |
 | [PptxGenJS](https://gitbrent.github.io/PptxGenJS/) | 3.12.0 | MIT | PowerPoint export |
 
 ## License

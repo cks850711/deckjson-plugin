@@ -46,15 +46,41 @@ const PARTS = [
 	{ name: "pako", files: ["LICENSE"], note: "Compression inside JSZip." },
 	{ name: "pako", files: ["lib/zlib/deflate.js"], cut: zlibPart, title: "zlib (ported in pako)" },
 	{ name: "pptxgenjs", files: ["LICENSE"], note: "Writes PowerPoint files." },
-	{ name: "katex", files: ["LICENSE"], note: "Draws equations; its stylesheet and fonts are included." },
+	{ name: "katex", files: ["LICENSE"], note: "Draws equations; its stylesheet is included, and so are its fonts (next part)." },
+	{ title: "KaTeX fonts", text: katexFonts, note: "The fonts equations are drawn with, embedded unmodified. Used under the SIL Open Font License 1.1." },
 	{ name: "echarts", files: ["NOTICE", "LICENSE"], note: "Draws charts. Changed while bundling: see scripts/vendor-patches.mjs." },
 	{ name: "echarts", files: ["licenses/LICENSE-d3"], title: "d3 (parts of it are in Apache ECharts)" },
 	{ name: "zrender", files: ["LICENSE"], note: "Drawing library inside Apache ECharts." },
 ];
 
-export const NOTICE_PACKAGES = [...new Set(PARTS.map((p) => p.name))];
+export const NOTICE_PACKAGES = [...new Set(PARTS.flatMap((p) => p.name ?? []))];
 
-/* Not a package: src/core/model/preset-geom.ts holds data converted from a file of Apache POI. */
+/* License texts that no installed package carries, copied from their publishers. */
+const licenseFile = (root, name) => readFileSync(join(root, "scripts/licenses", name), "utf8").replace(/\r\n/g, "\n").trimEnd();
+
+/* katex's own LICENSE is about its code; the license of the font files is written inside each of them
+ * (name table, IDs 0 and 13), with the font's family name reserved. */
+const FONT_FAMILIES = ["AMS", "Caligraphic", "Fraktur", "Main", "Math", "SansSerif", "Script", "Size1", "Size2", "Size3", "Size4", "Typewriter"];
+
+function katexFonts(root) {
+	return `Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>)
+Copyright (c) 2014-2018 Khan Academy (<www.khanacademy.org>),
+with Reserved Font Names ${FONT_FAMILIES.map((f, i) => (i % 5 === 4 ? "\n" : "") + `KaTeX_${f}`).join(", ").replace(/ \n/g, "\n")}.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://openfontlicense.org
+
+${licenseFile(root, "OFL-1.1.txt")}`;
+}
+
+/* Not a package: src/editor/palette-data.ts lists the colours of Open Color. */
+const openColor = (root) => `The colour codes on the palette's "Open Color" page (https://github.com/yeun/open-color).
+
+${licenseFile(root, "open-color.txt")}`;
+
+/* Not a package: src/core/model/preset-geom.ts holds data converted from a file of Apache POI, which
+ * has it from the ECMA-376 standard. */
 const POI = `Apache POI
 Copyright 2003-2026 The Apache Software Foundation
 
@@ -64,16 +90,31 @@ The Apache Software Foundation (https://www.apache.org/).
 The outlines of the preset shapes are converted from presetShapeDefinitions.xml, distributed with
 Apache POI under the Apache License, Version 2.0 (the full text is above, under echarts).`;
 
-function part(root, { name, files, cut = (t) => t, note, title }) {
+const ecma = (root) => `presetShapeDefinitions.xml, named above, is part of the standard ECMA-376, Office Open XML File
+Formats, published by Ecma International (https://ecma-international.org). This plugin uses it to
+implement the preset shapes of that standard. Ecma's notice for its standards:
+
+${licenseFile(root, "ecma.txt")}`;
+
+const DATA_PARTS = [
+	{ title: "Open Color (data)", text: openColor },
+	{ title: "Apache POI (data)", text: () => POI },
+	{ title: "ECMA-376 (data)", text: ecma },
+];
+
+const block = (title, note, text) => [RULE, title, ...(note ? [note] : []), RULE, "", text].join("\n");
+
+function part(root, { name, files, cut = (t) => t, note, title, text }) {
+	if (text) return block(title, note, text(root));
 	const dir = join(root, "node_modules", name);
 	const { version } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
 	const texts = files.map((f) => cut(readFileSync(join(dir, f), "utf8").replace(/\r\n/g, "\n")).replace(/[ \t]+$/gm, "").replace(/^\n+|\n+$/g, ""));
-	return [RULE, title ?? `${name} ${version}`, ...(note ? [note] : []), RULE, "", texts.join("\n\n")].join("\n");
+	return block(title ?? `${name} ${version}`, note, texts.join("\n\n"));
 }
 
 export function noticesText(root) {
 	const head = "DeckJSON includes the third-party software listed here. Each part is under its own license.";
-	return [head, ...PARTS.map((p) => part(root, p)), [RULE, "Apache POI (data)", RULE, "", POI].join("\n")].join("\n\n") + "\n";
+	return [head, ...[...PARTS, ...DATA_PARTS].map((p) => part(root, p))].join("\n\n") + "\n";
 }
 
 export function noticesComment(root) {

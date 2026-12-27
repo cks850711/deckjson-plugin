@@ -4,7 +4,7 @@
 // one machine or minute to the next. And people receive main.js, not node_modules, so the licenses that
 // ask to travel with the code have to be inside it.
 import esbuild from "esbuild";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -38,10 +38,21 @@ describe("W16 release text: third-party notices", () => {
 	});
 	it("W16 carries the copyright line and the full license of each package", () => {
 		const text = noticesText(root);
-		for (const line of ["Stuart Knightley", "Vitaly Puzrin", "Brent Ely", "Khan Academy", "Baidu Inc.", "Mike Bostock"]) expect(text).toContain(line);
-		expect(text.match(/Permission is hereby granted, free of charge/g)?.length).toBe(4);
+		for (const line of ["Stuart Knightley", "Vitaly Puzrin", "Brent Ely", "Khan Academy", "Baidu Inc.", "Mike Bostock", "Design Science", "heeyeun", "Ecma International"]) expect(text).toContain(line);
+		expect(text.match(/Permission is hereby granted, free of charge/g)?.length).toBe(6);
 		expect(text).toContain("TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION");
 		expect(text).toContain("Apache POI");
+	});
+	it("W16 names every embedded font, each under the license written inside the font file", () => {
+		const dir = join(root, "node_modules/katex/dist/fonts");
+		const notice = noticesText(root).split("KaTeX fonts\n")[1]?.split("SIL OPEN FONT LICENSE Version 1.1")[0] ?? "";
+		const fonts = readdirSync(dir).filter((f) => f.endsWith(".ttf"));
+		expect(fonts.length).toBeGreaterThan(0);
+		for (const f of fonts) {
+			const inside = readFileSync(join(dir, f)).toString("latin1").split("\0").join(""); // names are UTF-16
+			expect(inside).toContain("SIL Open Font License, Version 1.1");
+			expect(notice).toMatch(new RegExp(`\\b${f.split("-")[0]}\\b`));
+		}
 	});
 	it("W16 covers every package that ends up in main.js", async () => {
 		const result = await esbuild.build({
