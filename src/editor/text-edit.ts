@@ -22,6 +22,8 @@ import { carryMoved, formatKey, settleCarry } from "./format";
 import type { EditorInstance } from "./instance";
 import { markOverflow } from "./overflow";
 import { isNode } from "./realm";
+import { deleteAtEdge } from "./text-join";
+import { keepShown, newSteps, typedOn, type TextSteps } from "./text-undo";
 import { keepsFocus, leaveTyped } from "./typed-field";
 
 export interface TextEdit {
@@ -47,6 +49,8 @@ export interface TextEdit {
 	formatKeyEvent: Event | null;
 	/** Formats chosen with only a caret, waiting for what is typed there (K42, format.ts). */
 	carry: Carry | null;
+	/** The texts undo and redo go through once the block has been drawn again (text-undo.ts). */
+	steps: TextSteps;
 }
 
 /** After a commit with Enter, some engines send compositionend before the keydown, which then no
@@ -76,7 +80,7 @@ export function startTextEdit(ed: EditorInstance, el: PageElement): void {
 		e.valign = "middle";
 	}
 	ed.editing = el.id;
-	ed.textEdit = { id: el.id, sel: null, root: null, src: [], pushed: false, snap: ed.snapshot(), composing: false, compEnd: 0, formatKeyEvent: null, carry: null };
+	ed.textEdit = { id: el.id, sel: null, root: null, src: [], pushed: false, snap: ed.snapshot(), composing: false, compEnd: 0, formatKeyEvent: null, carry: null, steps: newSteps() };
 	void ed.render();
 }
 
@@ -89,7 +93,24 @@ function filled(te: TextEdit, el: Editable, root: HTMLElement): void {
 	/* Bullets cannot be edited. The placeholder <br> of an empty paragraph stays an ordinary one: marked as not
 	   editable, Chrome puts the caret behind it when the line below is removed, and what is typed there starts a
 	   second line (Backspace there also left a stray <br> outside every paragraph, where Return did nothing). */
-	for (const mk of Array.from(root.querySelectorAll<HTMLElement>("[data-mk]:not(br)"))) mk.contentEditable = "false";
+	for (const mk of Array.from(root.querySelectorAll<HTMLElement>("[data-mk]:not(br)"))) {
+		mk.contentEditable = "false";
+		bulletByStyle(mk);
+	}
+	keepShown(te, te.sel);
+}
+
+/** Leaves the drawing of a bullet to the style sheet (editor.css), as something in front of the paragraph and not in
+ *  it (K77). As a piece of the text it had places for the caret before it and in it, where nothing could be typed or
+ *  deleted: Home went there, and so did the left arrow. The span stays, hidden. */
+function bulletByStyle(mk: HTMLElement): void {
+	const div = mk.parentElement;
+	if (!div) return;
+	mk.style.removeProperty("display"); // it is drawn with one of its own, which would win over the style sheet
+	div.dataset.bullet = mk.textContent;
+	div.style.setProperty("--dje-bullet-size", mk.style.fontSize);
+	div.style.setProperty("--dje-bullet-color", mk.style.color);
+	div.style.setProperty("--dje-bullet-width", mk.style.minWidth);
 }
 
 /** Fills the block again from the element, when the element's text was changed by anything but the block: with what
@@ -164,7 +185,8 @@ export function textSelectionChanged(ed: EditorInstance): void {
 	if (s) carryMoved(ed, s);
 }
 
-function dirty(ed: EditorInstance): void {
+/** Records the undo step of the whole edit, at its first change. */
+export function dirty(ed: EditorInstance): void {
 	const te = ed.textEdit;
 	if (te && !te.pushed) {
 		te.pushed = true;
@@ -233,12 +255,13 @@ export function commitTextEdit(ed: EditorInstance, redraw = true): void {
 
 /** Applies an edit to the paragraphs in the model at the current selection and draws again with the
  *  caret where the edit leaves it. */
-function modelEdit(ed: EditorInstance, fn: (paras: Paragraph[], sel: TextSel) => TextPos): void {
+export function modelEdit(ed: EditorInstance, fn: (paras: Paragraph[], sel: TextSel) => TextPos): void {
 	const te = ed.textEdit;
 	const sel = readSel(ed);
 	if (!te || !sel) return;
 	dirty(ed);
 	sync(ed);
+	keepShown(te, sel);
 	const el = editEl(ed);
 	if (!el?.paras) return;
 	const at = fn(el.paras, sel);
@@ -291,6 +314,15 @@ function onFocusOut(ed: EditorInstance, root: HTMLElement, to: EventTarget | nul
 	}, 0);
 }
 
+/** The browser has changed the text of the block. */
+function changed(ed: EditorInstance, te: TextEdit, inputType: string): void {
+	dirty(ed);
+	sync(ed);
+	typedOn(te, inputType);
+	settleCarry(ed);
+	markOverflow(ed);
+}
+
 export function attachTextEdit(ed: EditorInstance): void {
 	const slide = ed.layout.slide;
 	attachClickSelect(ed);
@@ -306,11 +338,11 @@ export function attachTextEdit(ed: EditorInstance): void {
 	ed.listen(slide, "input", (e) => {
 		const te = mine(e);
 		/* Composing text is temporary; compositionend writes the result back once. */
-		if (!te || te.composing) return;
-		dirty(ed);
-		sync(ed);
-		settleCarry(ed);
-		markOverflow(ed);
+		if (te && !te.composing) changed(ed, te, "inputType" in e ? String(e.inputType) : "");
+	});
+	ed.listen(slide, "beforeinput", (e) => {
+		const te = mine(e);
+		if (te) deleteAtEdge(ed, te, e);
 	});
 	ed.listen(slide, "paste", (e) => {
 		if (!mine(e)) return;
@@ -340,10 +372,7 @@ export function attachTextEdit(ed: EditorInstance): void {
 		if (!te) return;
 		te.composing = false;
 		te.compEnd = Date.now();
-		dirty(ed);
-		sync(ed);
-		settleCarry(ed);
-		markOverflow(ed);
+		changed(ed, te, "");
 	});
 	ed.listen(slide, "focusout", (e) => {
 		const te = mine(e);

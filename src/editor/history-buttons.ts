@@ -3,13 +3,14 @@
  * text area), the browser's own undo. The buttons take no focus, so an edit goes on as it was.
  *
  * Greying follows whose undo a press would reach: the shape editor's own while it is open; the edited
- * block's while text is edited (of the deck's history only what cell-undo.ts reaches from there); else the
- * deck's history. */
+ * block's while text is edited (of the deck's history only what cell-undo.ts reaches from there, and the
+ * texts text-undo.ts keeps); else the deck's history. */
 import { cellStepReady } from "./cell-undo";
 import { h } from "./dom";
 import { geomSession } from "./geom-state";
 import type { EditorInstance } from "./instance";
 import { browserStep } from "./native-undo";
+import { textRedoReady } from "./text-undo";
 import { typedWaiting } from "./typed-field";
 
 interface Buttons {
@@ -40,7 +41,7 @@ function reachable(ed: EditorInstance, s: Buttons): readonly [boolean, boolean] 
 		s.block = block;
 		s.redoable = 0;
 	}
-	return edit ? [edit.pushed || cellStepReady(ed, false), s.redoable > 0 || cellStepReady(ed, true)] : [ed.history.canUndo(), ed.history.canRedo()];
+	return edit ? [edit.pushed || cellStepReady(ed, false), s.redoable > 0 || cellStepReady(ed, true) || textRedoReady(ed)] : [ed.history.canUndo(), ed.history.canRedo()];
 }
 
 const SAVE_TIP = "存檔（Cmd/Ctrl+S）";

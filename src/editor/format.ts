@@ -11,6 +11,7 @@ import { parasFromDom } from "../core/render/text-dom";
 import type { EditorInstance } from "./instance";
 import { syncProps } from "./props";
 import { canEditText, collapsed, editEl, readSel, setTextSel, sync, type Editable } from "./text-edit";
+import { beforeFormat, formatUsed, keepShown } from "./text-undo";
 import { holding } from "./typed-field";
 
 /** A format change for a run (and its paragraph). */
@@ -58,6 +59,7 @@ export function applyFormat(ed: EditorInstance, fn: FormatFn): void {
 	const sel = formatSel(ed);
 	te.sel = sel; // selectionchange may still be on its way, and the block is filled again below
 	sync(ed);
+	keepShown(te, sel);
 	ed.commitUndo(te.pushed ? undefined : te.snap);
 	te.pushed = true;
 	const paras = el.paras;
@@ -95,6 +97,7 @@ export function applyCharFormat(ed: EditorInstance, fn: FormatFn): void {
 		applyFormat(ed, fn);
 		return;
 	}
+	beforeFormat(te, sel);
 	te.carry = startCarry(el.paras, { p: sel.p0, o: sel.o0 }, fn, te.carry);
 	/* A size saved from a panel field that was not left keeps the focus there (typed-field.ts). */
 	if (!holding(ed, ed.root)) {
@@ -115,6 +118,7 @@ export function settleCarry(ed: EditorInstance): void {
 	const s = readSel(ed);
 	const at = applyCarry(el.paras, c, s && collapsed(s) ? { p: s.p0, o: s.o0 } : null);
 	if (!at) return;
+	formatUsed(te);
 	te.sel = { p0: at.p, o0: at.o, p1: at.p, o1: at.o };
 	void ed.render();
 }

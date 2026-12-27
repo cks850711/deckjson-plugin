@@ -537,6 +537,19 @@
   cursor: text;
   min-height: 1em;
 }
+/* The bullet of a paragraph being edited (K77, text-edit.ts), laid out like the span it stands in for. */
+.deckjson-editor .dje-slide .el [contenteditable] span[data-mk] {
+  display: none;
+}
+.deckjson-editor .dje-slide .el [contenteditable] [data-bullet]::before {
+  content: attr(data-bullet);
+  display: inline-block;
+  min-width: var(--dje-bullet-width);
+  white-space: nowrap;
+  text-indent: 0;
+  font-size: var(--dje-bullet-size);
+  color: var(--dje-bullet-color);
+}
 /* Property panel (K14). Buttons are compact so the 220 px panel needs no scrolling for them. */
 .deckjson-editor .dje-props {
   position: relative;

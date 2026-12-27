@@ -21,6 +21,7 @@ import { closeSnapshot, snapshotOpen } from "./snapshot";
 import { closeVideo, videoOpen } from "./video";
 import { closeTemplates, templatesOpen } from "./templates";
 import { formatKey } from "./format";
+import { textStep } from "./text-undo";
 import { isHtml } from "./realm";
 
 function inField(ed: EditorInstance): boolean {
@@ -61,8 +62,8 @@ function escapeKey(ed: EditorInstance, e: KeyboardEvent, field: boolean): boolea
 }
 
 function undoKey(ed: EditorInstance, e: KeyboardEvent, field: boolean): boolean {
-	/* A new row of a table goes back while its cells are edited (K74). */
-	if (!e.isComposing && cellStep(ed, e.shiftKey)) {
+	/* A new row of a table goes back while its cells are edited (K74), a Return or a join while the text is (K77). */
+	if (!e.isComposing && (cellStep(ed, e.shiftKey) || textStep(ed, e.shiftKey))) {
 		e.preventDefault();
 		return true;
 	}
