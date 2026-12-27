@@ -2,7 +2,7 @@
  * by the cells on both sides of it, so the lines are read from the table as it is, and written on the new
  * cells and their neighbours once the new cells are in. "Place" counts along the direction of the insert
  * (columns for a new column), "lane" across it. */
-import { bSide, cellSide, type Side } from "./table";
+import { blocksOf, bSide, cellSide, sameLine, type Side } from "./table";
 import type { TableParts } from "./table-structure";
 import type { BorderLine, TableCell } from "./types";
 
@@ -20,25 +20,13 @@ const SIDES: Readonly<Record<"col" | "row", Sides>> = {
 	row: { before: "t", after: "b", crossBefore: "l", crossAfter: "r" },
 };
 
-/** The cell drawn at every row and column, the merged one where that covers it. */
-function owners(el: TableParts): TableCell[][] {
-	const out: TableCell[][] = el.rowH.map(() => []);
-	el.cells.forEach((row, r) =>
-		row.forEach((cell, c) => {
-			if (cell.covered) return;
-			for (const line of out.slice(r, r + (cell.rowspan || 1))) for (let x = c; x < Math.min(el.colW.length, c + (cell.colspan || 1)); x++) line[x] = cell;
-		}),
-	);
-	return out;
-}
-
 /** The lines of the table as it is. */
 function reader(el: TableParts, way: "col" | "row") {
 	const own = { border: el.border ?? null };
-	const grid = owners(el);
+	const grid = blocksOf(el);
 	const n = way === "col" ? el.colW.length : el.rowH.length;
 	const lanes = way === "col" ? el.rowH.length : el.colW.length;
-	const at = (i: number, j: number): TableCell | undefined => (way === "col" ? grid[j]?.[i] : grid[i]?.[j]);
+	const at = (i: number, j: number): TableCell | undefined => (way === "col" ? grid[j]?.[i] : grid[i]?.[j])?.cell;
 	const side = (cell: TableCell | undefined, s: Side): Line => (cell ? cellSide(own, cell, s) : null);
 	/* What is drawn between two cells: of two halves that differ the wider one shows. Undefined inside a
 	 * merged cell, where there is no edge. */
@@ -52,8 +40,6 @@ function reader(el: TableParts, way: "col" | "row") {
 
 type Reader = ReturnType<typeof reader>;
 
-const same = (a: Line, b: Line): boolean => JSON.stringify(a) === JSON.stringify(b);
-
 /** 0 to `count` - 1, `from` first, then what is before it, nearest first, then what is after it. */
 function nearest(from: number, count: number): number[] {
 	const all = Array.from({ length: count }, (_x, i) => i);
@@ -62,7 +48,7 @@ function nearest(from: number, count: number): number[] {
 
 /** Sets one side of a cell, leaving it alone when it already shows that line. */
 export function putLine(own: { border: Line }, cell: TableCell | undefined, s: Side, line: Line | undefined): void {
-	if (cell && line !== undefined && !same(cellSide(own, cell, s), line)) cell.border = { ...cell.border, [s]: bSide(line) };
+	if (cell && line !== undefined && !sameLine(cellSide(own, cell, s), line)) cell.border = { ...cell.border, [s]: bSide(line) };
 }
 
 export interface LineRules {
@@ -114,7 +100,7 @@ function picker(el: TableParts, way: "col" | "row", place: number, rules: LineRu
 		const only = search(j, [...rules.head, place, place - 1, place + 1, ...Array.from({ length: n }, (_x, i) => i)]);
 		if (!only) return b(place, j) ?? null; // one column or row: the outside is all there is
 		const line = b(...only) ?? null;
-		return crossed || same(line, b(0, only[1]) ?? null) || same(line, b(n, only[1]) ?? null) ? line : null;
+		return crossed || sameLine(line, b(0, only[1]) ?? null) || sameLine(line, b(n, only[1]) ?? null) ? line : null;
 	};
 	/* The two lines of the split boundary: before the new cell and after it. */
 	const split = (j: number): [Line | undefined, Line | undefined] => {
