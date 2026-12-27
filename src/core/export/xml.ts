@@ -114,6 +114,21 @@ export function dedupeShapeIds(s: string): string {
    Office (seen in PowerPoint, 2026-12-26; moving the fonts was enough to fix it). */
 const AFTER_FONTS = /<a:(?:sym|hlinkClick|hlinkMouseOver|rtl|extLst)\b/;
 
+/** latin, ea and cs of text without a face of its own: the deck fonts, or theme slots in inherit mode. */
+function fontTags(latinFont: string, mode: string, F: Fonts): string {
+	if (mode === "inherit") return '<a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/>';
+	const lf = xmlAttr(latinFont);
+	return `<a:latin typeface="${lf}"/><a:ea typeface="${xmlAttr(F.ea)}"/><a:cs typeface="${lf}"/>`;
+}
+
+/* Fonts of a native chart part. The library writes one face per text and only as latin (the legend
+   also as cs), "Arial" when it is given none, so PowerPoint drew Chinese in its own default font.
+   None of those faces comes from the deck: all of them become the fonts text boxes get. */
+export function patchChartFonts(xml: string, mode: string, F: Fonts): string {
+	const tags = fontTags(F.latin, mode, F);
+	return xml.replace(/<a:latin\b[^>]*\/>(?:\s*<a:(?:ea|cs)\b[^>]*\/>)*/g, () => tags);
+}
+
 /* Fonts: every run property gets latin, ea and cs explicitly (runs are not split by script) and the
    deck language. Locked mode writes the deck fonts; inherit mode writes theme slot references, so a
    slide pasted into another deck takes that deck's fonts. A run with its own font face (the library
@@ -122,8 +137,7 @@ const AFTER_FONTS = /<a:(?:sym|hlinkClick|hlinkMouseOver|rtl|extLst)\b/;
    ⚠ Paired tags first, then self-closing ones: the other order would add the fonts a second time to
    the paired tags the first pass creates, a schema error PowerPoint repairs. */
 export function patchFonts(xml: string, latinFont: string, mode: string, F: Fonts, lang: string): string {
-	const lf = xmlAttr(latinFont);
-	const mk = mode === "inherit" ? '<a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/>' : `<a:latin typeface="${lf}"/><a:ea typeface="${xmlAttr(F.ea)}"/><a:cs typeface="${lf}"/>`;
+	const mk = fontTags(latinFont, mode, F);
 	const fixA = (a: string): string => ` lang="${lang || "en-US"}"` + a.replace(/\s+lang="[^"]*"/g, "");
 	const place = (inner: string): string => {
 		const rest = inner.replace(/<a:(latin|ea|cs)\b[^>]*\/>/g, "");

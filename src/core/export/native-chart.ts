@@ -110,8 +110,9 @@ function commonOpts(op: Rec, ss: Rec[]): Opts {
 		showLegend: legendOn,
 		legendPos: legendOn ? own(LEGEND_POS, ["top", "bottom", "left", "right"].find((k) => lg[k] !== null && lg[k] !== undefined && lg[k] !== "auto")) || "b" : "b",
 		chartColors: ss.map((s, i) => serColor(s) || CHART_PAL[i % CHART_PAL.length]),
-		dataLabelFontFace: "Noto Sans TC",
-		catAxisLabelFontFace: "Noto Sans TC",
+		// Without a face, size or color the library writes no text properties for the legend, so there
+		// is nothing to put a font in. The face is a placeholder: patchChartFonts() replaces every one
+		legendFontFace: "Arial",
 		showValue: ss.some((s) => isObj(s.label) && s.label.show),
 		dataLabelFontSize: lb0.fontSize,
 		dataLabelColor: nvHex(lb0.color) || undefined,

@@ -8,6 +8,7 @@ import type { LineSeriesStyle } from "./chart-xml";
 import { injectHf } from "./footer";
 import type { MathEnv } from "./math";
 import { patchSlide } from "./slide";
+import { patchChartFonts } from "./xml";
 
 export interface PackageContext {
 	readonly deck: Deck;
@@ -107,6 +108,9 @@ export async function postProcess(zip: JSZip, pc: PackageContext): Promise<void>
 		const page = pageIndex === null ? undefined : pc.deck.pages[pageIndex];
 		const els = isMst ? pc.masterEls : page ? [...pc.mastersOn(pageIndex ?? 0), ...page.elements] : null;
 		await patchSlide(zip, name, { pc, isMst, pageIndex, els, transition: isMst ? null : (page?.transition ?? null) });
+	}
+	for (const name of files(zip)) {
+		if (/^ppt\/charts\/chart\d+\.xml$/.test(name)) zip.file(name, patchChartFonts(await readText(zip, name), pc.deck.fontMode, pc.deck.fonts));
 	}
 	await fixMasters(zip, pc, masterLayout);
 }
