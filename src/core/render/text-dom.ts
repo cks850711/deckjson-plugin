@@ -16,6 +16,52 @@ const ELEMENT = 1;
 const asEl = (n: Node | null): HTMLElement | null => (n && n.nodeType === ELEMENT ? (n as HTMLElement) : null);
 const isMark = (n: Node): boolean => asEl(n)?.dataset.mk !== undefined;
 
+/** The paragraph divs in the order they stand in now. A position counts these: the key in `data-p` is the place the
+ *  paragraph had when the block was drawn, and stays the same when the browser removes one in front of it. */
+const paraDivs = (root: HTMLElement): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>("[data-p]"));
+
+/** Puts what stands in the block itself into paragraph divs (K76). Chrome removes the last paragraph div on Backspace
+ *  in an empty one, and then types into the block; without a paragraph around the caret it has no position, and
+ *  Return and a paste found no place to go in. Pieces side by side become one paragraph, in the look of the one in
+ *  front of them or of the first in `src`; a block with nothing in it gets an empty one. Returns whether
+ *  anything changed: moving nodes takes the selection off them, and the caller puts it back. */
+export function settleParas(root: HTMLElement, src: readonly Paragraph[]): boolean {
+	const doc = root.ownerDocument;
+	let key = "0";
+	let open: HTMLElement | null = null;
+	let changed = false;
+	const newDiv = (): HTMLElement => {
+		const div = doc.createElement("div");
+		div.dataset.p = key;
+		div.style.textAlign = src[Number(key)]?.align || "left";
+		return div;
+	};
+	for (const node of Array.from(root.childNodes)) {
+		const el = asEl(node);
+		if (el?.dataset.p !== undefined) {
+			key = el.dataset.p;
+			open = null;
+			continue;
+		}
+		changed = true;
+		if (!node.textContent) {
+			if (el?.tagName === "BR") open = null;
+			node.remove();
+		} else if (el?.tagName === "DIV") {
+			el.dataset.p = key;
+			open = null;
+		} else {
+			open ??= root.insertBefore(newDiv(), node);
+			open.appendChild(node);
+		}
+	}
+	if (root.firstChild) return changed;
+	const br = doc.createElement("br");
+	br.dataset.mk = "1";
+	root.appendChild(newDiv()).appendChild(br);
+	return true;
+}
+
 /** (node, offset) -> character position in its paragraph, or null outside the paragraphs. */
 export function editPos(root: HTMLElement, node: Node, offset: number): TextPos | null {
 	const base = node.nodeType === TEXT ? node.parentNode : node;
@@ -44,7 +90,7 @@ export function editPos(root: HTMLElement, node: Node, offset: number): TextPos 
 		}
 	};
 	walk(pdiv);
-	return { p: Number(pdiv.dataset.p), o };
+	return { p: paraDivs(root).indexOf(pdiv), o };
 }
 
 function textNodes(n: Node, out: Text[]): Text[] {
@@ -58,7 +104,7 @@ function textNodes(n: Node, out: Text[]): Text[] {
 /** Character position -> (node, offset). At a run boundary this is the end of the left run, where
  *  typed text continues that run's style. An empty paragraph gives the point after its placeholder. */
 export function editNode(root: HTMLElement, p: number, o: number): { node: Node; offset: number } | null {
-	const pdiv = root.querySelector<HTMLElement>(`[data-p="${String(p)}"]`);
+	const pdiv = paraDivs(root)[p];
 	if (!pdiv) return null;
 	let acc = 0;
 	for (const t of textNodes(pdiv, [])) {
@@ -79,7 +125,7 @@ export function caretPoint(root: HTMLElement, p: number, o: number): { node: Nod
 /** Takes the placeholder out of a paragraph that now has something else to stand on: text, or a <br> of the
  *  browser's own (Chrome adds one to a paragraph it has just emptied). Left there it is a second line on screen. */
 export function dropPlaceholders(root: HTMLElement): void {
-	for (const div of Array.from(root.querySelectorAll<HTMLElement>("[data-p]"))) {
+	for (const div of paraDivs(root)) {
 		if (!textNodes(div, []).some((t) => t.data) && !div.querySelector("br:not([data-mk])")) continue;
 		for (const mk of Array.from(div.querySelectorAll("br[data-mk]"))) mk.remove();
 	}
@@ -94,7 +140,7 @@ export function dropPlaceholders(root: HTMLElement): void {
  *  block was drawn from, the same source parasFromDom() styles an empty paragraph from. Only the
  *  editing DOM is touched, never the deck or the resting page. */
 export function styleEmptyParas(root: HTMLElement, src: readonly Paragraph[]): void {
-	for (const div of Array.from(root.querySelectorAll<HTMLElement>("[data-p]"))) {
+	for (const div of paraDivs(root)) {
 		if (textNodes(div, []).some((t) => t.data)) continue;
 		const para = src[Number(div.dataset.p)];
 		if (!para) continue;

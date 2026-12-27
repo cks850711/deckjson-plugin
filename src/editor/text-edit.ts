@@ -15,7 +15,7 @@ import { noBreakChar, pastedText } from "../core/model/text-input";
 import type { Snapshot } from "../core/model/history";
 import type { Paragraph, PageElement } from "../core/model/types";
 import { cloneJson } from "../core/model/util";
-import { caretPoint, dropPlaceholders, parasFromDom, readTextSel, styleEmptyParas } from "../core/render/text-dom";
+import { caretPoint, dropPlaceholders, parasFromDom, readTextSel, settleParas, styleEmptyParas } from "../core/render/text-dom";
 import { commitCellEdit } from "./cell-edit";
 import { attachClickSelect } from "./click-select";
 import { carryMoved, formatKey, settleCarry } from "./format";
@@ -172,11 +172,28 @@ function dirty(ed: EditorInstance): void {
 	}
 }
 
+/** Sees to it that all of the block is in paragraphs (settleParas), keeping the selection. Not under an input method:
+ *  moving the text it is composing would end the composition. */
+function settle(ed: EditorInstance, te: TextEdit, root: HTMLElement): void {
+	if (te.composing) return;
+	const s = ed.viewDoc.getSelection();
+	const { anchorNode: a, anchorOffset: ao = 0, focusNode: f, focusOffset: fo = 0 } = s ?? {};
+	if (!settleParas(root, te.src) || !s || !a || !f || !root.contains(a) || !root.contains(f)) return;
+	if (a !== root && f !== root) {
+		s.setBaseAndExtent(a, ao, f, fo);
+		return;
+	}
+	/* On the block itself: it held nothing, or no more than the browser's own <br>. */
+	const p = Math.min(ao, root.children.length - 1);
+	setTextSel(ed, { p0: p, o0: 0, p1: p, o1: 0 });
+}
+
 /** Reads the text block back into the element's paragraphs (a no-op when nothing is edited). */
 export function sync(ed: EditorInstance): void {
 	const te = ed.textEdit;
 	const el = editEl(ed);
 	if (!te?.root || !el) return;
+	settle(ed, te, te.root);
 	el.paras = parasFromDom(te.root, te.src);
 	te.shows = JSON.stringify(el.paras);
 	dropPlaceholders(te.root);
