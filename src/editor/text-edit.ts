@@ -17,6 +17,7 @@ import type { Paragraph, PageElement } from "../core/model/types";
 import { cloneJson } from "../core/model/util";
 import { caretPoint, dropPlaceholders, parasFromDom, readTextSel, styleEmptyParas } from "../core/render/text-dom";
 import { commitCellEdit } from "./cell-edit";
+import { attachClickSelect } from "./click-select";
 import { carryMoved, formatKey, settleCarry } from "./format";
 import type { EditorInstance } from "./instance";
 import { markOverflow } from "./overflow";
@@ -275,6 +276,7 @@ function onFocusOut(ed: EditorInstance, root: HTMLElement, to: EventTarget | nul
 
 export function attachTextEdit(ed: EditorInstance): void {
 	const slide = ed.layout.slide;
+	attachClickSelect(ed);
 	/** The edit state when `e` comes from the text block being edited. */
 	const mine = (e: Event): TextEdit | null => {
 		const te = ed.textEdit;
