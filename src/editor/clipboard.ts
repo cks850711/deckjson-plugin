@@ -1,4 +1,4 @@
-/* Copy, cut and paste of elements (K22): Mod+C, Mod+X and Mod+V.
+/* Copy, cut and paste of elements (K22) and of table cells (K72, cell-clipboard.ts): Mod+C, Mod+X and Mod+V.
  *
  * The keys themselves are not handled. The shell's Scope must not claim them (a claimed key is
  * cancelled, and then the browser never sends the clipboard event), so the browser's own copy, cut
@@ -13,6 +13,7 @@ import type { PageElement } from "../core/model/types";
 import { normalizeForView } from "../core/render";
 import { randomId } from "../core/model/util";
 import { deleteSelected } from "./actions";
+import { copiedCells, emptyCells, pasteIntoCells, pasteTarget } from "./cell-clipboard";
 import type { EditorInstance } from "./instance";
 import { pasteTableHtml } from "./paste-table";
 import { isElement } from "./realm";
@@ -26,7 +27,7 @@ function forText(ed: EditorInstance, e: Event): boolean {
 
 function copyOut(ed: EditorInstance, e: ClipboardEvent): boolean {
 	const cd = e.clipboardData;
-	const els = ed.selected();
+	const els = copiedCells(ed) ?? ed.selected();
 	if (e.defaultPrevented || !cd || forText(ed, e) || !els.length) return false;
 	cd.setData("text/plain", elementsToClipboard(els));
 	e.preventDefault();
@@ -66,24 +67,27 @@ function pasteElements(ed: EditorInstance, els: PageElement[], placed = false): 
 export function attachClipboard(ed: EditorInstance): void {
 	ed.listen(ed.root, "copy", (e) => void copyOut(ed, e));
 	ed.listen(ed.root, "cut", (e) => {
-		if (copyOut(ed, e)) deleteSelected(ed);
+		if (copyOut(ed, e) && !emptyCells(ed)) deleteSelected(ed);
 	});
 	/* Registered before the picture paste (images.ts), which skips an event that is already taken. */
 	ed.listen(ed.root, "paste", (e) => {
 		const cd = e.clipboardData;
 		if (e.defaultPrevented || !cd || forText(ed, e)) return;
 		const read = readClipboard(cd.getData("text/plain"));
+		const target = pasteTarget(ed);
 		if (read.kind === "none") {
 			/* Elements come first, then a table from html (K23), then a picture (images.ts). The html is taken
 			   as a string now: the clipboard cannot be read once the event is over. */
 			const html = cd.getData("text/html");
 			if (!clipboardHasTable(html)) return;
 			e.preventDefault();
-			void pasteTableHtml(ed, html, (els) => pasteElements(ed, els, true));
+			void pasteTableHtml(ed, html, (els) => {
+				if (!pasteIntoCells(ed, target, els, true)) pasteElements(ed, els, true);
+			});
 			return;
 		}
 		e.preventDefault();
 		if (read.kind === "refused") ed.services.notify?.(ed.t("貼上的內容太大或層次太深，沒有貼上"));
-		else pasteElements(ed, read.elements);
+		else if (!pasteIntoCells(ed, target, read.elements, false)) pasteElements(ed, read.elements);
 	});
 }

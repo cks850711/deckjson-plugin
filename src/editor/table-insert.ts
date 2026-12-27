@@ -28,6 +28,17 @@ export function insertBeside(ed: EditorInstance, el: TableElement, sel: CellSel,
 interface Place {
 	sel: CellSel;
 	size: string;
+	/** The selection is one of keepCellSel's. */
+	keep: boolean;
+}
+
+const kept = new WeakSet<CellSel>();
+
+/** Makes undo and redo bring this selection back with the table even when its size stays the same: a paste
+ *  (K72) moves the highlight, and can split and merge cells under it. */
+export function keepCellSel(sel: CellSel): CellSel {
+	kept.add(sel);
+	return sel;
 }
 
 /** The selected cells when a snapshot was taken, and how many rows and columns their table had. */
@@ -40,7 +51,7 @@ function sizeOf(ed: EditorInstance, id: string): string {
 
 /** Remembers for a new snapshot which cells are selected, or which one is being edited. */
 export function noteCellSel(ed: EditorInstance, s: Snapshot): Snapshot {
-	if (ed.cellSel) places.set(s, { sel: { ...ed.cellSel }, size: sizeOf(ed, ed.cellSel.id) });
+	if (ed.cellSel) places.set(s, { sel: { ...ed.cellSel }, size: sizeOf(ed, ed.cellSel.id), keep: kept.has(ed.cellSel) });
 	return noteCell(ed, s);
 }
 
@@ -48,5 +59,7 @@ export function noteCellSel(ed: EditorInstance, s: Snapshot): Snapshot {
  *  highlight of now would be on other cells, so the one of then comes back; otherwise it stays. */
 export function restoreCellSel(ed: EditorInstance, s: Snapshot): void {
 	const then = places.get(s);
-	if (then && ed.cellSel?.id === then.sel.id && sizeOf(ed, then.sel.id) !== then.size) ed.cellSel = { ...then.sel };
+	if (!then || ed.cellSel?.id !== then.sel.id) return;
+	if (then.keep) ed.cellSel = keepCellSel({ ...then.sel });
+	else if (sizeOf(ed, then.sel.id) !== then.size) ed.cellSel = { ...then.sel };
 }

@@ -194,6 +194,12 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
         <li><b>Superscript and subscript only come this way</b>: there are no cell-level switches for them, so chemical formulas and scientific notation are set from this row.</li>
         <li><b>Keys while editing a cell</b>: <kbd>Enter</kbd> adds a line break inside the cell, as in PowerPoint; <kbd>Esc</kbd> ends editing. <kbd>Tab</kbd> moves to the next cell and <kbd>Shift+Tab</kbd> to the previous one, going on to the next row at the end of a row; <kbd>Tab</kbd> in the last cell adds a row, and <kbd>Cmd/Ctrl+Z</kbd> takes that row back right there, with no <kbd>Esc</kbd> first.</li>
       </ul>
+      <h4>Copying and pasting cells</h4>
+      <ul>
+        <li>Click a cell or drag over several, and <kbd>Cmd/Ctrl+C</kbd> copies <b>just those cells</b>; <kbd>Cmd/Ctrl+X</kbd> empties their text and leaves the table.</li>
+        <li><b>With a cell selected, a paste goes into the table from that cell on</b>, in the same table or another one, and so does a table copied from Excel, Word or a web page. With no cell selected (only the table, something else, or nothing), a paste adds a new table.</li>
+        <li>What reaches past the right or bottom edge gets new columns and rows. Text, text style, alignment and fill come along; <b>the borders stay those of the table</b>. Merged cells stay merged where they land, and merged cells that were there are split first.</li>
+      </ul>
       <h4>Pasting tables from other software</h4>
       <ul>
         <li>Copy a table from <b>Excel, PowerPoint, Word or a web page</b> and press <kbd>Cmd/Ctrl+V</kbd> on the canvas: it becomes an <b>editable native table</b>, not a picture. Merged cells, fills, text colors, bold/italic, alignment, super/subscript and in-cell highlights are kept, and column widths follow the source.</li>

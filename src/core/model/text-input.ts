@@ -1,11 +1,24 @@
 /* Text that reaches the in-place editor other than by typing: the clipboard and the no-break
  * shortcuts. */
+import { CLIPBOARD_FORMAT, elementsFromClipboard } from "./clipboard";
+import { tableText } from "./table-paste";
+import { isTableEl } from "./table-structure";
+import { isObj } from "./util";
 
 /** The plain text of a paste. HTML from web pages and other apps is never taken: it would carry
  *  markup and styles into the slide. Line ends become "\n". */
 export function pastedText(data: { getData(type: string): string } | null | undefined): string {
 	const t = (data && data.getData("text/plain")) || "";
-	return t.replace(/\r\n?/g, "\n");
+	return cellsAsText(t) ?? t.replace(/\r\n?/g, "\n");
+}
+
+/** Cells or a table copied in the editor (K72) are JSON in the clipboard; as text they are what they say. */
+function cellsAsText(t: string): string | null {
+	if (!t.slice(0, 80).includes(`"${CLIPBOARD_FORMAT}"`)) return null;
+	const els = elementsFromClipboard(t);
+	const el = els?.[0];
+	if (els?.length !== 1 || !el || !isTableEl(el) || !Array.isArray(el.cells) || !el.cells.every((row) => Array.isArray(row) && row.every(isObj))) return null;
+	return tableText(el);
 }
 
 export interface KeyLike {
