@@ -192,7 +192,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
         <li>Double-click into a cell and select a few characters, and size, bold, italic and text color under “Cell style” apply only to them. Clear the selection to go back to the whole cell.</li>
         <li>With a selection, an extra “Text in cell (selection)” row appears: superscript, subscript, underline, strikethrough, highlight, and “Clear formatting”, which returns the selection to the cell's own style.</li>
         <li><b>Superscript and subscript only come this way</b>: there are no cell-level switches for them, so chemical formulas and scientific notation are set from this row.</li>
-        <li><b>Keys while editing a cell</b>: <kbd>Enter</kbd> adds a line break inside the cell, as in PowerPoint; <kbd>Esc</kbd> ends editing. <kbd>Tab</kbd> moves to the next cell and <kbd>Shift+Tab</kbd> to the previous one, going on to the next row at the end of a row; <kbd>Tab</kbd> in the last cell adds a row.</li>
+        <li><b>Keys while editing a cell</b>: <kbd>Enter</kbd> adds a line break inside the cell, as in PowerPoint; <kbd>Esc</kbd> ends editing. <kbd>Tab</kbd> moves to the next cell and <kbd>Shift+Tab</kbd> to the previous one, going on to the next row at the end of a row; <kbd>Tab</kbd> in the last cell adds a row, and <kbd>Cmd/Ctrl+Z</kbd> takes that row back right there, with no <kbd>Esc</kbd> first.</li>
       </ul>
       <h4>Pasting tables from other software</h4>
       <ul>

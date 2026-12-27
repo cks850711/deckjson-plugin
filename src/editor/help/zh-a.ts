@@ -192,7 +192,7 @@ export const HELP_ZH_A = String.raw`      <h4 data-tab="入門">這是什麼</h4
         <li>雙擊進入儲存格，反白那幾個字，「儲存格樣式」的字級、粗體、斜體與文字色就只套在它們身上。取消反白就回到整格。</li>
         <li>有反白時會多出一排「格內文字（反白處）」：上標、下標、底線、刪除線、高亮，還有把反白處退回整格樣式的「清除格式」。</li>
         <li><b>上下標只有這條路</b>：整格層級沒有上下標這兩個開關，化學式與科學記號都得從這排設。</li>
-        <li><b>格內編輯的按鍵</b>：<kbd>Enter</kbd> 是在格子裡換行，跟 PowerPoint 一樣；<kbd>Esc</kbd> 結束編輯。<kbd>Tab</kbd> 跳到右邊下一格、<kbd>Shift+Tab</kbd> 回到上一格，到列尾會換列；在最後一格按 <kbd>Tab</kbd> 會新增一列。</li>
+        <li><b>格內編輯的按鍵</b>：<kbd>Enter</kbd> 是在格子裡換行，跟 PowerPoint 一樣；<kbd>Esc</kbd> 結束編輯。<kbd>Tab</kbd> 跳到右邊下一格、<kbd>Shift+Tab</kbd> 回到上一格，到列尾會換列；在最後一格按 <kbd>Tab</kbd> 會新增一列，不要那一列時直接按 <kbd>Cmd/Ctrl+Z</kbd> 收回，不必先按 <kbd>Esc</kbd>。</li>
       </ul>
       <h4>從別的軟體貼表格進來</h4>
       <ul>

@@ -3,11 +3,13 @@
  * text area), the browser's own undo. The buttons take no focus, so an edit goes on as it was.
  *
  * Greying follows whose undo a press would reach: the shape editor's own while it is open; the edited
- * block's while text is edited (the deck's history is out of reach there); else the deck's history. */
+ * block's while text is edited (of the deck's history only what cell-undo.ts reaches from there); else the
+ * deck's history. */
+import { cellStepReady } from "./cell-undo";
 import { h } from "./dom";
 import { geomSession } from "./geom-state";
 import type { EditorInstance } from "./instance";
-import { isHtml } from "./realm";
+import { browserStep } from "./native-undo";
 import { typedWaiting } from "./typed-field";
 
 interface Buttons {
@@ -27,12 +29,6 @@ interface Buttons {
 
 const states = new WeakMap<EditorInstance, Buttons>();
 
-/* The DOM typings mark execCommand() deprecated, and nothing else reaches the browser's own undo stack
- * of an editable block; only these two commands are asked of it. Optional: a DOM without editing has none. */
-interface NativeUndo {
-	execCommand?(command: "undo" | "redo"): boolean;
-}
-
 /** Whether undo and redo would do something now. */
 function reachable(ed: EditorInstance, s: Buttons): readonly [boolean, boolean] {
 	const g = geomSession(ed);
@@ -44,7 +40,7 @@ function reachable(ed: EditorInstance, s: Buttons): readonly [boolean, boolean] 
 		s.block = block;
 		s.redoable = 0;
 	}
-	return edit ? [edit.pushed, s.redoable > 0] : [ed.history.canUndo(), ed.history.canRedo()];
+	return edit ? [edit.pushed || cellStepReady(ed, false), s.redoable > 0 || cellStepReady(ed, true)] : [ed.history.canUndo(), ed.history.canRedo()];
 }
 
 const SAVE_TIP = "存檔（Cmd/Ctrl+S）";
@@ -72,13 +68,6 @@ export function setUnsaved(ed: EditorInstance, unsaved: boolean): void {
 	const s = states.get(ed);
 	if (s) s.unsaved = unsaved;
 	syncHistoryButtons(ed);
-}
-
-/** What Chrome does with the undo keys that handleKey() did not take: its own undo in the focused text. */
-function browserStep(ed: EditorInstance, redo: boolean): void {
-	const a = ed.viewDoc.activeElement;
-	if (!a || !ed.root.contains(a) || !isHtml(a) || !(a.isContentEditable || a.hasAttribute("contenteditable") || /^(INPUT|TEXTAREA)$/.test(a.tagName))) return;
-	(ed.viewDoc as NativeUndo).execCommand?.(redo ? "redo" : "undo");
 }
 
 /* Leaves a one-line field or list of the panel that still holds the focus after its value was entered:

@@ -44,6 +44,11 @@ export class UndoHistory {
 		return this.undos.at(-1) ?? null;
 	}
 
+	/** The step undo (or redo) would go to, or with `n` the nth one after that. */
+	ahead(redo: boolean, n = 0): Snapshot | null {
+		return (redo ? this.redos : this.undos).at(-1 - n) ?? null;
+	}
+
 	/** Runs `change` as more of the newest step: what it records is not a step of its own. Returns whether
 	 *  it recorded anything. */
 	join(change: () => void): boolean {

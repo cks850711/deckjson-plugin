@@ -4,6 +4,7 @@
 import { nudgeOffset } from "../core/model/selection";
 import { deleteSelected, duplicateSelected } from "./actions";
 import { escapeTaken } from "./cell-edit";
+import { cellStep } from "./cell-undo";
 import { chartEscape, chartHasFocus, chartUndoOk, syncChartModal } from "./chart-modal";
 import { cropKey } from "./crop";
 import { closeDeckSettings, deckSettingsOpen } from "./deck-settings";
@@ -59,6 +60,22 @@ function escapeKey(ed: EditorInstance, e: KeyboardEvent, field: boolean): boolea
 	return true;
 }
 
+function undoKey(ed: EditorInstance, e: KeyboardEvent, field: boolean): boolean {
+	/* A new row of a table goes back while its cells are edited (K74). */
+	if (!e.isComposing && cellStep(ed, e.shiftKey)) {
+		e.preventDefault();
+		return true;
+	}
+	/* A field of the chart window whose text has been entered leaves Ctrl+Z to the deck (C02). */
+	if (field && !chartUndoOk(ed)) return false;
+	e.preventDefault();
+	if (e.shiftKey) ed.redo();
+	else ed.undo();
+	/* The chart window follows at once (a chart that is still drawing would make it wait). */
+	syncChartModal(ed);
+	return true;
+}
+
 export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	/* The shape editor, while open, takes the keys it uses and lets the slide have none (K32). */
 	if (geomOpen(ed)) return geomKey(ed, e);
@@ -77,16 +94,7 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	/* Bold and italic while the text is edited (the shell may deliver the key before the text block
 	 * sees it, so it is taken here too; format.ts applies it once), and on the selected box (K42). */
 	if (formatKey(ed, e, !field)) return true;
-	if (mod && letter === "z") {
-		/* A field of the chart window whose text has been entered leaves Ctrl+Z to the deck (C02). */
-		if (field && !chartUndoOk(ed)) return false;
-		e.preventDefault();
-		if (e.shiftKey) ed.redo();
-		else ed.undo();
-		/* The chart window follows at once (a chart that is still drawing would make it wait). */
-		syncChartModal(ed);
-		return true;
-	}
+	if (mod && letter === "z") return undoKey(ed, e, field);
 	if (field || !ed.selIds.length) return false;
 	if (e.key === "Delete" || e.key === "Backspace") {
 		/* Tab goes from a field of the panel or the chart window to a button too: the key was meant for a field there. */

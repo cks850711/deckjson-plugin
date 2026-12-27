@@ -19,6 +19,7 @@ import { noBreakChar, pastedText } from "../core/model/text-input";
 import type { Run, TableCell, TableElement } from "../core/model/types";
 import { cellPoint, cellSelOf, fillCellEdit, runsFromCell, settleMark, styleCellRoot } from "../core/render/cell-dom";
 import { attachCellTab, tabKey } from "./cell-enter";
+import type { CellRun } from "./cell-run";
 import type { EditorInstance } from "./instance";
 import { drawSelection } from "./overlay";
 import { isNode } from "./realm";
@@ -49,6 +50,10 @@ export interface CellEdit {
 	compEnd: number;
 	/** The block that has just lost the focus, until it is known whether that ends the edit (onFocusOut). */
 	leaving?: HTMLElement | null;
+	/** Shared by the cells Tab goes on to. */
+	run?: CellRun;
+	/** The text as it was before the undo keys began to take it back (cell-undo.ts); typing clears it. */
+	typed?: Run[] | null;
 }
 
 /** After a commit with Enter, some engines send compositionend before the keydown, which then no
@@ -56,7 +61,7 @@ export interface CellEdit {
 const COMPOSE_ENTER_MS = 60;
 const TEXT_NODE = 3;
 
-function editedCell(ed: EditorInstance): { el: TableElement; cell: TableCell; ce: CellEdit } | null {
+export function editedCell(ed: EditorInstance): { el: TableElement; cell: TableCell; ce: CellEdit } | null {
 	const ce = ed.cellEdit;
 	const el = ce ? ed.elements().find((e) => e.id === ce.id) : undefined;
 	const cell = ce && el && isTableEl(el) ? el.cells[ce.r]?.[ce.c] : undefined;
@@ -153,9 +158,10 @@ export function cellSelectionChanged(ed: EditorInstance): void {
 	if (s) ce.sel = s;
 }
 
-function dirty(ed: EditorInstance): void {
+function dirty(ed: EditorInstance, undoing = false): void {
 	const ce = ed.cellEdit;
 	if (ce) ce.unsynced = true;
+	if (ce && !undoing) ce.typed = null;
 	if (ce && !ce.pushed) {
 		ce.pushed = true;
 		ed.commitUndo(ce.snap);
@@ -199,19 +205,19 @@ export function commitCellEdit(ed: EditorInstance, redraw = true, read = true): 
 	if (ce.pushed && read) sync(ed);
 	ed.cellEdit = null;
 	ed.editing = null;
-	const root = ce.root;
-	if (root) {
-		/* Leave the block now, not at the redraw: a key that ended editing goes on to the shell's
-		   handler, which must no longer see an editable element in focus. */
-		const a = ed.viewDoc.activeElement;
-		const held = !!a && root.contains(a);
-		root.removeAttribute("contenteditable");
-		if (held) {
-			root.blur();
-			ed.focusEditor();
-		}
-	}
+	if (ce.root) leaveBlock(ed, ce.root);
 	if (redraw) void ed.render();
+}
+
+/** Leaves the block now, not at the redraw: a key that ended editing goes on to the shell's handler, which must
+ *  no longer see an editable element in focus. */
+export function leaveBlock(ed: EditorInstance, root: HTMLElement): void {
+	const a = ed.viewDoc.activeElement;
+	const held = !!a && root.contains(a);
+	root.removeAttribute("contenteditable");
+	if (!held) return;
+	root.blur();
+	ed.focusEditor();
 }
 
 /** Puts `text` in place of the selection, in the style of the character before it, with the caret
@@ -347,7 +353,7 @@ export function attachCellEdit(ed: EditorInstance): void {
 		   (the reference does the same, so a cell's text is not in the deck until then). Composing text is
 		   temporary anyway. */
 		if (!ce || ce.composing) return;
-		dirty(ed);
+		dirty(ed, "inputType" in e && /^history/.test(String(e.inputType)));
 		drawSelection(ed); // a cell that wraps makes the table taller
 	});
 	/* A paste or a drop brings only its plain text, never the HTML. dragover must be cancelled or the

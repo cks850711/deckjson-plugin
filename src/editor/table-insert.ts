@@ -6,6 +6,7 @@ import type { CellSel } from "../core/model/table-cells";
 import { tableInsertCol, tableInsertRow } from "../core/model/table-insert";
 import { isTableEl } from "../core/model/table-structure";
 import type { TableElement } from "../core/model/types";
+import { noteCell } from "./cell-run";
 import type { EditorInstance } from "./instance";
 
 export type Beside = "above" | "below" | "left" | "right";
@@ -37,9 +38,10 @@ function sizeOf(ed: EditorInstance, id: string): string {
 	return el && isTableEl(el) ? `${String(el.rowH.length)} ${String(el.colW.length)}` : "";
 }
 
+/** Remembers for a new snapshot which cells are selected, or which one is being edited. */
 export function noteCellSel(ed: EditorInstance, s: Snapshot): Snapshot {
 	if (ed.cellSel) places.set(s, { sel: { ...ed.cellSel }, size: sizeOf(ed, ed.cellSel.id) });
-	return s;
+	return noteCell(ed, s);
 }
 
 /** Undo or redo is about to go back to `s`. When that changes how many rows or columns the table has, the
