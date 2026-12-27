@@ -1636,6 +1636,7 @@
 }
 .deckjson-editor .dje-help-fig {
   position: relative;
+  max-width: 100%;
   overflow: hidden;
   border: 1px solid var(--dje-line);
 }
