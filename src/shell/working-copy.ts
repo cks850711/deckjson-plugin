@@ -100,6 +100,7 @@ export class FolderCopyStore implements CopyStore {
 	}
 
 	read(path: string, tab?: object): Promise<WorkingCopy | null> {
+		this.claims.meet(tab);
 		return this.turn(async () => {
 			if (!tab) return this.get(path);
 			const claim = this.claims.as(tab, path);
@@ -117,6 +118,7 @@ export class FolderCopyStore implements CopyStore {
 	}
 
 	write(copy: WorkingCopy, tab?: object): Promise<void> {
+		this.claims.meet(tab);
 		return this.turn(async () => {
 			if (!tab) return this.put(copy);
 			const before = this.claims.get(tab);
@@ -164,37 +166,39 @@ export class FolderCopyStore implements CopyStore {
 	}
 
 	release(tab: object): Promise<void> {
+		this.claims.leave(tab);
 		return this.turn(() => Promise.resolve(this.claims.release(tab)));
 	}
 
 	/** The deck at `from` is at `to` now (F12): its copy goes along, written anew and checked before the old one is
 	 *  removed, so stopped halfway it is under both paths. A copy that is at `to` already is of another deck that was
 	 *  there once; it goes to a path without file and copy, where the next start asks about it, and so does the tab of
-	 *  that deck if it is still open. When something cannot be read or written now, everything stays where it is.
+	 *  that deck if it is still open. A copy at `from` that a tab of another deck has stays there (F14): that deck was
+	 *  deleted and the file is a later one. When something cannot be read or written now, everything stays where it is.
 	 *  `free`: the vault has no file at a path. `own`: whether a copy made on a file with this fingerprint is of the
 	 *  renamed deck after all, asked when the deck brings none: another program had given it the name `from`. */
 	move(from: string, to: string, free = this.free, own: (baseHash: string) => boolean | Promise<boolean> = () => true): Promise<void> {
 		if (from === to) return Promise.resolve();
 		this.leaving.push(from);
+		/* Asked now: in its turn the deck may have been renamed again, even back to `from`. */
+		const stay = this.claims.notOn(to);
 		return this.turn(async () => {
-			const tabs = this.claims.at(from);
-			if (tabs.length === 0 && (await this.isBack(from, to, own))) return;
+			const tabs = this.claims.going(from, stay);
+			const others = this.claims.at(from).some((claim) => claim.has && !tabs.includes(claim));
+			if (tabs.length === 0 && (others || (await this.places(from)).length === 0) && (await this.isBack(to, own))) return;
 			await this.makeRoom(to, free);
-			const copy = await this.whole(from);
+			const copy = others ? null : await this.whole(from);
 			if (copy) await this.put({ ...copy, path: to });
-			for (const claim of tabs) {
-				if (claim.said === from) claim.said = to;
-				claim.place = to;
-			}
+			for (const claim of tabs) claim.said = claim.place = to;
 			if (copy) await this.drop(from);
 		}).finally(() => this.leaving.shift());
 	}
 
 	private readonly free = (path: string): boolean => this.host.free?.(path) ?? true;
 
-	/** Whether the copy at `to` is the renamed deck's own, left there when another program renamed it. */
-	private async isBack(from: string, to: string, own: (baseHash: string) => boolean | Promise<boolean>): Promise<boolean> {
-		if (this.claims.at(to).length > 0 || (await this.places(from)).length > 0) return false;
+	/** Whether the copy at `to` is the own one of a deck that brings none, left there when another program renamed it. */
+	private async isBack(to: string, own: (baseHash: string) => boolean | Promise<boolean>): Promise<boolean> {
+		if (this.claims.at(to).length > 0) return false;
 		const marker = last(await this.places(to))?.marker;
 		return marker !== undefined && own(marker.baseHash);
 	}

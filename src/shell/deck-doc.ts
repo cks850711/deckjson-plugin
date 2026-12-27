@@ -17,10 +17,7 @@
  *    their own, or, when that fails, left where it is with nothing written over it.
  *  - ⚠ Everything asked of the copies passes `this` along: the path may be another deck's by now (working-copy.ts).
  *
- * Everything the tab can reach (the file, the copies, the dialogs, the timers) comes in as `deps`, so this runs
- * in a test without Obsidian. For the later "file changed outside" and "close with unsaved edits" dialogs: the
- * file's last known fingerprint is `knownDiskHash`, `isDirty` says whether there is anything to lose, and
- * `shutdown()` is the one place that keeps or drops the copy when a tab goes away. */
+ * All the tab can reach (file, copies, dialogs, timers) comes in as `deps`, so this runs in a test without Obsidian. */
 import { deckToBytes } from "../core/io/container";
 import { sameJson } from "../core/model/same-json";
 import { cloneJson } from "../core/model/util";
@@ -74,6 +71,9 @@ export class DeckDoc {
 	get knownDiskHash(): string {
 		return this.diskHash;
 	}
+
+	/** Where the deck is now; the copies ask when a file is renamed (F14). */
+	readonly deckPath = (): string | null => this.d.path();
 
 	/** Resolves when the saves and working-copy writes started so far are over. */
 	idle(): Promise<void> {
