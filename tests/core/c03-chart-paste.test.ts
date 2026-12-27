@@ -95,7 +95,7 @@ describe("C03 a range put into the table", () => {
 		return Array.from({ length: t.rows + 1 }, (_, r) => Array.from({ length: t.cols + 1 }, (_c, c) => cellText(t, r, c)));
 	};
 	const name = (n: number): string => `S${String(n)}`;
-	const put = (op: Rec, r: number, c: number, text: string) => pasteGrid(table(op), r, c, readGrid(text, 1000) ?? [], name);
+	const put = (op: Rec, r: number, c: number, text: string) => pasteGrid(table(op), r, c, readGrid(text, 3000) ?? [], name);
 
 	it("C03 a whole table goes in from the corner, with names and categories", () => {
 		const op = bar();
@@ -123,14 +123,14 @@ describe("C03 a range put into the table", () => {
 		expect(put(op, 1, 0, "x\t1\ny\t2")).toEqual({ changed: false, bad: 0, cut: 0 });
 	});
 
-	it("C03 up to 200 more rows and 40 more columns; past that nothing is written", () => {
+	it("C03 up to 2,000 more rows and 40 more columns; past that nothing is written", () => {
 		const rows = (n: number): string => Array.from({ length: n }, () => "1").join("\n");
 		const op = bar();
-		expect(put(op, 1, 1, rows(203))).toBeNull();
+		expect(put(op, 1, 1, rows(2003))).toBeNull();
 		expect(put(op, 1, 1, Array.from({ length: 42 }, () => "1").join("\t"))).toBeNull();
 		expect(op).toEqual(bar());
-		expect(put(op, 1, 1, rows(202))?.changed).toBe(true);
-		expect(table(op).rows).toBe(202);
+		expect(put(op, 1, 1, rows(2002))?.changed).toBe(true);
+		expect(table(op).rows).toBe(2002);
 	});
 
 	it("C03 a pie takes the names and the first column of values, and says what it left out", () => {

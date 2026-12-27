@@ -3,9 +3,9 @@
  *
  * What is typed in a cell is written when the cell is left; typed-field.ts sees to it that saving, undo or a press
  * elsewhere does not lose it. */
-import { addCol, addRow, cellText, dropCol, dropRow, pasteGrid, setCell } from "../core/model/chart-table-edit";
+import { addCol, addRow, cellText, CHART_PASTE_MAX_ROWS, dropCol, dropRow, pasteGrid, setCell } from "../core/model/chart-table-edit";
 import { tableOf, type ChartTable } from "../core/model/chart-table";
-import { PASTE_TABLE_MAX_CHARS, PASTE_TABLE_MAX_ROWS } from "../core/model/paste-table";
+import { PASTE_TABLE_MAX_CHARS } from "../core/model/paste-table";
 import { isGrid, readGrid } from "../core/model/text-grid";
 import { drawData, goTo, syncTools } from "./chart-data";
 import { chartTarget, optionOf, type CellAt, type ChartUi } from "./chart-state";
@@ -135,7 +135,7 @@ function pasted(ed: EditorInstance, ui: ChartUi, box: HTMLInputElement, e: Clipb
 	const { r, c } = placeOf(box);
 	const say = (message: string, ...args: number[]): void => ed.services.notify?.(ed.t(message, ...args));
 	edit(ed, ui, (t) => {
-		const grid = text.length > PASTE_TABLE_MAX_CHARS ? null : readGrid(text, t.rows + PASTE_TABLE_MAX_ROWS + 1);
+		const grid = text.length > PASTE_TABLE_MAX_CHARS ? null : readGrid(text, t.rows + CHART_PASTE_MAX_ROWS + 1);
 		const done = grid && pasteGrid(t, r, c, grid, seriesName(ed));
 		if (!done) {
 			say("貼上的表格太大，沒有貼上");

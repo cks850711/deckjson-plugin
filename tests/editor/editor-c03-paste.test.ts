@@ -37,7 +37,7 @@ describe("C03 pasting a range", () => {
 	it("C03 too much is refused as a whole, with a notice", async () => {
 		const h = await openDeck();
 		await openData(h, "c2");
-		for (const text of [Array.from({ length: 400 }, () => "1").join("\n"), Array.from({ length: 60 }, () => "1").join("\t"), `${"x".repeat(16_000_001)}\t1`]) {
+		for (const text of [Array.from({ length: 2400 }, () => "1").join("\n"), Array.from({ length: 60 }, () => "1").join("\t"), `${"x".repeat(16_000_001)}\t1`]) {
 			h.notices.length = 0;
 			paste(h, 1, 1, text);
 			expect(h.notices).toEqual(["貼上的表格太大，沒有貼上"]);

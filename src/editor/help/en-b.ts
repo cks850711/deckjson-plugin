@@ -64,7 +64,7 @@ export const HELP_EN_B = String.raw`      <h4 data-tab="Custom geometry">Custom 
         <li>A chart is stored as its <b>ECharts settings (<code>option</code> in the JSON), not a frozen picture</b> — change the data and it recalculates anytime.</li>
         <li>The split: <b>the look is tuned on the “Visual edit” tab, the numbers on the “Data” tab</b>; only what does not fit a table is changed on the option JSON tab (write it yourself or have an AI produce it).</li>
         <li><b>The “Data” tab is a table</b>: series names in the first row, categories in the first column; click a cell and type. Enter goes down, Tab goes right, and the buttons above add and delete rows and columns. An emptied number means no data, not 0.</li>
-        <li><b>Copy a range in Excel, click a cell and paste</b>: it goes in from that cell, and missing rows and columns are added (at most 200 more rows and 40 more columns at a time). Click the top left corner to paste a whole table.</li>
+        <li><b>Copy a range in Excel, click a cell and paste</b>: it goes in from that cell, and missing rows and columns are added (at most 2,000 more rows and 40 more columns at a time). Click the top left corner to paste a whole table.</li>
         <li>The panel <b>doesn't block the canvas and can be dragged by its title bar</b>; changes show immediately on the chart itself on the canvas — there's no separate mini preview; what you see is the result.</li>
         <li>Two buttons at the bottom: <b>Apply</b> writes and keeps the panel open (only matters in the option JSON tab); <b>Confirm</b> writes and closes.</li>
         <li>The panel only writes its own fields, so <b>advanced settings you wrote by hand are never overwritten</b>.</li>

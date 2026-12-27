@@ -3,7 +3,7 @@
  * the categories, and the corner where they meet belongs to nothing. */
 import { readNumber, showScalar } from "./chart-number";
 import type { ChartTable } from "./chart-table-kinds";
-import { PASTE_TABLE_MAX_COLS, PASTE_TABLE_MAX_ROWS } from "./paste-table";
+import { PASTE_TABLE_MAX_COLS } from "./paste-table";
 
 const inside = (t: ChartTable, r: number, c: number): boolean => r >= 0 && c >= 0 && r <= t.rows && c <= t.cols && r + c > 0;
 
@@ -74,15 +74,19 @@ export interface Pasted {
 	cut: number;
 }
 
-/** Puts `grid` in from cell (r, c) on. What reaches past the right or bottom edge gets new columns and rows, as many
- *  at once as a table on a slide takes (K72). Null, and nothing changed, when it needs more than that. What is no
- *  number is left out and its cell emptied: the old number there would look like one of the pasted ones. */
+/** How many rows one paste may add: a year of days and more. A table on a slide takes 200 (K72), but the rows of this
+ *  one are not on the slide, and only those in view are drawn. */
+export const CHART_PASTE_MAX_ROWS = 2000;
+
+/** Puts `grid` in from cell (r, c) on. What reaches past the right or bottom edge gets new columns and rows. Null, and
+ *  nothing changed, when it needs more of them than one paste may add. What is no number is left out and its cell
+ *  emptied: the old number there would look like one of the pasted ones. */
 export function pasteGrid(t: ChartTable, r: number, c: number, grid: readonly (readonly string[])[], name: (n: number) => string): Pasted | null {
 	const width = grid.reduce((n, row) => Math.max(n, row.length), 0);
 	const right = c + width - 1;
 	const bottom = r + grid.length - 1;
 	const cut = t.fixedCols ? Math.max(0, right - t.cols) : 0;
-	if (bottom > t.rows + PASTE_TABLE_MAX_ROWS || right - cut > t.cols + PASTE_TABLE_MAX_COLS) return null;
+	if (bottom > t.rows + CHART_PASTE_MAX_ROWS || right - cut > t.cols + PASTE_TABLE_MAX_COLS) return null;
 	const out: Pasted = { changed: bottom > t.rows || right - cut > t.cols, bad: 0, cut };
 	while (t.rows < bottom) addRow(t, t.rows);
 	while (t.cols < right - cut) addCol(t, t.cols, name);
