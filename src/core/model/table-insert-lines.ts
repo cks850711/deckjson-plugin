@@ -61,7 +61,7 @@ function nearest(from: number, count: number): number[] {
 }
 
 /** Sets one side of a cell, leaving it alone when it already shows that line. */
-function put(own: { border: Line }, cell: TableCell | undefined, s: Side, line: Line | undefined): void {
+export function putLine(own: { border: Line }, cell: TableCell | undefined, s: Side, line: Line | undefined): void {
 	if (cell && line !== undefined && !same(cellSide(own, cell, s), line)) cell.border = { ...cell.border, [s]: bSide(line) };
 }
 
@@ -150,11 +150,11 @@ export function newLines(el: TableParts, way: "col" | "row", place: number, rule
 		plan.forEach((p, j) => {
 			const cell = fresh[j];
 			if (!p || !cell) return;
-			put(own, cell, s.crossBefore, p.top);
-			put(own, cell, s.crossAfter, p.bottom);
-			put(own, p.prev, s.after, p.first);
-			put(own, cell, s.before, p.first);
-			put(own, cell, s.after, p.second);
-			put(own, p.next, s.before, p.second);
+			putLine(own, cell, s.crossBefore, p.top);
+			putLine(own, cell, s.crossAfter, p.bottom);
+			putLine(own, p.prev, s.after, p.first);
+			putLine(own, cell, s.before, p.first);
+			putLine(own, cell, s.after, p.second);
+			putLine(own, p.next, s.before, p.second);
 		});
 }
