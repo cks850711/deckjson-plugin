@@ -80,7 +80,7 @@ async function world(seed: number) {
 			if (!free(to)) return;
 			const from = d.path;
 			d.path = to;
-			void store.move(from, to, free);
+			void store.move(from, to, free, () => false);
 		} else if (what === 9) d.file = false;
 		else if (d.tab) {
 			const old = any.tab ? any : d;

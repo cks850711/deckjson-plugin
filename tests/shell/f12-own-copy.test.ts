@@ -1,64 +1,12 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { deckFromBytes } from "../../src/core/io/container";
+import { describe, expect, it } from "vitest";
 import { hashText } from "../../src/shell/hash";
-import { FolderCopyStore, listCopies, type WorkingCopy } from "../../src/shell/working-copy";
-import { CopyFolder, type Cut } from "./copy-folder";
-import { COPY_MS, LOOK_MS, bytesOf, deckWith, edit, rig, settle } from "./doc-rig";
+import type { WorkingCopy } from "../../src/shell/working-copy";
+import type { Cut } from "./copy-folder";
+import { A, B, B1, C, copy, decks, slot, textIn, world } from "./copy-world";
+import { deckWith, rig, settle } from "./doc-rig";
 
 // F12: a path does not say whose the copy under it is. Every tab writes, reads and removes only its own copy, also
 // when its deck was deleted and another one has the path now.
-
-const A = "Notes/a.deck";
-const B = "Notes/b.deck";
-const B1 = "Notes/b (1).deck";
-const C = "Notes/c.deck";
-const slot = (path: string) => `rec/copy-${hashText(path)}`;
-
-const decks = new Map<string, ArrayBuffer>();
-beforeAll(async () => {
-	for (const text of ["one", "two", "three"]) decks.set(text, await bytesOf(deckWith(text)));
-});
-const copy = (path: string, text: string, savedAt = 5): WorkingCopy => ({ path, savedAt, baseHash: `h-${text}`, bytes: decks.get(text) as ArrayBuffer });
-const textIn = (deck: unknown) => (deck as { pages: { elements: { text: string }[] }[] }).pages[0]?.elements[0]?.text;
-
-function world(files: string[] = []) {
-	const folder = new CopyFolder();
-	const there = new Set(files);
-	const free = (path: string) => !there.has(path);
-	const store = new FolderCopyStore(folder, "rec", () => 7, { free });
-	/** A tab on the deck at `path`; its deck may be deleted, then it goes on saying that path. */
-	const open = async (path: string, saved = `saved ${path}`) => {
-		const t = await rig(deckWith(saved));
-		const file = { path };
-		t.deps.copies = store;
-		t.deps.path = () => file.path;
-		const offered = await t.doc.offer();
-		const type = async (text: string, wait = COPY_MS) => {
-			edit(t, text);
-			t.doc.changed();
-			t.timers.run(LOOK_MS);
-			t.timers.run(wait);
-			await t.doc.idle();
-		};
-		return { ...t, deck: file, offered, type };
-	};
-	const rename = (from: string, to: string, tab?: { deck: { path: string } }) => {
-		there.delete(from);
-		there.add(to);
-		if (tab) tab.deck.path = to;
-		return store.move(from, to, free);
-	};
-	/** What is kept, as "path: text". */
-	const all = async () => {
-		const found: string[] = [];
-		for (const { path } of await listCopies(folder, "rec")) {
-			const c = await store.read(path);
-			found.push(`${path}: ${String(c && textIn(await deckFromBytes(c.bytes)))}`);
-		}
-		return found.sort();
-	};
-	return { folder, store, there, open, rename, all };
-}
 
 describe("F12 tabs of deleted decks whose path another deck has now", () => {
 	it("F12 two of them, one after the other: all three decks' last edits are kept, each once", async () => {

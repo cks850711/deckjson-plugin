@@ -43,6 +43,7 @@ export default class DeckJsonPlugin extends Plugin {
 		const recoveryDir = `${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/recovery`;
 		const copies = new FolderCopyStore(this.app.vault.adapter, recoveryDir, undefined, {
 			free: (path) => this.app.vault.getAbstractFileByPath(path) === null,
+			kept: (path, at) => kit.notice(dialogStringsFor(kit.lang()).copyKeptOnRename(path, at)),
 		});
 		followRenames(this, copies);
 		const timers = { set: (fn: () => void, ms: number) => window.setTimeout(fn, ms), clear: (handle: unknown) => window.clearTimeout(handle as number) };

@@ -65,6 +65,8 @@ export interface DialogStrings {
 	/** A deck was made again from its working copy, at `path`. */
 	leftoverRecovered(path: string): string;
 	leftoverUnreadable(path: string, at?: string): string;
+	/** While a deck was renamed, a damaged copy kept under `path` (its old name or its new one) was moved to `at`. */
+	copyKeptOnRename(path: string, at: string): string;
 	/** Name of the command and the header button that export the deck as a PowerPoint file (F07). */
 	exportCommand: string;
 	/** Name of the command and the folder menu item that make a new deck (F10). */
@@ -172,6 +174,7 @@ const EN: DialogStrings = {
 	leftoverLater: "Later",
 	leftoverRecovered: (path) => `Saved the kept changes as “${path}”${topLevel(path, " (top level of the vault)")}.`,
 	leftoverUnreadable: (path, at) => `The unsaved copy kept for “${path}” cannot be read and was skipped.${at ? ` It was not deleted: “${at}”.` : ""}`,
+	copyKeptOnRename: (path, at) => `An unsaved copy kept under the name “${path}” is damaged and was set aside while renaming. It was not deleted: “${at}”.`,
 	exportCommand: "Export to PowerPoint",
 	newDeckCommand: "New deck",
 	newDeckFailed: (why) => `Could not make a new deck: ${why}`,
@@ -259,6 +262,7 @@ const ZH: DialogStrings = {
 	leftoverLater: "稍後",
 	leftoverRecovered: (path) => `已把留著的改動另存成「${path}」${topLevel(path, "（庫的最上層）")}。`,
 	leftoverUnreadable: (path, at) => `「${path}」留下的未存副本讀不出來，已略過。${at ? `副本沒有刪除：「${at}」。` : ""}`,
+	copyKeptOnRename: (path, at) => `以「${path}」這個名稱留下的一份未存副本已損壞，改名時移到別處保留。副本沒有刪除：「${at}」。`,
 	exportCommand: "匯出為 PowerPoint",
 	newDeckCommand: "新增簡報",
 	newDeckFailed: (why) => `無法新增簡報：${why}`,

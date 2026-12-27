@@ -67,11 +67,16 @@ export interface CopyStore {
 	release?(tab: object): Promise<void>;
 }
 
-/** What the store asks of the plugin. */
+/** What the store asks of the plugin and tells it. */
 export interface CopyHost {
 	/** Whether the vault has no file at a path. */
 	free?(path: string): boolean;
+	/** While a deck was renamed, a copy kept for `path` turned out to be damaged and is now at `at`. */
+	kept?(path: string, at: string): void;
 }
+
+/** The copy itself is damaged; any other error means it could not be looked at now. */
+class DamagedCopy extends Error {}
 
 /** Whether two copies are the same one, also when one of them was read before. */
 export function sameCopy(a: WorkingCopy, b: WorkingCopy): boolean {
@@ -165,14 +170,17 @@ export class FolderCopyStore implements CopyStore {
 	/** The deck at `from` is at `to` now (F12): its copy goes along, written anew and checked before the old one is
 	 *  removed, so stopped halfway it is under both paths. A copy that is at `to` already is of another deck that was
 	 *  there once; it goes to a path without file and copy, where the next start asks about it, and so does the tab of
-	 *  that deck if it is still open. `free`: the vault has no file at a path. */
-	move(from: string, to: string, free = this.free): Promise<void> {
+	 *  that deck if it is still open. When something cannot be read or written now, everything stays where it is.
+	 *  `free`: the vault has no file at a path. `own`: whether a copy made on a file with this fingerprint is of the
+	 *  renamed deck after all, asked when the deck brings none: another program had given it the name `from`. */
+	move(from: string, to: string, free = this.free, own: (baseHash: string) => boolean | Promise<boolean> = () => true): Promise<void> {
 		if (from === to) return Promise.resolve();
 		this.leaving.push(from);
 		return this.turn(async () => {
 			const tabs = this.claims.at(from);
+			if (tabs.length === 0 && (await this.isBack(from, to, own))) return;
 			await this.makeRoom(to, free);
-			const copy = await this.get(from);
+			const copy = await this.whole(from);
 			if (copy) await this.put({ ...copy, path: to });
 			for (const claim of tabs) {
 				if (claim.said === from) claim.said = to;
@@ -184,21 +192,47 @@ export class FolderCopyStore implements CopyStore {
 
 	private readonly free = (path: string): boolean => this.host.free?.(path) ?? true;
 
-	/** Empties `path` for another deck: what is there goes to a path of its own, or aside when that fails. */
+	/** Whether the copy at `to` is the renamed deck's own, left there when another program renamed it. */
+	private async isBack(from: string, to: string, own: (baseHash: string) => boolean | Promise<boolean>): Promise<boolean> {
+		if (this.claims.at(to).length > 0 || (await this.places(from)).length > 0) return false;
+		const marker = last(await this.places(to))?.marker;
+		return marker !== undefined && own(marker.baseHash);
+	}
+
+	/** Empties `path` for another deck: what is there goes to a path of its own, or aside when it is damaged. */
 	private async makeRoom(path: string, free = this.free): Promise<void> {
 		const tabs = this.claims.at(path);
-		if (tabs.length === 0 && (await this.places(path)).length === 0) return;
-		const other = await this.freePath(path, free);
-		try {
-			const copy = await this.get(path);
+		const copy = await this.whole(path, true);
+		if (copy || tabs.length > 0) {
+			const other = await this.freePath(path, free);
 			if (copy) await this.put({ ...copy, path: other });
 			for (const claim of tabs) claim.place = other;
-			if (copy) return await this.drop(path);
-		} catch (e) {
-			console.error("[deckjson] cannot give the working copy of another deck a path of its own; it is kept aside", e);
 		}
-		for (const claim of tabs) claim.place = other;
-		while ((await this.aside(path)) !== null) for (const claim of tabs) claim.fresh = false;
+		if (copy) return this.drop(path);
+		while (await this.moveAside(path));
+	}
+
+	/** The last copy of `path` that is not damaged; the damaged ones after it are moved aside. When there is no other the
+	 *  damaged one stays and this throws, unless `all` are to go. */
+	private async whole(path: string, all = false): Promise<WorkingCopy | null> {
+		for (;;) {
+			try {
+				return await this.get(path);
+			} catch (e) {
+				if (!(e instanceof DamagedCopy)) throw e;
+				if (!all && (await this.places(path)).filter((place) => place.marker).length < 2) throw e;
+				console.error("[deckjson] a working copy is damaged; it is kept aside", e);
+				if (!(await this.moveAside(path))) return null;
+			}
+		}
+	}
+
+	private async moveAside(path: string): Promise<boolean> {
+		const at = await this.aside(path);
+		if (at === null) return false;
+		for (const claim of this.claims.at(path)) claim.fresh = false;
+		this.host.kept?.(path, at);
+		return true;
 	}
 
 	/** Whether `path` has a copy. A deck file alone is what a write that failed left behind, and may be written over. */
@@ -246,10 +280,10 @@ export class FolderCopyStore implements CopyStore {
 		const place = last(places) ?? places.find((p) => !p.foreign);
 		if (!place) return null;
 		this.seen.set(path, place.stem);
-		if (!place.marker) throw new Error("the working copy has no whole marker");
+		if (!place.marker) throw new DamagedCopy("the working copy has no whole marker");
 		const { savedAt, baseHash, deck } = place.marker;
 		const bytes = await this.port.readBinary(`${place.stem}.deck`);
-		if (deck !== undefined && hashBytes(bytes) !== deck) throw new Error("the working copy is not what was written");
+		if (deck !== undefined && hashBytes(bytes) !== deck) throw new DamagedCopy("the working copy is not what was written");
 		return { path, savedAt, baseHash, bytes };
 	}
 
