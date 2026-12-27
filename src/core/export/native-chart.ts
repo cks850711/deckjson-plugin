@@ -7,6 +7,8 @@ import { seriesList } from "../model/chart";
 import { isObj, own, str, type Rec } from "../model/util";
 import { valueAxisExtras, type AxisExtras, type ChartExtras } from "./chart-axes";
 import { chartFontOpts } from "./chart-fonts";
+import { lostLabelSettings, seriesLabels } from "./chart-labels";
+import { blanksAs, isBlank } from "./chart-values";
 import type { LineSeriesStyle } from "./chart-xml";
 import type { ExportLabels } from "./labels";
 import type { Opts } from "./runs";
@@ -41,6 +43,8 @@ export function nvHex(c: unknown): string | null {
 }
 
 const nvNum = (v: unknown): unknown => (isObj(v) ? (Array.isArray(v) ? (v as unknown[])[1] : v.value) : v);
+/** A value of the chart: null where the canvas draws nothing. */
+const pointValue = (v: unknown): unknown => (isBlank(nvNum(v)) ? null : nvNum(v));
 
 /* One series has one color in OOXML, while ECharts has a line color and an item color. The item
    color wins (legend and labels follow it); the line color is the fallback, so a line chart that
@@ -74,6 +78,7 @@ function droppedSettings(op: Rec, ss: Rec[]): string[] {
 		const b = nvHex(rec(s.lineStyle).color);
 		chk(a && b && a !== b, "lineItemColor");
 	}
+	for (const code of lostLabelSettings(ss, (p) => own(LABEL_POS, p))) chk(true, code);
 	chk(op.visualMap, "visualMap");
 	chk(op.graphic, "graphic");
 	chk(op.dataZoom, "dataZoom");
@@ -128,14 +133,14 @@ function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: string[])
 	const s0 = rec(ss[0]);
 	const raw = Array.isArray(s0.data) ? (s0.data as unknown[]) : [];
 	if (!raw.length) return { ok: false, reason: "emptyData" };
-	const d = raw.map((v, i) => ({ name: (isObj(v) && v.name) || labels.item(i + 1), value: nvNum(v) }));
+	const d = raw.map((v, i) => ({ name: (isObj(v) && v.name) || labels.item(i + 1), value: pointValue(v) }));
 	const r = s0.radius;
 	const inner = Array.isArray(r) ? parseFloat(String(r[0])) : 0;
 	return {
 		ok: true,
 		drop,
 		lineSeries: null,
-		extras: { axes: [] },
+		extras: { axes: [], labels: [seriesLabels(s0, nvHex)] },
 		type: inner > 0 ? "doughnut" : "pie",
 		data: [{ name: s0.name || labels.series(1), labels: d.map((x) => x.name), values: d.map((x) => x.value) }],
 		opts: {
@@ -148,22 +153,29 @@ function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: string[])
 	};
 }
 
+/** Puts a setting that is lost on the list, once. */
+const reporter = (drop: string[]) => (code: string): void => {
+	if (!drop.includes(code)) drop.push(code);
+};
+
 /** The extras of a value axis; what they cannot hold goes on the list of lost settings. */
 const valueAxis = (axis: unknown, step: unknown, drop: string[]): AxisExtras =>
-	valueAxisExtras(axis, typeof step === "number" && step > 0 ? step : null, nvHex, (code) => void (drop.includes(code) || drop.push(code)));
+	valueAxisExtras(axis, typeof step === "number" && step > 0 ? step : null, nvHex, reporter(drop));
 
 function scatterChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, drop: string[]): NativeMapResult {
 	const pairs = (s: Rec): unknown[][] => (Array.isArray(s.data) ? (s.data as unknown[]).filter((p): p is unknown[] => Array.isArray(p)) : []);
 	const pts = pairs(rec(ss[0]));
 	if (!pts.length) return { ok: false, reason: "scatterData" };
+	// A point without an x is not drawn, so it gets no y either: PowerPoint would put it at its number in the list
+	const y = (p: unknown[]): unknown => (isBlank(p[0]) || isBlank(p[1]) ? null : p[1]);
 	return {
 		ok: true,
 		drop,
 		lineSeries: null,
 		// The step of the major lines is not written for a scatter chart
-		extras: { axes: [valueAxis(op.xAxis, null, drop), valueAxis(op.yAxis, null, drop)] },
+		extras: { axes: [valueAxis(op.xAxis, null, drop), valueAxis(op.yAxis, null, drop)], labels: ss.map((s) => seriesLabels(s, nvHex)) },
 		type: "scatter",
-		data: [{ name: "X", values: pts.map((p) => p[0]) }, ...ss.map((s, i) => ({ name: s.name || labels.series(i + 1), values: pairs(s).map((p) => p[1]) }))],
+		data: [{ name: "X", values: pts.map((p) => (isBlank(p[0]) ? null : p[0])) }, ...ss.map((s, i) => ({ name: s.name || labels.series(i + 1), values: pairs(s).map(y) }))],
 		opts: common,
 	};
 }
@@ -201,11 +213,13 @@ function categoryChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, d
 	const data = ss.map((s, i) => ({
 		name: s.name || labels.series(i + 1),
 		labels: cats,
-		values: (Array.isArray(s.data) ? (s.data as unknown[]) : []).map(nvNum).map((v) => (isFinite(v as number) ? v : 0)),
+		values: (Array.isArray(s.data) ? (s.data as unknown[]) : []).map(pointValue).map((v) => (isFinite(v as number) ? v : 0)),
 	}));
+	const displayBlanksAs = blanksAs(type, ss, data.map((d) => d.values), reporter(drop));
 	const lineSeries = type === "line" ? ss.map(lineStyle) : null;
-	const extras = { axes: [null, valueAxis(xCat ? op.yAxis : op.xAxis, valAx.interval, drop)] };
-	return { ok: true, drop, type, data, lineSeries, extras, opts: { ...common, ...axisOpts(type, stacked, isCat(op.yAxis), ss, catAx, valAx, lineSeries) } };
+	const extras = { axes: [null, valueAxis(xCat ? op.yAxis : op.xAxis, valAx.interval, drop)], labels: ss.map((s) => seriesLabels(s, nvHex)) };
+	const axes = axisOpts(type, stacked, isCat(op.yAxis), ss, catAx, valAx, lineSeries);
+	return { ok: true, drop, type, data, lineSeries, extras, opts: { ...common, ...axes, ...(displayBlanksAs ? { displayBlanksAs } : {}) } };
 }
 
 /* A line series keeps its own smoothing, markers and width (the library only has chart-wide options

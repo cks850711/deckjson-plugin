@@ -6,6 +6,8 @@ import { adjCustom, adjVals, geomDef, LINE_KINDS } from "../model/shapes";
 import type { DeckElement, Gradient, PageElement, Transition } from "../model/types";
 import { own } from "../model/util";
 import { patchChartAxes } from "./chart-axes";
+import { patchChartLabels } from "./chart-labels";
+import { dropBlankPoints } from "./chart-values";
 import { patchChartSeries, patchSlideCharts } from "./chart-xml";
 import { isTextPath } from "./elements";
 import { injectHf } from "./footer";
@@ -110,8 +112,8 @@ async function injectLinks(zip: JSZip, name: string, part: SlidePart, s: string,
 	return out;
 }
 
-/* (9) What the library cannot write into a native chart: per-series settings of line charts (chart-xml.ts)
-   and settings of the axes (chart-axes.ts). */
+/* (9) What the library cannot write into a native chart: per-series settings of line charts (chart-xml.ts),
+   settings of the axes (chart-axes.ts), labels per series and point (chart-labels.ts), empty points (chart-values.ts). */
 async function patchCharts(zip: JSZip, name: string, part: SlidePart, s: string, els: DeckElement[]): Promise<void> {
 	const page = part.isMst ? 0 : (part.pageIndex ?? 0) + 1;
 	const patches = new Map<string, (xml: string) => string>();
@@ -119,7 +121,7 @@ async function patchCharts(zip: JSZip, name: string, part: SlidePart, s: string,
 		if (el.type !== "chart") continue;
 		const lines = part.pc.lineSeries.get(`${page}:${el.id}`);
 		const extras = part.pc.chartExtras?.get(`${page}:${el.id}`);
-		if (lines || extras) patches.set(el.id, (xml) => patchChartAxes(patchChartSeries(xml, lines ?? []), extras?.axes ?? []));
+		if (lines || extras) patches.set(el.id, (xml) => dropBlankPoints(patchChartLabels(patchChartAxes(patchChartSeries(xml, lines ?? []), extras?.axes ?? []), extras?.labels ?? [])));
 	}
 	const relName = (part.isMst ? "ppt/slideLayouts/_rels/" : "ppt/slides/_rels/") + (name.split("/").pop() ?? "") + ".rels";
 	await patchSlideCharts(zip, name, relName, s, patches);

@@ -2,6 +2,7 @@
  * option for the first, and none for the labels of a scatter chart, so both are read from the ECharts
  * option here and written into the axes of the finished chart part. */
 import { isObj, own, type Rec } from "../model/util";
+import type { SeriesLabels } from "./chart-labels";
 
 /** What a value axis of the native chart gets from the axis (or axes) of the option. */
 export interface AxisExtras {
@@ -72,6 +73,8 @@ function patchAxis(xml: string, x: AxisExtras): string {
 export interface ChartExtras {
 	/** In the order of the part: category (or x) axis first. */
 	readonly axes: readonly (AxisExtras | null)[];
+	/** The data labels of each series, in the order of the part. */
+	readonly labels: readonly SeriesLabels[];
 }
 
 /** The chart part with the extras written into its axes. */

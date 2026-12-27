@@ -8,6 +8,7 @@ import type { Opts } from "./runs";
 import { fontTags, sameFace, xmlAttr } from "./xml";
 
 const OWN = "own:";
+const POINT = "point:";
 
 /* Words of CSS that stand for whatever font the reader has: there is no name to write into the file. */
 const GENERIC = new Set(
@@ -28,6 +29,12 @@ const family = (style: unknown): string => {
 	const f = isObj(style) ? style.fontFamily : null;
 	return typeof f === "string" ? f.trim() : "";
 };
+
+/** The face a text style names, ready for an attribute; "" when it names none. */
+export const ownFace = (style: unknown): string => xmlAttr(firstFont(family(style)) ?? "");
+
+/** The mark of a face for the label of one point: unlike the ones of a series it says nothing about the texts after it. */
+export const pointFace = (face: string): string => POINT + face;
 
 /** The faces the option sets for the texts of the chart, as options for the export library. As on the canvas, a text
  *  without a font takes the one of the whole chart, and one set to a generic family does not. `xAxis` and `yAxis` are
@@ -67,6 +74,7 @@ export function patchChartFonts(xml: string, mode: string, F: Fonts): string {
 			numbers = deck;
 			return m;
 		}
+		if (face.startsWith(POINT)) return face === POINT ? deck : sameFace(face.slice(POINT.length));
 		if (!face.startsWith(OWN)) return numbers;
 		const name = face.slice(OWN.length).split("\n")[inside ? ser : 0];
 		const tags = name ? sameFace(name) : deck;

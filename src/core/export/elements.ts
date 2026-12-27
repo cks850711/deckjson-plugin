@@ -10,6 +10,7 @@ import { own } from "../model/util";
 import { errorText } from "../render/context";
 import { cropIsEmpty, cropOf, durText, isDataImage } from "../render/media";
 import type { ExportContext, SlideSink } from "./context";
+import { libraryValues } from "./chart-values";
 import { nativeMap } from "./native-chart";
 import { CHART_PLACEHOLDER } from "./placeholder";
 import { parasToPptx, type Opts } from "./runs";
@@ -154,7 +155,7 @@ function addNativeChart(ctx: ExportContext, slide: SlideSink, el: ChartElement):
 		const o: Opts = { ...frame(el), ...m.opts };
 		if (el.alt) o.altText = el.alt;
 		if (!o.layout) o.layout = plotArea(el, o);
-		slide.addChart(m.type, m.data, o);
+		slide.addChart(m.type, m.data.map((d) => ({ ...d, values: libraryValues(d.values) })), o);
 		ctx.native.count++;
 		if (m.lineSeries) ctx.lineSeries.set(`${ctx.page}:${el.id}`, m.lineSeries);
 		ctx.chartExtras.set(`${ctx.page}:${el.id}`, m.extras);

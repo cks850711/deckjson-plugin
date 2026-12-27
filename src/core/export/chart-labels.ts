@@ -1,0 +1,113 @@
+/* Data labels of native charts (X13). The export library has one switch, size and color for the labels of all
+ * series and nothing for a single point, so what each series and point sets is written into the finished chart
+ * part. Fonts keep the mark of chart-fonts.ts and are settled there afterwards. */
+import { isObj, type Rec } from "../model/util";
+import { ownFace, pointFace } from "./chart-fonts";
+
+export interface LabelStyle {
+	readonly show: boolean;
+	readonly size: number;
+	/** Six hex digits. */
+	readonly color: string;
+}
+
+export interface PointLabel extends LabelStyle {
+	readonly index: number;
+	/** The font of this one label ("" for the fonts of the deck), or null for the one of its series. */
+	readonly face: string | null;
+}
+
+export interface SeriesLabels extends LabelStyle {
+	readonly points: readonly PointLabel[];
+}
+
+const rec = (v: unknown): Rec => (isObj(v) ? v : {});
+
+/* What the library writes for a label without a size or color. */
+const SIZE = 12;
+const COLOR = "000000";
+
+const styleOf = (label: Rec, hex: (c: unknown) => string | null): LabelStyle => ({
+	show: !!label.show,
+	size: Number(label.fontSize) > 0 ? Number(label.fontSize) : SIZE,
+	color: hex(label.color) ?? COLOR,
+});
+
+/** The labels of one series. A point's label takes what it does not set from the series, as on the canvas. */
+export function seriesLabels(s: Rec, hex: (c: unknown) => string | null): SeriesLabels {
+	const base = rec(s.label);
+	const all = styleOf(base, hex);
+	const points: PointLabel[] = [];
+	(Array.isArray(s.data) ? (s.data as unknown[]) : []).forEach((d, index) => {
+		const label = isObj(d) && !Array.isArray(d) ? d.label : null;
+		if (!isObj(label)) return;
+		const st = styleOf({ ...base, ...label }, hex);
+		const face = typeof label.fontFamily === "string" && label.fontFamily !== base.fontFamily ? ownFace(label) : null;
+		if (st.show === all.show && (!st.show || (st.size === all.size && st.color === all.color && face === null))) return;
+		points.push({ ...st, index, face });
+	});
+	return { ...all, points };
+}
+
+/** What the labels lose: a text of their own, or a place other than the one written for the whole chart. */
+export function lostLabelSettings(ss: readonly Rec[], placeOf: (position: unknown) => string | undefined): string[] {
+	const lost = new Set<string>();
+	const place = placeOf(rec(ss[0]?.label).position);
+	for (const s of ss) {
+		const base = rec(s.label);
+		if (base.show && placeOf(base.position) !== place) lost.add("labelPosition");
+		for (const d of Array.isArray(s.data) ? (s.data as unknown[]) : []) {
+			if (!isObj(d) || Array.isArray(d) || !isObj(d.label)) continue;
+			const label: Rec = { ...base, ...d.label };
+			if (typeof d.label.formatter === "string") lost.add("labelFormatter");
+			if (label.show && placeOf(label.position) !== place) lost.add("labelPosition");
+		}
+	}
+	return [...lost];
+}
+
+const restyle = (xml: string, st: LabelStyle): string =>
+	xml
+		.replace(/(<a:defRPr\b[^>]*?\bsz=")\d+/, `$1${Math.round(st.size * 100)}`)
+		.replace(/(<a:srgbClr val=")[0-9A-Fa-f]{6}/, `$1${st.color}`)
+		.replace(/(<c:showVal val=")\d/, `$1${st.show ? 1 : 0}`);
+
+/** The label of one point; one that is hidden is written as deleted, the way PowerPoint itself writes it. */
+function pointXml(p: PointLabel, body: string): string {
+	const idx = `<c:idx val="${p.index}"/>`;
+	if (!p.show) return `<c:dLbl>${idx}<c:delete val="1"/></c:dLbl>`;
+	const styled = restyle(body, p);
+	const face = p.face;
+	return `<c:dLbl>${idx}${face === null ? styled : styled.replace(/(<a:latin typeface=")[^"]*/, (_m, head: string) => head + pointFace(face))}</c:dLbl>`;
+}
+
+/* A pie has a label for each item already; the settings after them are not those of a label that is drawn. */
+function pieLabels(group: string, st: SeriesLabels): string {
+	return group.replace(/<c:dLbl>\s*<c:idx val="(\d+)"\/>([\s\S]*?)<\/c:dLbl>/g, (m, idx: string, body: string) => {
+		const p = st.points.find((x) => x.index === Number(idx));
+		return p ? pointXml(p, body) : restyle(m, st);
+	});
+}
+
+function labelGroup(group: string, st: SeriesLabels): string {
+	if (group.includes("<c:dLbl>")) return pieLabels(group, st);
+	const body = restyle(group.slice("<c:dLbls>".length, -"</c:dLbls>".length), st);
+	// Leader lines belong to the group, not to a single label
+	const single = body.replace(/\s*<c:showLeaderLines\b[^>]*\/>/, "");
+	return `<c:dLbls>${st.points.map((p) => pointXml(p, single)).join("")}${body}</c:dLbls>`;
+}
+
+const GROUP = /<c:dLbls>[\s\S]*?<\/c:dLbls>/;
+
+/** The chart part with the labels of each series (in order) and of its points. */
+export function patchChartLabels(xml: string, labels: readonly SeriesLabels[]): string {
+	// The series of a scatter chart have no labels of their own, only the chart has: each gets a copy
+	const shared = GROUP.exec(xml.slice(xml.lastIndexOf("</c:ser>")))?.[0];
+	let i = 0;
+	return xml.replace(/<c:ser>[\s\S]*?<\/c:ser>/g, (ser) => {
+		const st = labels[i++];
+		if (!st) return ser;
+		if (GROUP.test(ser)) return ser.replace(GROUP, (group) => labelGroup(group, st));
+		return shared && labels.some((l) => l.show) ? ser.replace("<c:xVal>", () => `${labelGroup(shared, st)}<c:xVal>`) : ser;
+	});
+}
