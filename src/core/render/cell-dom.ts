@@ -4,8 +4,8 @@
  * The DOM is the truth while editing: after every input it is read back into runs, each text taking
  * the style of the span it is in, found through the key, so it survives the browser moving text
  * between spans. A cell is a single paragraph, so a position is a character offset in the whole
- * cell, and a line break is a "\n" character (the browser's own <br> counts as one too, except the
- * last node, which is the browser's placeholder for a final empty line). */
+ * cell, and a line break is a "\n" character (the browser's own <br> counts as one too, except what
+ * the browser puts last as its placeholder for a final empty line). */
 import { pt2px } from "../model/constants";
 import type { CharSel } from "../model/cell-text";
 import type { Run } from "../model/types";
@@ -22,8 +22,10 @@ const runText = (r: Run): string => String(r.text || "");
  *  break (a last empty line shows only when something follows the break), and nowhere else. */
 export function settleMark(doc: Document, root: HTMLElement): void {
 	for (const m of Array.from(root.querySelectorAll("br[data-mk]"))) m.remove();
-	const all = atomsOf(root).map((a) => (a.node.nodeType === TEXT ? (a.node as Text).data : "\n")).join("");
-	if (all === "" || all.endsWith("\n")) {
+	const pieces = piecesOf(root);
+	if (pieces[pieces.length - 1]?.node.nodeName === "BR") pieces.pop();
+	const last = pieces[pieces.length - 1];
+	if (!last || last.text.endsWith("\n")) {
 		const br = doc.createElement("br");
 		br.dataset.mk = "1";
 		root.appendChild(br);
@@ -55,46 +57,54 @@ export function styleCellRoot(root: HTMLElement, first: Run): void {
 
 interface Atom {
 	node: Node;
-	len: number;
+	text: string;
 }
 
-/** The characters of the block in order: each text node outside the marks, each <br> that is not the
- *  last thing. */
-function atomsOf(root: HTMLElement): Atom[] {
+/** What is in the block in order: each text node outside the marks and each <br>. */
+function piecesOf(root: HTMLElement): Atom[] {
 	const out: Atom[] = [];
 	const walk = (n: Node): void => {
 		for (const c of Array.from(n.childNodes)) {
 			if (c.nodeType === TEXT) {
-				const len = (c as Text).data.length;
-				if (len) out.push({ node: c, len });
+				if ((c as Text).data) out.push({ node: c, text: (c as Text).data });
 			} else if (c.nodeType === ELEMENT && !isMark(c)) {
-				if (c.nodeName === "BR") out.push({ node: c, len: 1 });
+				if (c.nodeName === "BR") out.push({ node: c, text: "\n" });
 				else walk(c);
 			}
 		}
 	};
 	walk(root);
-	if (out[out.length - 1]?.node.nodeName === "BR") out.pop();
+	return out;
+}
+
+/** The characters of the block in order. A line break with nothing behind it, not even a mark, draws no line:
+ *  it is what Chrome itself puts at the end, a <br> or a second "\n", to show the empty line after a break. */
+function atomsOf(root: HTMLElement): Atom[] {
+	const out = piecesOf(root);
+	const last = out[out.length - 1];
+	if (!last?.text.endsWith("\n") || (last.node.nodeType === TEXT && root.querySelector("br[data-mk]"))) return out;
+	last.text = last.text.slice(0, -1);
+	if (!last.text) out.pop();
 	return out;
 }
 
 /** (node, offset) -> character offset in the cell, or null outside the block. */
 export function cellOffset(root: HTMLElement, node: Node, offset: number): number | null {
 	if (!root.contains(node)) return null;
-	const counted = new Set(atomsOf(root).map((a) => a.node));
+	const counted = new Map(atomsOf(root).map((a) => [a.node, a.text.length]));
 	let o = 0;
 	let hit = false;
 	const walk = (n: Node): void => {
 		if (hit) return;
 		if (n === node) {
-			if (n.nodeType === TEXT) o += Math.min(offset, (n as Text).data.length);
+			if (n.nodeType === TEXT) o += Math.min(offset, counted.get(n) ?? 0);
 			else Array.from(n.childNodes).slice(0, offset).forEach(walk);
 			hit = true;
 			return;
 		}
-		if (n.nodeType === TEXT) o += counted.has(n) ? (n as Text).data.length : 0;
+		if (n.nodeType === TEXT) o += counted.get(n) ?? 0;
 		else if (n.nodeType === ELEMENT && !isMark(n)) {
-			if (n.nodeName === "BR") o += counted.has(n) ? 1 : 0;
+			if (n.nodeName === "BR") o += counted.get(n) ?? 0;
 			else for (const c of Array.from(n.childNodes)) walk(c);
 		}
 	};
@@ -109,15 +119,15 @@ export function cellPoint(root: HTMLElement, o: number): { node: Node; offset: n
 	let acc = 0;
 	for (const a of atoms) {
 		if (a.node.nodeType === TEXT) {
-			if (o <= acc + a.len) return { node: a.node, offset: Math.max(0, o - acc) };
+			if (o <= acc + a.text.length) return { node: a.node, offset: Math.max(0, o - acc) };
 		} else if (o <= acc) {
 			const parent = a.node.parentNode ?? root;
 			return { node: parent, offset: Array.from(parent.childNodes).indexOf(a.node as ChildNode) };
 		}
-		acc += a.len;
+		acc += a.text.length;
 	}
 	const last = atoms[atoms.length - 1];
-	if (last?.node.nodeType === TEXT) return { node: last.node, offset: last.len };
+	if (last?.node.nodeType === TEXT) return { node: last.node, offset: last.text.length };
 	if (last) {
 		const parent = last.node.parentNode ?? root;
 		return { node: parent, offset: Array.from(parent.childNodes).indexOf(last.node as ChildNode) + 1 };
@@ -155,7 +165,7 @@ export function runsFromCell(root: HTMLElement, src: readonly Run[]): Run[] {
 	for (const a of atomsOf(root)) {
 		const style = styleOf(a.node);
 		last = style;
-		out.push({ ...style, text: a.node.nodeType === TEXT ? (a.node as Text).data : "\n" });
+		out.push({ ...style, text: a.text });
 	}
 	return out;
 }

@@ -1,7 +1,7 @@
 /* In-place editing of a table cell (K21): double-clicking a cell turns its content into a
  * contenteditable block (core render/cell-dom.ts) with all the text selected. Typing, deleting and
  * input method composition are left to the browser; Enter and Shift+Enter, paste and the no-break
- * shortcuts are made on the block too (the browser would choose between <br> and <div>). The block
+ * shortcuts are put into the block too (cell-insert.ts). The block
  * is the truth while editing: it is read back into the cell's runs when editing ends or a format
  * needs the text, and a draw then hands a new block to openCellEdit() with the caret restored.
  * A cell is one paragraph, so a line break is a "\n" in the text and a selection is a range of
@@ -17,8 +17,9 @@ import { isTableEl } from "../core/model/table-structure";
 import { mdOptsOf } from "../core/model/text";
 import { noBreakChar, pastedText } from "../core/model/text-input";
 import type { Run, TableCell, TableElement } from "../core/model/types";
-import { cellPoint, cellSelOf, fillCellEdit, runsFromCell, settleMark, styleCellRoot } from "../core/render/cell-dom";
+import { cellPoint, cellSelOf, fillCellEdit, runsFromCell, styleCellRoot } from "../core/render/cell-dom";
 import { attachCellTab, tabKey } from "./cell-enter";
+import { insertInCell } from "./cell-insert";
 import type { CellRun } from "./cell-run";
 import type { EditorInstance } from "./instance";
 import { drawSelection } from "./overlay";
@@ -42,6 +43,8 @@ export interface CellEdit {
 	pushed: boolean;
 	snap: Snapshot;
 	composing: boolean;
+	/** The browser is being asked to put text in (cell-insert.ts), one line after the other. */
+	inserting?: boolean;
 	/** The block holds typed text the model does not have yet. Set by typing, cleared when the block
 	 *  is read back or rebuilt; flushCellEdit() uses it so a draw or an undo snapshot that comes from
 	 *  somewhere else (a late insert, say) cannot throw the text away. */
@@ -59,7 +62,6 @@ export interface CellEdit {
 /** After a commit with Enter, some engines send compositionend before the keydown, which then no
  *  longer says isComposing; an Enter this soon after compositionend only confirms the choice. */
 const COMPOSE_ENTER_MS = 60;
-const TEXT_NODE = 3;
 
 export function editedCell(ed: EditorInstance): { el: TableElement; cell: TableCell; ce: CellEdit } | null {
 	const ce = ed.cellEdit;
@@ -158,7 +160,8 @@ export function cellSelectionChanged(ed: EditorInstance): void {
 	if (s) ce.sel = s;
 }
 
-function dirty(ed: EditorInstance, undoing = false): void {
+/** The text of the block has changed: the undo step of the visit is recorded, at the first change. */
+export function dirty(ed: EditorInstance, undoing = false): void {
 	const ce = ed.cellEdit;
 	if (ce) ce.unsynced = true;
 	if (ce && !undoing) ce.typed = null;
@@ -220,39 +223,12 @@ export function leaveBlock(ed: EditorInstance, root: HTMLElement): void {
 	ed.focusEditor();
 }
 
-/** Puts `text` in place of the selection, in the style of the character before it, with the caret
- *  after it. Done on the block like typing is, so the deck is written at the same moments as when the
- *  browser does the typing (on leaving, or when a format is applied), not at every key. */
-function insert(ed: EditorInstance, text: string): void {
-	const ce = ed.cellEdit;
-	const root = ce?.root;
-	const sel = cellSelection(ed);
-	if (!ce || !root || !sel) return;
-	dirty(ed);
-	const a = cellPoint(root, sel.o0);
-	const b = cellPoint(root, sel.o1);
-	const r = ed.viewDoc.createRange();
-	try {
-		r.setStart(a.node, a.offset);
-		r.setEnd(b.node, b.offset);
-	} catch {
-		return;
-	}
-	r.deleteContents();
-	const at = r.startContainer;
-	if (at.nodeType === TEXT_NODE) (at as Text).insertData(r.startOffset, text);
-	else r.insertNode(ed.doc.createTextNode(text));
-	settleMark(ed.doc, root);
-	const o = Math.min(sel.o0, sel.o1) + text.length;
-	setSel(ed, { o0: o, o1: o });
-	drawSelection(ed); // the cell may have grown
-}
-
 /** Starts a change made from the panel: what was typed so far is read back, then the undo step is
  *  recorded (the state before the visit, or just now when typing already recorded it). */
 function beginChange(ed: EditorInstance): void {
 	const ce = ed.cellEdit;
 	if (!ce) return;
+	if (ce.run) ce.run.stepped = true;
 	ce.sel = cellSelection(ed); // selectionchange may still be on its way, and the block is filled again
 	sync(ed);
 	ed.commitUndo(ce.pushed ? undefined : ce.snap);
@@ -303,7 +279,7 @@ function onKey(ed: EditorInstance, ce: CellEdit, e: KeyboardEvent): void {
 	const nb = noBreakChar(e);
 	if (nb) {
 		e.preventDefault();
-		insert(ed, nb);
+		insertInCell(ed, nb);
 		return;
 	}
 	if (e.key === "Enter" && ce.compEnd && Date.now() - ce.compEnd < COMPOSE_ENTER_MS) {
@@ -311,9 +287,9 @@ function onKey(ed: EditorInstance, ce: CellEdit, e: KeyboardEvent): void {
 		return;
 	}
 	if (e.key === "Enter") {
-		/* The break is made here, not by the browser, which would choose between <br> and <div>. */
+		/* Not the browser's own way, which would choose between <br> and <div>. */
 		e.preventDefault();
-		insert(ed, "\n");
+		insertInCell(ed, "\n");
 	} else if (e.key === "Tab") tabKey(ed, e);
 	else if (e.key === "Escape") {
 		e.preventDefault();
@@ -352,7 +328,7 @@ export function attachCellEdit(ed: EditorInstance): void {
 		/* The block is the truth while editing; the deck is written when editing ends or a format needs it
 		   (the reference does the same, so a cell's text is not in the deck until then). Composing text is
 		   temporary anyway. */
-		if (!ce || ce.composing) return;
+		if (!ce || ce.composing || ce.inserting) return;
 		dirty(ed, "inputType" in e && /^history/.test(String(e.inputType)));
 		drawSelection(ed); // a cell that wraps makes the table taller
 	});
@@ -362,7 +338,7 @@ export function attachCellEdit(ed: EditorInstance): void {
 		if (!mine(e)) return;
 		e.preventDefault();
 		const t = pastedText(e.clipboardData);
-		if (t) insert(ed, t);
+		if (t) insertInCell(ed, t);
 	});
 	ed.listen(slide, "dragover", (e) => {
 		if (mine(e)) e.preventDefault();
@@ -371,7 +347,7 @@ export function attachCellEdit(ed: EditorInstance): void {
 		if (!mine(e)) return;
 		e.preventDefault();
 		const t = pastedText(e.dataTransfer);
-		if (t) insert(ed, t);
+		if (t) insertInCell(ed, t);
 	});
 	ed.listen(slide, "compositionstart", (e) => {
 		const ce = mine(e);

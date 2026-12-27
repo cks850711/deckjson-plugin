@@ -5,8 +5,8 @@ import type { Snapshot } from "../core/model/history";
 import type { EditorInstance } from "./instance";
 
 export interface CellRun {
-	/** A Tab has added a row in it. */
-	grown: boolean;
+	/** Something in it was a step of the deck's history and not of the browser's: a row a Tab added, a format. */
+	stepped: boolean;
 }
 
 export interface CellPlace {

@@ -1,9 +1,10 @@
-/* Undo and redo while a table cell is edited, once a Tab has added a row (K74). The row is a step of the deck's
- * history, the text in the block is the browser's, and the keys have to go from one to the other: first the
- * browser takes back what was typed in this cell, then the deck's steps follow, back to where this run of
- * editing began and no further, and the cell each was made from goes on being edited.
+/* Undo and redo while a table cell is edited, once a Tab has added a row (K74) or a format was given (K83). These are
+ * steps of the deck's history, the text in the block is the browser's, breaks and pastes included (cell-insert.ts),
+ * and the keys have to go from one to the other: first the browser takes back what went into this cell, then the
+ * deck's steps follow, back to where this run of editing began and no further, and the cell each was made from goes
+ * on being edited.
  *
- * Without a new row the keys are the browser's alone, as in a text box. */
+ * While there is nothing but text the keys are the browser's alone. */
 import { setCellRuns } from "../core/model/cell-text";
 import type { Snapshot } from "../core/model/history";
 import { cellRuns } from "../core/model/table";
@@ -34,7 +35,7 @@ function onScreen(ed: EditorInstance): Run[] {
 const same = (a: Run[], b: Run[]): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** The cell to go on with after the nth step from here, when this run of editing made that step. */
-const ahead = (ed: EditorInstance, ce: CellEdit, redo: boolean, n = 0): CellPlace | null => (ce.run?.grown ? placeIn(ce.run, ed.history.ahead(redo, n)) : null);
+const ahead = (ed: EditorInstance, ce: CellEdit, redo: boolean, n = 0): CellPlace | null => (ce.run?.stepped ? placeIn(ce.run, ed.history.ahead(redo, n)) : null);
 
 /** Whether the deck has a step the keys reach from the cell being edited. */
 export function cellStepReady(ed: EditorInstance, redo: boolean): boolean {
@@ -70,7 +71,7 @@ function byBrowser(ed: EditorInstance, ce: CellEdit, redo: boolean): boolean {
 /** One press of the undo or redo keys in the cell being edited. False when they are the browser's. */
 export function cellStep(ed: EditorInstance, redo: boolean): boolean {
 	const ce = ed.cellEdit;
-	if (!ce?.run?.grown || ce.composing) return false;
+	if (!ce?.run?.stepped || ce.composing) return false;
 	const a = ed.viewDoc.activeElement;
 	if (a !== ed.root && !ce.root?.contains(a)) return false; // a field of the panel undoes its own text
 	if (!redo && takenBack(ed, ce)) {

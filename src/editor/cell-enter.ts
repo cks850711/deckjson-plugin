@@ -32,7 +32,7 @@ export function editCellAgain(ed: EditorInstance, at: CellPlace): void {
 export function startCellEditAt(ed: EditorInstance, e: { clientX: number; clientY: number; target: EventTarget | null }, el: TableElement): void {
 	const at = cellAt(ed, el.id, e);
 	if (!at) return;
-	editCell(ed, { id: el.id, ...at, run: { grown: false } });
+	editCell(ed, { id: el.id, ...at, run: { stepped: false } });
 	openCellEdit(ed); // before the draw, as in move()
 	void ed.render();
 }
@@ -48,7 +48,7 @@ function move(ed: EditorInstance, back: boolean): void {
 	const i = cells.findIndex((x) => x.r === ce.r && x.c === ce.c);
 	if (i < 0 || (back && i === 0)) return;
 	commitCellEdit(ed, false);
-	const run = ce.run ?? { grown: false };
+	const run = ce.run ?? { stepped: false };
 	const next = cells[i + (back ? -1 : 1)];
 	if (next) {
 		editCell(ed, { id: el.id, ...next, run });
@@ -56,7 +56,7 @@ function move(ed: EditorInstance, back: boolean): void {
 		   draw, which may have to wait for a chart, goes into it. */
 		openCellEdit(ed);
 	} else {
-		run.grown = true;
+		run.stepped = true;
 		ed.commitUndo(noteCell(ed, ed.snapshot(), { ...ce, run }));
 		tableAddRow(el);
 		editCell(ed, { id: el.id, r: el.cells.length - 1, c: 0, run });
