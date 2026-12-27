@@ -23,7 +23,7 @@
 import { deckToBytes } from "../core/io/container";
 import { sameJson } from "../core/model/same-json";
 import { cloneJson } from "../core/model/util";
-import { copyBehind, keepAside, readCopyDeck, tellClosed } from "./copy-read";
+import { copyBehind, keepAside, lastReadable, tellClosed } from "./copy-read";
 import { COPY_MS, LOOK_MS, type DiskChange, type DocDeps, type Restore, type SaveResult } from "./doc-types";
 import { hashBytes } from "./hash";
 import { toBuffer, why, writeDeck } from "./deck-write";
@@ -101,16 +101,9 @@ export class DeckDoc {
 		if (path === null) return null;
 		this.holding = true;
 		try {
-			let copy;
-			let deck: unknown;
-			try {
-				copy = await this.d.copies.read(path);
-				if (!copy || mine !== this.turn) return this.release(mine);
-				deck = await readCopyDeck(copy.bytes, this.d.limits);
-			} catch (e) {
-				await this.setCopyAside(path, mine, e);
-				return this.release(mine);
-			}
+			const found = await lastReadable(this.d, path, () => mine === this.turn, (e) => this.setCopyAside(path, mine, e));
+			if (!found) return this.release(mine);
+			const { copy, deck } = found;
 			this.copyKnown = true;
 			const restore = await this.d.ui.askRestore({ savedAt: copy.savedAt, stale: copy.baseHash !== this.diskHash });
 			if (mine !== this.turn) return null;
@@ -129,23 +122,23 @@ export class DeckDoc {
 		return null;
 	}
 
-	/** The copy cannot be read: moves it out of the way and says where it is. False when it is still in its slot, or
-	 *  the tab has gone on to something else (then the next open looks again). */
-	private async setCopyAside(path: string, mine: number, cause: unknown): Promise<boolean> {
+	/** The copy cannot be read: moves it out of the way and says where it is. "none": there is nothing to move. "stays":
+	 *  it is still in its slot, or the tab has gone on to something else (then the next open looks again). */
+	private async setCopyAside(path: string, mine: number, cause: unknown): Promise<"moved" | "none" | "stays"> {
 		console.error("[deckjson] cannot read the working copy", cause);
-		if (mine !== this.turn) return false;
+		if (mine !== this.turn) return "stays";
 		const kept = await keepAside(this.d.copies, path);
-		if (!kept) return true;
+		if (!kept) return "none";
 		if (mine === this.turn) this.blocked = !kept.moved;
 		this.d.ui.copyUnreadable(kept);
-		return kept.moved;
+		return kept.moved ? "moved" : "stays";
 	}
 
 	/** The copy was read but its deck cannot be shown. True when it is out of the way and the file may be shown again. */
 	async restoreFailed(cause: unknown): Promise<boolean> {
 		const path = this.d.path();
 		const mine = this.turn;
-		return path !== null && (await this.setCopyAside(path, mine, cause)) && mine === this.turn;
+		return path !== null && (await this.setCopyAside(path, mine, cause)) !== "stays" && mine === this.turn;
 	}
 
 	/** The copy's deck is in the editor now. Its edits were made on the file whose fingerprint is `baseHash`; when that is

@@ -12,7 +12,7 @@ import { MIB } from "../core/io/zip-read";
 import { DeckError } from "../core/model/errors";
 import { sameJson } from "../core/model/same-json";
 import type { DocDeps } from "./doc-types";
-import type { CopyStore } from "./working-copy";
+import type { CopyStore, WorkingCopy } from "./working-copy";
 
 export const COPY_LIMITS: OpenLimits = { jsonMax: 512 * MIB, totalMax: 512 * MIB };
 
@@ -24,6 +24,20 @@ export interface DeckLimits {
 
 export function readCopyDeck(bytes: ArrayBuffer, limits?: DeckLimits): Promise<unknown> {
 	return deckFromBytes(bytes, { ...COPY_LIMITS, ...limits?.copy });
+}
+
+/** The last copy of `path` whose deck can be read; one that cannot goes to `aside`, and when that moved it, an earlier
+ *  one is looked for (F11). Null when there is none, or `current` says the tab has gone on to something else. */
+export async function lastReadable(d: Pick<DocDeps, "copies" | "limits">, path: string, current: () => boolean, aside: (cause: unknown) => Promise<"moved" | "none" | "stays">): Promise<{ copy: WorkingCopy; deck: unknown } | null> {
+	for (;;) {
+		try {
+			const copy = await d.copies.read(path);
+			if (!copy || !current()) return null;
+			return { copy, deck: await readCopyDeck(copy.bytes, d.limits) };
+		} catch (e) {
+			if ((await aside(e)) !== "moved") return null;
+		}
+	}
 }
 
 /** Whether a file made of a readable copy's bytes would open. */
