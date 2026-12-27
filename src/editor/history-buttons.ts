@@ -128,7 +128,7 @@ function track(ed: EditorInstance, s: Buttons): void {
 	ed.listen(ed.root, "input", (e) => {
 		syncHistoryButtons(ed); // settles which block is being edited
 		if (!s.block?.contains(e.target as Node)) return;
-		const type = (e as InputEvent).inputType;
+		const type = "inputType" in e ? String(e.inputType) : "";
 		s.redoable = type === "historyUndo" ? s.redoable + 1 : type === "historyRedo" ? Math.max(0, s.redoable - 1) : 0;
 		syncHistoryButtons(ed);
 	});
