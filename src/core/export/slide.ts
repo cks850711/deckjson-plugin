@@ -5,7 +5,8 @@ import type JSZip from "jszip";
 import { adjCustom, adjVals, geomDef, LINE_KINDS } from "../model/shapes";
 import type { DeckElement, Gradient, PageElement, Transition } from "../model/types";
 import { own } from "../model/util";
-import { patchSlideCharts, type LineSeriesStyle } from "./chart-xml";
+import { patchChartAxes } from "./chart-axes";
+import { patchChartSeries, patchSlideCharts } from "./chart-xml";
 import { isTextPath } from "./elements";
 import { injectHf } from "./footer";
 import { injectMath } from "./math";
@@ -109,16 +110,19 @@ async function injectLinks(zip: JSZip, name: string, part: SlidePart, s: string,
 	return out;
 }
 
-/* (9) Per-series settings of native line charts, written into each chart part (see chart-xml.ts). */
-async function injectChartSeries(zip: JSZip, name: string, part: SlidePart, s: string, els: DeckElement[]): Promise<void> {
+/* (9) What the library cannot write into a native chart: per-series settings of line charts (chart-xml.ts)
+   and settings of the axes (chart-axes.ts). */
+async function patchCharts(zip: JSZip, name: string, part: SlidePart, s: string, els: DeckElement[]): Promise<void> {
 	const page = part.isMst ? 0 : (part.pageIndex ?? 0) + 1;
-	const styles = new Map<string, readonly LineSeriesStyle[]>();
+	const patches = new Map<string, (xml: string) => string>();
 	for (const el of els) {
-		const st = el.type === "chart" ? part.pc.lineSeries.get(`${page}:${el.id}`) : undefined;
-		if (st) styles.set(el.id, st);
+		if (el.type !== "chart") continue;
+		const lines = part.pc.lineSeries.get(`${page}:${el.id}`);
+		const extras = part.pc.chartExtras?.get(`${page}:${el.id}`);
+		if (lines || extras) patches.set(el.id, (xml) => patchChartAxes(patchChartSeries(xml, lines ?? []), extras?.axes ?? []));
 	}
 	const relName = (part.isMst ? "ppt/slideLayouts/_rels/" : "ppt/slides/_rels/") + (name.split("/").pop() ?? "") + ".rels";
-	await patchSlideCharts(zip, name, relName, s, styles);
+	await patchSlideCharts(zip, name, relName, s, patches);
 }
 
 export async function patchSlide(zip: JSZip, name: string, part: SlidePart): Promise<void> {
@@ -134,7 +138,7 @@ export async function patchSlide(zip: JSZip, name: string, part: SlidePart): Pro
 	if (!part.isMst) s = injectHf(s, pc, pc.deck.fontMode === "inherit", part.pageIndex);
 	s = dedupeShapeIds(s);
 	if (part.els) s = await injectLinks(zip, name, part, s, els);
-	if (part.els) await injectChartSeries(zip, name, part, s, els);
+	if (part.els) await patchCharts(zip, name, part, s, els);
 	// Transition order in the schema is cSld, clrMapOvr, transition: before </p:sld> is valid
 	const tx = transitionXml(part.transition);
 	if (tx) s = s.replace(/<\/p:sld>\s*$/, tx + "</p:sld>");

@@ -3,6 +3,7 @@
  * undocumented or typed narrower than accepted), so the export talks to it through these
  * interfaces. */
 import type { ChartElement, Deck } from "../model/types";
+import type { ChartExtras } from "./chart-axes";
 import type { LineSeriesStyle } from "./chart-xml";
 import type { ExportLabels } from "./labels";
 import type { Opts, PText } from "./runs";
@@ -51,6 +52,8 @@ export interface ExportContext {
 	readonly problems: ExportProblem[];
 	/** Per-series styles of the native line charts written so far, by `page:elementId` (page 0 is the master). */
 	readonly lineSeries: Map<string, readonly LineSeriesStyle[]>;
+	/** What else is written into the parts of the native charts, by the same key. */
+	readonly chartExtras: Map<string, ChartExtras>;
 	/** Set on the second try after the file could not be written: native charts are exported as images. */
 	readonly noNative: boolean;
 	/** Count of native charts handed to the library, shared by both tries (a failed write is retried

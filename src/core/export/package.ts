@@ -4,6 +4,7 @@
 import type JSZip from "jszip";
 import { px2emu, stagePresetOf } from "../model/constants";
 import type { Deck, PageElement } from "../model/types";
+import type { ChartExtras } from "./chart-axes";
 import { patchChartFonts } from "./chart-fonts";
 import type { LineSeriesStyle } from "./chart-xml";
 import { injectHf } from "./footer";
@@ -22,6 +23,8 @@ export interface PackageContext {
 	readonly wroteNotes: boolean;
 	/** Per-series styles of native line charts, by `page:elementId` (page 0 is the master). */
 	readonly lineSeries: ReadonlyMap<string, readonly LineSeriesStyle[]>;
+	/** What else is written into the parts of the native charts, by the same key. */
+	readonly chartExtras?: ReadonlyMap<string, ChartExtras>;
 	readonly isInternalMediaPath: (v: string) => boolean;
 	readonly math: MathEnv;
 }

@@ -5,6 +5,7 @@
  * language packs. */
 import { seriesList } from "../model/chart";
 import { isObj, own, str, type Rec } from "../model/util";
+import { valueAxisExtras, type AxisExtras, type ChartExtras } from "./chart-axes";
 import { chartFontOpts } from "./chart-fonts";
 import type { LineSeriesStyle } from "./chart-xml";
 import type { ExportLabels } from "./labels";
@@ -27,7 +28,7 @@ export interface ChartSeriesData {
 
 export type NativeMapResult =
 	| { ok: false; reason: string; seriesType?: string }
-	| { ok: true; type: string; data: ChartSeriesData[]; opts: Opts; drop: string[]; lineSeries: readonly LineSeriesStyle[] | null };
+	| { ok: true; type: string; data: ChartSeriesData[]; opts: Opts; drop: string[]; lineSeries: readonly LineSeriesStyle[] | null; extras: ChartExtras };
 
 const rec = (v: unknown): Rec => (isObj(v) ? v : {});
 
@@ -74,8 +75,6 @@ function droppedSettings(op: Rec, ss: Rec[]): string[] {
 		chk(a && b && a !== b, "lineItemColor");
 	}
 	chk(op.visualMap, "visualMap");
-	for (const ax of [op.xAxis, op.yAxis]) chk(isObj(ax) && ax.type === "value" && isObj(ax.axisLabel) && ax.axisLabel.show === false, "hiddenValueLabels");
-	for (const ax of [op.xAxis, op.yAxis]) chk(isObj(ax) && isObj(ax.minorSplitLine) && ax.minorSplitLine.show, "minorGrid");
 	chk(op.graphic, "graphic");
 	chk(op.dataZoom, "dataZoom");
 	chk(op.tooltip, "tooltip");
@@ -136,6 +135,7 @@ function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: string[])
 		ok: true,
 		drop,
 		lineSeries: null,
+		extras: { axes: [] },
 		type: inner > 0 ? "doughnut" : "pie",
 		data: [{ name: s0.name || labels.series(1), labels: d.map((x) => x.name), values: d.map((x) => x.value) }],
 		opts: {
@@ -148,7 +148,11 @@ function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: string[])
 	};
 }
 
-function scatterChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: string[]): NativeMapResult {
+/** The extras of a value axis; what they cannot hold goes on the list of lost settings. */
+const valueAxis = (axis: unknown, step: unknown, drop: string[]): AxisExtras =>
+	valueAxisExtras(axis, typeof step === "number" && step > 0 ? step : null, nvHex, (code) => void (drop.includes(code) || drop.push(code)));
+
+function scatterChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, drop: string[]): NativeMapResult {
 	const pairs = (s: Rec): unknown[][] => (Array.isArray(s.data) ? (s.data as unknown[]).filter((p): p is unknown[] => Array.isArray(p)) : []);
 	const pts = pairs(rec(ss[0]));
 	if (!pts.length) return { ok: false, reason: "scatterData" };
@@ -156,6 +160,8 @@ function scatterChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: strin
 		ok: true,
 		drop,
 		lineSeries: null,
+		// The step of the major lines is not written for a scatter chart
+		extras: { axes: [valueAxis(op.xAxis, null, drop), valueAxis(op.yAxis, null, drop)] },
 		type: "scatter",
 		data: [{ name: "X", values: pts.map((p) => p[0]) }, ...ss.map((s, i) => ({ name: s.name || labels.series(i + 1), values: pairs(s).map((p) => p[1]) }))],
 		opts: common,
@@ -176,7 +182,7 @@ export function nativeMap(op: unknown, labels: ExportLabels): NativeMapResult {
 	const drop = droppedSettings(op, ss);
 	const common = commonOpts(op, ss);
 	if (s0.type === "pie") return pieChart(ss, common, labels, drop);
-	if (s0.type === "scatter") return scatterChart(ss, common, labels, drop);
+	if (s0.type === "scatter") return scatterChart(op, ss, common, labels, drop);
 	return categoryChart(op, ss, common, labels, drop);
 }
 
@@ -198,7 +204,8 @@ function categoryChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, d
 		values: (Array.isArray(s.data) ? (s.data as unknown[]) : []).map(nvNum).map((v) => (isFinite(v as number) ? v : 0)),
 	}));
 	const lineSeries = type === "line" ? ss.map(lineStyle) : null;
-	return { ok: true, drop, type, data, lineSeries, opts: { ...common, ...axisOpts(type, stacked, isCat(op.yAxis), ss, catAx, valAx, lineSeries) } };
+	const extras = { axes: [null, valueAxis(xCat ? op.yAxis : op.xAxis, valAx.interval, drop)] };
+	return { ok: true, drop, type, data, lineSeries, extras, opts: { ...common, ...axisOpts(type, stacked, isCat(op.yAxis), ss, catAx, valAx, lineSeries) } };
 }
 
 /* A line series keeps its own smoothing, markers and width (the library only has chart-wide options

@@ -187,6 +187,7 @@ function makeContext(deck: Deck, options: ExportOptions, scratch: Scratch, noNat
 		page: 0,
 		problems: [],
 		lineSeries: new Map(),
+		chartExtras: new Map(),
 		noNative,
 		native,
 		chartPng: (el) => Promise.resolve(chartPng(scratch, el, deck.maps, ID_PREFIX)),
@@ -215,6 +216,7 @@ async function build(d: Deck, raw: unknown, options: ExportOptions, noNative: bo
 			mastersOn: (i) => (d.pages[i] ? mastersFor(r, d.pages[i]) : []),
 			wroteNotes: r.wroteNotes,
 			lineSeries: ctx.lineSeries,
+			chartExtras: ctx.chartExtras,
 			isInternalMediaPath: (v) => isInternalMediaPath(ctx, v),
 			math: { mathml: options.mathml === undefined ? katexMathml : options.mathml, parser: new (scratch.doc.defaultView as Window & typeof globalThis).DOMParser(), lang: ctx.lang, problems: ctx.problems },
 		});

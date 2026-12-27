@@ -1,0 +1,84 @@
+/* Minor grid lines and hidden labels of the value axes of native charts (X12). The export library has no
+ * option for the first, and none for the labels of a scatter chart, so both are read from the ECharts
+ * option here and written into the axes of the finished chart part. */
+import { isObj, own, type Rec } from "../model/util";
+
+/** What a value axis of the native chart gets from the axis (or axes) of the option. */
+export interface AxisExtras {
+	readonly hideLabels: boolean;
+	readonly minor: MinorGrid | null;
+}
+
+export interface MinorGrid {
+	/** Six hex digits. */
+	readonly color: string;
+	readonly width: number;
+	readonly dash: "solid" | "dash" | "dot";
+	/** Distance of the lines on the axis; null leaves it to PowerPoint. */
+	readonly unit: number | null;
+}
+
+const rec = (v: unknown): Rec => (isObj(v) ? v : {});
+const DASH: Readonly<Record<string, MinorGrid["dash"]>> = { dashed: "dash", dotted: "dot" };
+const EMU_PER_PT = 12700;
+
+/* What ECharts draws when the option does not say: a very light line, a step in five parts. */
+const MINOR_COLOR = "F4F7FD";
+const PARTS = 5;
+
+/** The minor grid of one axis, or null. `step` is the distance of the major lines when the option sets it. */
+function minorGrid(ax: Rec, step: number | null, hex: (c: unknown) => string | null, lost: (code: string) => void): MinorGrid | null {
+	const minor = rec(ax.minorSplitLine);
+	const st = rec(minor.lineStyle);
+	const width = typeof st.width === "number" ? st.width : 1;
+	if (!minor.show || ax.show === false || !(width > 0)) return null;
+	const n = rec(ax.minorTick).splitNumber;
+	const parts = typeof n === "number" && n > 0 && n < 100 ? n : PARTS;
+	/* Without a step PowerPoint picks the major unit, and a fifth of it for the minor one: a distance written
+	   here for a unit that is not known would put the minor lines out of step with the major ones. */
+	if (step === null && parts !== PARTS) lost("minorGridInterval");
+	return {
+		color: hex(st.color) ?? MINOR_COLOR,
+		width,
+		dash: own(DASH, st.type) ?? "solid",
+		unit: step === null ? null : Number((step / parts).toPrecision(12)),
+	};
+}
+
+/** What the value axis of the native chart gets. `axis` is a key of the option: an axis, or a list of them when the
+ *  chart has two; those share one axis in the native chart, so its labels go only when all of them hide theirs. */
+export function valueAxisExtras(axis: unknown, step: number | null, hex: (c: unknown) => string | null, lost: (code: string) => void): AxisExtras {
+	const all = (Array.isArray(axis) ? (axis as unknown[]) : [axis]).filter(isObj);
+	const hidden = all.filter((ax) => rec(ax.axisLabel).show === false).length;
+	if (hidden > 0 && hidden < all.length) lost("hiddenValueLabels");
+	const minors = all.map((ax) => minorGrid(ax, step, hex, lost)).filter((m) => m !== null);
+	if (minors.length > 1) lost("minorGrid");
+	return { hideLabels: hidden > 0 && hidden === all.length, minor: minors[0] ?? null };
+}
+
+function patchAxis(xml: string, x: AxisExtras): string {
+	/* Not <c:delete>: that takes the axis line and its ticks away with the labels. */
+	let out = x.hideLabels ? xml.replace(/(<c:tickLblPos val=")\w+/, "$1none") : xml;
+	const m = x.minor;
+	if (!m) return out;
+	const lines =
+		`<c:minorGridlines><c:spPr><a:ln w="${Math.round(m.width * EMU_PER_PT)}" cap="flat"><a:solidFill><a:srgbClr val="${m.color}"/></a:solidFill>` +
+		`<a:prstDash val="${m.dash}"/><a:round/></a:ln></c:spPr></c:minorGridlines>`;
+	out = out.replace(/<c:axPos\b[^>]*\/>(?:\s*<c:majorGridlines>[\s\S]*?<\/c:majorGridlines>)?/, (head) => head + lines);
+	return m.unit === null ? out : out.replace(/<\/c:valAx>$/, (end) => `<c:minorUnit val="${String(m.unit)}"/>${end}`);
+}
+
+/** What is written into the finished chart part because the export library cannot. */
+export interface ChartExtras {
+	/** In the order of the part: category (or x) axis first. */
+	readonly axes: readonly (AxisExtras | null)[];
+}
+
+/** The chart part with the extras written into its axes. */
+export function patchChartAxes(xml: string, axes: ChartExtras["axes"]): string {
+	let i = 0;
+	return xml.replace(/<c:(catAx|valAx)>[\s\S]*?<\/c:\1>/g, (ax) => {
+		const x = axes[i++];
+		return x ? patchAxis(ax, x) : ax;
+	});
+}

@@ -60,14 +60,14 @@ export function chartPartOf(slideName: string, slideXml: string, relsXml: string
 	return target ? resolveTarget(slideName, target) : null;
 }
 
-/** Writes the per-series settings of the charts on one slide. `styles` is keyed by element id. */
-export async function patchSlideCharts(zip: JSZip, slideName: string, relName: string, slideXml: string, styles: ReadonlyMap<string, readonly LineSeriesStyle[]>): Promise<void> {
+/** Rewrites the parts of the charts on one slide. `patches` is keyed by element id. */
+export async function patchSlideCharts(zip: JSZip, slideName: string, relName: string, slideXml: string, patches: ReadonlyMap<string, (xml: string) => string>): Promise<void> {
 	const relFile = zip.file(relName);
-	if (!relFile || !styles.size) return;
+	if (!relFile || !patches.size) return;
 	const rels = await relFile.async("string");
-	for (const [id, list] of styles) {
+	for (const [id, patch] of patches) {
 		const part = chartPartOf(slideName, slideXml, rels, id);
 		const f = part ? zip.file(part) : null;
-		if (part && f) zip.file(part, patchChartSeries(await f.async("string"), list));
+		if (part && f) zip.file(part, patch(await f.async("string")));
 	}
 }

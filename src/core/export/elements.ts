@@ -157,6 +157,7 @@ function addNativeChart(ctx: ExportContext, slide: SlideSink, el: ChartElement):
 		slide.addChart(m.type, m.data, o);
 		ctx.native.count++;
 		if (m.lineSeries) ctx.lineSeries.set(`${ctx.page}:${el.id}`, m.lineSeries);
+		ctx.chartExtras.set(`${ctx.page}:${el.id}`, m.extras);
 		return true;
 	} catch {
 		return note("error");
