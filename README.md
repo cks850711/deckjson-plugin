@@ -140,8 +140,7 @@ A `.deck` file from someone else is treated as data, never as code:
   newer and fall back to a fade in older versions. The exported file has not been played in
   PowerPoint for every feature; the parts of an exported file are compared one by one with those
   the web version of DeckJSON writes.
-- **Known differences in PowerPoint:** a diagonal gradient on a wide or tall shape runs at a different
-  angle in the editor than in PowerPoint; the opacity of an object fades its text too in the editor, but
+- **Known differences in PowerPoint:** the opacity of an object fades its text too in the editor, but
   only its fill and outline in PowerPoint; a shadow with a blur of 0 has a sharp edge in the editor and
   a soft one in PowerPoint.
 - **Links:** a link is exported as typed, so one that points at a file only works on a computer

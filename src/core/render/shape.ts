@@ -41,9 +41,40 @@ export function shadowCss(shadow: Partial<Shadow> | undefined): string {
 	return `drop-shadow(${(Math.cos(a) * d).toFixed(1)}px ${(Math.sin(a) * d).toFixed(1)}px ${blur}px #${shadow.color || SHADOW_DEF.color}${al})`;
 }
 
-/** Adds an SVG gradient in objectBoundingBox units (no need to know the shape's size) and returns
- *  the paint reference. */
-export function gradPaint(ctx: RenderContext, svg: SVGSVGElement, g: Gradient): string {
+/* Ends of a linear gradient on a w x h shape. Straight angles use objectBoundingBox units. Those units
+   stretch every other angle with the shape: on a wide one 45 degrees came out almost level, while the
+   export writes <a:lin scaled="0">, an angle that is not stretched. So a slanted line is given in the
+   shape's own pixels, long enough that the end colors land on opposite corners, which is also what
+   gradCss() draws for a text box. */
+function linearEnds(g: Gradient, w: number, h: number): Record<string, string | number> {
+	const a = (g.angle * Math.PI) / 180;
+	const [cos, sin] = [Math.cos(a), Math.sin(a)];
+	if (!slanted(g)) return { x1: 0.5 - cos / 2, y1: 0.5 - sin / 2, x2: 0.5 + cos / 2, y2: 0.5 + sin / 2 };
+	const half = (Math.abs(w * cos) + Math.abs(h * sin)) / 2;
+	return { gradientUnits: "userSpaceOnUse", x1: w / 2 - half * cos, y1: h / 2 - half * sin, x2: w / 2 + half * cos, y2: h / 2 + half * sin };
+}
+
+const slanted = (g: Gradient): boolean => g.type === "linear" && g.angle % 90 !== 0;
+
+/** Paint of a sub-path, by its shading mode (ShapePath.fill). */
+type PathPaint = (mode: string) => string;
+
+/* A slanted gradient is one line across the whole shape, so the faces of a cube or can would run into
+   each other; each face gets the line in its own lighter or darker colors, as with a plain fill. At
+   other angles and in a radial gradient each face spans all the colors by itself and needs no shading. */
+function gradPaints(ctx: RenderContext, svg: SVGSVGElement, sh: ShapeElement, g: Gradient): PathPaint {
+	const plain = gradPaint(ctx, svg, g, sh.w, sh.h, "");
+	const made = new Map([["", plain]]);
+	return (mode) => {
+		if (!slanted(g)) return plain;
+		const ref = made.get(mode) ?? gradPaint(ctx, svg, g, sh.w, sh.h, mode);
+		made.set(mode, ref);
+		return ref;
+	};
+}
+
+/** Adds the SVG gradient of a w x h shape, its colors shaded for `mode`, and returns the reference. */
+function gradPaint(ctx: RenderContext, svg: SVGSVGElement, g: Gradient, w: number, h: number, mode: string): string {
 	const id = ctx.defId("gr");
 	const defs = svgEl(ctx, "defs");
 	let n: SVGRadialGradientElement | SVGLinearGradientElement;
@@ -52,15 +83,12 @@ export function gradPaint(ctx: RenderContext, svg: SVGSVGElement, g: Gradient): 
 		attrs(n, { cx: "50%", cy: "50%", r: "70.7%" }); // r reaches the corners
 	} else {
 		n = svgEl(ctx, "linearGradient");
-		const a = (g.angle * Math.PI) / 180;
-		const dx = Math.cos(a) / 2;
-		const dy = Math.sin(a) / 2;
-		attrs(n, { x1: 0.5 - dx, y1: 0.5 - dy, x2: 0.5 + dx, y2: 0.5 + dy });
+		attrs(n, linearEnds(g, w, h));
 	}
 	n.setAttribute("id", id);
 	for (const s of g.stops) {
 		const st = svgEl(ctx, "stop");
-		attrs(st, { offset: `${s.pos}%`, "stop-color": `#${s.color}` });
+		attrs(st, { offset: `${s.pos}%`, "stop-color": shadeFill(s.color, mode) });
 		n.appendChild(st);
 	}
 	defs.appendChild(n);
@@ -109,7 +137,7 @@ export function textRect(sh: ShapeElement): { x: number; y: number; w: number; h
    paths (7 actionButtons, horizontalScroll, verticalScroll) differ between the rules; even-odd would
    punch the button arrows out. They are not measured, so they stay nonzero. Once a preset is turned
    into custGeom it follows the custGeom rule, as PowerPoint then does too. */
-export function shapeNodes(ctx: RenderContext, paths: readonly ShapePath[], fill: string | null | undefined, lineColor: string | null | undefined, sw: number, da: string, paint: string | null): SVGPathElement[] {
+export function shapeNodes(ctx: RenderContext, paths: readonly ShapePath[], fill: string | null | undefined, lineColor: string | null | undefined, sw: number, da: string, paint: PathPaint | null): SVGPathElement[] {
 	const out: SVGPathElement[] = [];
 	const mk = (sp: ShapePath): SVGPathElement => {
 		const p = svgEl(ctx, "path");
@@ -118,9 +146,8 @@ export function shapeNodes(ctx: RenderContext, paths: readonly ShapePath[], fill
 	};
 	for (const sp of paths) {
 		if (sp.fill === "none" || !fill) continue;
-		// A gradient fills every sub-path: 3D shading (shadeFill) and gradients cannot combine, gradient wins
 		const p = mk(sp);
-		p.setAttribute("fill", paint || shadeFill(fill, sp.fill));
+		p.setAttribute("fill", paint ? paint(sp.fill) : shadeFill(fill, sp.fill));
 		out.push(p);
 	}
 	if (lineColor !== null && lineColor !== undefined) {
@@ -178,7 +205,7 @@ export function renderShapeInto(ctx: RenderContext, box: HTMLElement, sh: ShapeE
 	}
 	const sw = Math.max(1, pt2px(sh.linePt || 1));
 	const da = dashArray(sh, sw);
-	const paint = sh.grad ? gradPaint(ctx, svg, sh.grad) : null;
+	const paint = sh.grad ? gradPaints(ctx, svg, sh, sh.grad) : null;
 	for (const p of shapeNodes(ctx, shapePaths(sh), sh.fill, sh.lineColor, sw, da, paint)) svg.appendChild(p);
 	box.appendChild(svg);
 	if (sh.paras) {
