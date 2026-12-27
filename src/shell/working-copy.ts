@@ -123,6 +123,38 @@ export class FolderCopyStore implements CopyStore {
 		return this.turn(() => this.aside(path));
 	}
 
+	/** The deck at `from` is at `to` now (F12): its copy goes along, written anew and checked before the old one is
+	 *  removed, so stopped halfway it is under both paths. A copy that is at `to` already is of another deck that was
+	 *  there once; it goes to a path without file and copy, where the next start asks about it. `free`: the vault has
+	 *  no file at a path. */
+	move(from: string, to: string, free: (path: string) => boolean): Promise<void> {
+		return this.turn(async () => {
+			if (from === to) return;
+			await this.makeRoom(to, free);
+			const copy = await this.get(from);
+			if (!copy) return;
+			await this.put({ ...copy, path: to });
+			await this.drop(from);
+		});
+	}
+
+	private async makeRoom(path: string, free: (path: string) => boolean): Promise<void> {
+		if ((await this.places(path)).length === 0) return;
+		try {
+			const copy = await this.get(path);
+			if (copy) {
+				let other = path;
+				for (let n = 1; other === path || !free(other) || (await this.places(other)).length > 0; n++) other = numbered(path, n);
+				await this.put({ ...copy, path: other });
+				await this.drop(path);
+				return;
+			}
+		} catch (e) {
+			console.error("[deckjson] cannot give the working copy of another deck a path of its own; it is kept aside", e);
+		}
+		while ((await this.aside(path)) !== null);
+	}
+
 	private turn<T>(run: () => Promise<T>): Promise<T> {
 		const next = this.chain.then(run);
 		this.chain = next.catch(() => undefined);
@@ -253,6 +285,13 @@ export async function listCopies(port: FilePort & ListPort, dir: string): Promis
 		}
 	}
 	return Array.from(found.values(), ({ path, savedAt }) => ({ path, savedAt }));
+}
+
+/** "Notes/talk.deck" and 2 give "Notes/talk (2).deck". */
+export function numbered(path: string, n: number): string {
+	const dot = path.lastIndexOf(".");
+	const [stem, ext] = dot > path.lastIndexOf("/") + 1 ? [path.slice(0, dot), path.slice(dot)] : [path, ""];
+	return `${stem} (${String(n)})${ext}`;
 }
 
 /** Undefined for a marker that was cut short. */

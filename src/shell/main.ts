@@ -5,6 +5,7 @@ import { VIEW_TYPE_DECK, registerDeckView } from "./deck-view";
 import { registerExportCommand } from "./export-run";
 import { DrawQueue } from "./draw-queue";
 import { dialogStringsFor } from "./dialog-i18n";
+import { followRenames } from "./follow-renames";
 import { createKit } from "./kit";
 import { startLeftovers } from "./leftover-host";
 import { registerNewDeck } from "./new-deck";
@@ -41,6 +42,7 @@ export default class DeckJsonPlugin extends Plugin {
 		/* Unsaved edits are kept in the plugin's own folder, next to data.json (W05). */
 		const recoveryDir = `${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/recovery`;
 		const copies = new FolderCopyStore(this.app.vault.adapter, recoveryDir);
+		followRenames(this, copies);
 		const timers = { set: (fn: () => void, ms: number) => window.setTimeout(fn, ms), clear: (handle: unknown) => window.clearTimeout(handle as number) };
 		/* One tab per deck (F08). This replaces WorkspaceLeaf.setViewState on the class until the plugin unloads: it is
 		   the only point every way of opening passes before the tab's own content is gone (one-tab.ts). */

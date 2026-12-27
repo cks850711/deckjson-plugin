@@ -26,12 +26,13 @@ export function readCopyDeck(bytes: ArrayBuffer, limits?: DeckLimits): Promise<u
 	return deckFromBytes(bytes, { ...COPY_LIMITS, ...limits?.copy });
 }
 
-/** The last copy of `path` whose deck can be read; one that cannot goes to `aside`, and when that moved it, an earlier
+/** The last copy of the tab's deck that can be read; one that cannot goes to `aside`, and when that moved it, an earlier
  *  one is looked for (F11). Null when there is none, or `current` says the tab has gone on to something else. */
-export async function lastReadable(d: Pick<DocDeps, "copies" | "limits">, path: string, current: () => boolean, aside: (cause: unknown) => Promise<"moved" | "none" | "stays">): Promise<{ copy: WorkingCopy; deck: unknown } | null> {
+export async function lastReadable(d: Pick<DocDeps, "copies" | "limits" | "path">, current: () => boolean, aside: (cause: unknown) => Promise<"moved" | "none" | "stays">): Promise<{ copy: WorkingCopy; deck: unknown } | null> {
 	for (;;) {
 		try {
-			const copy = await d.copies.read(path);
+			const path = d.path();
+			const copy = path === null ? null : await d.copies.read(path);
 			if (!copy || !current()) return null;
 			return { copy, deck: await readCopyDeck(copy.bytes, d.limits) };
 		} catch (e) {

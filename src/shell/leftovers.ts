@@ -1,5 +1,5 @@
 /* Working copies nobody will be asked about by opening their deck (T03): when the plugin starts, copies whose
- * deck file is gone (deleted, or renamed, since copies are kept by path) and copies of decks not opened for 30 days
+ * deck file is gone (deleted, or renamed by another program) and copies of decks not opened for 30 days
  * are listed, one question each. A copy whose deck is open in a tab, or whose file is there and was kept recently,
  * is left to the question deck-doc.ts asks when the deck is opened.
  *
@@ -7,7 +7,7 @@
  * (the copy goes only after the file was made) and discard it. Closing the question, "later", or the plugin
  * unloading is "later". Everything it touches comes in as `deps`. */
 import { opensAsFile, readCopyDeck, type DeckLimits } from "./copy-read";
-import type { WorkingCopy } from "./working-copy";
+import { numbered, type WorkingCopy } from "./working-copy";
 
 /** A deck not opened for this long, with unsaved edits kept, is asked about at start-up. */
 export const STALE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -116,11 +116,8 @@ export async function recoverAsNew(vault: RecoverVault, path: string, bytes: Arr
 		const folder = parts.slice(0, i).join("/");
 		if (!vault.exists(folder)) await vault.createFolder(folder);
 	}
-	const dot = path.lastIndexOf(".");
-	const slash = path.lastIndexOf("/");
-	const [stem, ext] = dot > slash + 1 ? [path.slice(0, dot), path.slice(dot)] : [path, ""];
 	let target = path;
-	for (let n = 1; vault.exists(target); n++) target = `${stem} (${String(n)})${ext}`;
+	for (let n = 1; vault.exists(target); n++) target = numbered(path, n);
 	await vault.createBinary(target, bytes);
 	return target;
 }

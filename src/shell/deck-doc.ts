@@ -101,14 +101,14 @@ export class DeckDoc {
 		if (path === null) return null;
 		this.holding = true;
 		try {
-			const found = await lastReadable(this.d, path, () => mine === this.turn, (e) => this.setCopyAside(path, mine, e));
+			const found = await lastReadable(this.d, () => mine === this.turn, (e) => this.setCopyAside(mine, e));
 			if (!found) return this.release(mine);
 			const { copy, deck } = found;
 			this.copyKnown = true;
 			const restore = await this.d.ui.askRestore({ savedAt: copy.savedAt, stale: copy.baseHash !== this.diskHash });
 			if (mine !== this.turn) return null;
 			if (restore) return { deck, baseHash: copy.baseHash };
-			await this.d.copies.clear(path);
+			await this.d.copies.clear(this.d.path() ?? path); // the deck may have been renamed meanwhile (F12)
 			this.copyKnown = false;
 			return this.release(mine);
 		} catch (e) {
@@ -124,9 +124,10 @@ export class DeckDoc {
 
 	/** The copy cannot be read: moves it out of the way and says where it is. "none": there is nothing to move. "stays":
 	 *  it is still in its slot, or the tab has gone on to something else (then the next open looks again). */
-	private async setCopyAside(path: string, mine: number, cause: unknown): Promise<"moved" | "none" | "stays"> {
+	private async setCopyAside(mine: number, cause: unknown): Promise<"moved" | "none" | "stays"> {
 		console.error("[deckjson] cannot read the working copy", cause);
-		if (mine !== this.turn) return "stays";
+		const path = this.d.path();
+		if (mine !== this.turn || path === null) return "stays";
 		const kept = await keepAside(this.d.copies, path);
 		if (!kept) return "none";
 		if (mine === this.turn) this.blocked = !kept.moved;
@@ -136,9 +137,8 @@ export class DeckDoc {
 
 	/** The copy was read but its deck cannot be shown. True when it is out of the way and the file may be shown again. */
 	async restoreFailed(cause: unknown): Promise<boolean> {
-		const path = this.d.path();
 		const mine = this.turn;
-		return path !== null && (await this.setCopyAside(path, mine, cause)) !== "stays" && mine === this.turn;
+		return (await this.setCopyAside(mine, cause)) !== "stays" && mine === this.turn;
 	}
 
 	/** The copy's deck is in the editor now. Its edits were made on the file whose fingerprint is `baseHash`; when that is
@@ -196,14 +196,16 @@ export class DeckDoc {
 
 	/** Writes the working copy, or removes it when the editor is back to the saved state. */
 	private async keepCopy(): Promise<void> {
-		const path = this.d.path();
+		const first = this.d.path();
 		const ed = this.d.editor();
-		if (path === null || !ed || this.holding || this.baseline === null) return;
+		if (first === null || !ed || this.holding || this.baseline === null) return;
 		if (this.blocked) return this.tellElsewhere();
 		try {
 			const deck = ed.currentDeck();
 			if (sameJson(deck, this.baseline)) return await this.dropCopy();
 			const bytes = toBuffer(await deckToBytes(deck));
+			/* The path as it is now: a rename while the bytes were being made has moved the copy already (F12). */
+			const path = this.d.path() ?? first;
 			await this.d.copies.write({ path, savedAt: this.d.now?.() ?? Date.now(), baseHash: this.diskHash, bytes });
 			this.copyKnown = true;
 			this.copied = deck;
