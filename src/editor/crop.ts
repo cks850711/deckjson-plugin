@@ -7,7 +7,7 @@
  * The rules (view, limits, edges) are in core/model/crop.ts. The crop-mode state is the id of the
  * picture, kept per instance; it is not part of the deck. The aids on the drawn picture (the faded
  * copy, the bright window, the thirds) are added after each draw by drawCrop(). */
-import { cropOfView, cropView, fixedFrameCrop, pannedView, setCrop, zoomedView, type CropView, type ImageFix } from "../core/model/crop";
+import { alongPicture, cropOfView, cropView, fixedFrameCrop, pannedView, setCrop, zoomedView, type CropView, type ImageFix } from "../core/model/crop";
 import { pullCropEdges } from "../core/model/crop-pull";
 import { normCrop } from "../core/model/normalize-media";
 import type { ResizableElement } from "../core/model/resize";
@@ -122,8 +122,7 @@ export function cropMove(ed: EditorInstance, d: CropDrag, e: PointerEvent): void
 	if (!el || el.id !== d.id) return;
 	if (!d.moved) ed.commitUndo();
 	d.moved = true;
-	const dx = (e.clientX - d.sx) / ed.zoom;
-	const dy = (e.clientY - d.sy) / ed.zoom;
+	const [dx, dy] = alongPicture((e.clientX - d.sx) / ed.zoom, (e.clientY - d.sy) / ed.zoom, el);
 	setCrop(el, cropOfView(pannedView(d.start, dx, dy, el.w, el.h)));
 	showCrop(ed, el);
 }

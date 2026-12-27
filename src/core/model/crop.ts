@@ -76,8 +76,17 @@ export function zoomedView(v: CropView, deltaY: number): CropView {
 	return { ...v, vw: v.vw * k, vh: v.vh * k };
 }
 
-/** The view after the picture was dragged by (dx, dy) slide pixels under a window of w x h pixels. The
- *  distance counts on the whole picture's size on the slide, not the frame's. */
+/** A distance on the slide, as it is along the picture's own width and height (K84). A picture is drawn flipped
+ *  first and turned after that, so this takes the turn back first. */
+export function alongPicture(dx: number, dy: number, el: { rot?: number; flipH?: unknown; flipV?: unknown }): [number, number] {
+	const a = ((Number(el.rot) || 0) * Math.PI) / 180;
+	const x = a ? dx * Math.cos(a) + dy * Math.sin(a) : dx;
+	const y = a ? dy * Math.cos(a) - dx * Math.sin(a) : dy;
+	return [el.flipH ? -x : x, el.flipV ? -y : y];
+}
+
+/** The view after the picture was dragged by (dx, dy) slide pixels, along its own width and height, under a window
+ *  of w x h pixels. The distance counts on the whole picture's size on the slide, not the frame's. */
 export function pannedView(v: CropView, dx: number, dy: number, w: number, h: number): CropView {
 	return { ...v, cx: v.cx - dx / (w / v.vw), cy: v.cy - dy / (h / v.vh) };
 }
