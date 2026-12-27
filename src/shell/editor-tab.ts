@@ -199,7 +199,8 @@ export class EditorTab {
 		return true;
 	}
 
-	/** Asks about an unsaved copy of this deck; when it is to be put back, the editor is mounted again on the copy's deck. */
+	/** Asks about an unsaved copy of this deck; when it is to be put back, the editor is mounted again on the copy's
+	 *  deck, on the first page that was changed (F13). */
 	private async offerRestore(mine: number): Promise<void> {
 		const doc = this.doc;
 		const r = await doc?.offer();
@@ -207,13 +208,18 @@ export class EditorTab {
 		if (!doc || !r || this.stale(mine)) return;
 		try {
 			this.unmount();
-			if (await this.mountDeck(r.deck, mine)) doc.restored(r);
+			if (!(await this.mountDeck(r.deck, mine))) return;
+			doc.restored(r);
 		} catch (e) {
 			if (mine !== this.turn) return;
 			/* A copy that cannot be shown is kept aside (F09); then the file is what there is to show. */
 			if (await doc.restoreFailed(e)) await this.open();
 			else if (mine === this.turn) this.showError(e instanceof Error ? e.message : String(e));
+			return;
 		}
+		/* Not in the try: the copy is in the editor, and trouble with the page must not have it moved aside. */
+		const changed = this.ed?.deck.pages[doc.changedPage()]?.id;
+		if (changed !== undefined) this.ed?.openPage(changed);
 	}
 
 	/** Takes the editor away and empties the tab. */

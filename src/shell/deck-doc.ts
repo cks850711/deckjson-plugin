@@ -23,6 +23,7 @@
 import { deckToBytes } from "../core/io/container";
 import { sameJson } from "../core/model/same-json";
 import { cloneJson } from "../core/model/util";
+import { changedPage } from "./changed-page";
 import { copyBehind, keepAside, lastReadable, tellClosed } from "./copy-read";
 import { COPY_MS, LOOK_MS, type DiskChange, type DocDeps, type Restore, type SaveResult } from "./doc-types";
 import { hashBytes } from "./hash";
@@ -147,6 +148,11 @@ export class DeckDoc {
 		this.diskHash = r.baseHash;
 		this.holding = false;
 		this.look();
+	}
+
+	/** The page where the editor's deck first differs from the file (F13). */
+	changedPage(): number {
+		return changedPage(this.baseline, this.read());
 	}
 
 	/** The editor says something may have changed. */
