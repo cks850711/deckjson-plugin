@@ -28,11 +28,11 @@ export function readCopyDeck(bytes: ArrayBuffer, limits?: DeckLimits): Promise<u
 
 /** The last copy of the tab's deck that can be read; one that cannot goes to `aside`, and when that moved it, an earlier
  *  one is looked for (F11). Null when there is none, or `current` says the tab has gone on to something else. */
-export async function lastReadable(d: Pick<DocDeps, "copies" | "limits" | "path">, current: () => boolean, aside: (cause: unknown) => Promise<"moved" | "none" | "stays">): Promise<{ copy: WorkingCopy; deck: unknown } | null> {
+export async function lastReadable(d: Pick<DocDeps, "copies" | "limits" | "path">, tab: object, current: () => boolean, aside: (cause: unknown) => Promise<"moved" | "none" | "stays">): Promise<{ copy: WorkingCopy; deck: unknown } | null> {
 	for (;;) {
 		try {
 			const path = d.path();
-			const copy = path === null ? null : await d.copies.read(path);
+			const copy = path === null ? null : await d.copies.read(path, tab);
 			if (!copy || !current()) return null;
 			return { copy, deck: await readCopyDeck(copy.bytes, d.limits) };
 		} catch (e) {
@@ -66,17 +66,17 @@ export interface KeptCopy {
 	readonly moved: boolean;
 }
 
-/** Moves the unreadable copy of `path` out of its slot. Null when there turns out to be nothing to keep. */
-export async function keepAside(copies: CopyStore, path: string): Promise<KeptCopy | null> {
+/** Moves the unreadable copy the tab has for `path` out of its slot. Null when there turns out to be nothing to keep. */
+export async function keepAside(copies: CopyStore, path: string, tab: object): Promise<KeptCopy | null> {
 	try {
 		if (copies.setAside) {
-			const at = await copies.setAside(path);
+			const at = await copies.setAside(path, tab);
 			return at === null ? null : { at, moved: true };
 		}
 	} catch (e) {
 		console.error("[deckjson] cannot move the unreadable working copy aside", e);
 	}
-	return { at: copies.location?.(path) ?? "", moved: false };
+	return { at: copies.location?.(path, tab) ?? "", moved: false };
 }
 
 /** A window was closed over the tab (K60): says how much of its unsaved edits the copy holds, and nothing when there

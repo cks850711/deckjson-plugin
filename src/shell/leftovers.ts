@@ -5,9 +5,11 @@
  *
  * Every way a question can end leaves the copy where it is, except the two the person chose: save it as a new file
  * (the copy goes only after the file was made) and discard it. Closing the question, "later", or the plugin
- * unloading is "later". Everything it touches comes in as `deps`. */
+ * unloading is "later". A question can stay open for long, and meanwhile the copy may have gone elsewhere and another
+ * deck's have come to its path (F12), so only the copy that was asked about is removed; one that has gone elsewhere is
+ * asked about again at the next start. Everything it touches comes in as `deps`. */
 import { opensAsFile, readCopyDeck, type DeckLimits } from "./copy-read";
-import { numbered, type WorkingCopy } from "./working-copy";
+import { numbered, sameCopy, type WorkingCopy } from "./working-copy";
 
 /** A deck not opened for this long, with unsaved edits kept, is asked about at start-up. */
 export const STALE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -34,7 +36,8 @@ export interface LeftoverUi {
 export interface LeftoverDeps {
 	list(): Promise<{ path: string; savedAt: number }[]>;
 	read(path: string): Promise<WorkingCopy | null>;
-	clear(path: string): Promise<void>;
+	/** Removes the copy of `path`, but only while it still is `copy`. */
+	clear(path: string, copy: WorkingCopy): Promise<void>;
 	/** Whether the vault has a file at this path. */
 	exists(path: string): boolean;
 	/** Paths of the decks open in tabs now (also those whose tab has not loaded yet). */
@@ -91,14 +94,19 @@ async function one(d: LeftoverDeps, item: LeftoverInfo): Promise<void> {
 		return;
 	}
 	const answer = await d.ui.ask({ ...item, tooBig });
-	if (answer === "discard") await d.clear(item.path);
+	if (answer === "discard") await clearAsked(d, copy);
 	else if (answer === "open") await d.openDeck(item.path);
 	else if (answer === "recover" && !tooBig) {
 		const made = await d.recover(item.path, copy.bytes);
-		await d.clear(item.path);
+		await clearAsked(d, copy);
 		d.ui.recovered(made);
 		await d.openDeck(made);
 	}
+}
+
+async function clearAsked(d: LeftoverDeps, copy: WorkingCopy): Promise<void> {
+	const there = await d.read(copy.path);
+	if (there && sameCopy(there, copy)) await d.clear(copy.path, copy);
 }
 
 /** What making a file from a copy needs from the vault. */

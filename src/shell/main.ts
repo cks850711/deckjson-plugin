@@ -41,7 +41,9 @@ export default class DeckJsonPlugin extends Plugin {
 		this.register(() => kit.dispose());
 		/* Unsaved edits are kept in the plugin's own folder, next to data.json (W05). */
 		const recoveryDir = `${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/recovery`;
-		const copies = new FolderCopyStore(this.app.vault.adapter, recoveryDir);
+		const copies = new FolderCopyStore(this.app.vault.adapter, recoveryDir, undefined, {
+			free: (path) => this.app.vault.getAbstractFileByPath(path) === null,
+		});
 		followRenames(this, copies);
 		const timers = { set: (fn: () => void, ms: number) => window.setTimeout(fn, ms), clear: (handle: unknown) => window.clearTimeout(handle as number) };
 		/* One tab per deck (F08). This replaces WorkspaceLeaf.setViewState on the class until the plugin unloads: it is

@@ -5,7 +5,7 @@ import { VIEW_TYPE_DECK } from "./deck-view";
 import type { ShellKit } from "./kit";
 import { leftoverUi } from "./leftover-ui";
 import { recoverAsNew, remindLeftovers } from "./leftovers";
-import { listCopies, type CopyStore } from "./working-copy";
+import { listCopies, type FolderCopyStore } from "./working-copy";
 
 /** The deck a tab shows, also when the tab has not loaded yet (Obsidian loads background tabs when they are first shown). */
 function deckPathOf(leaf: WorkspaceLeaf): string | null {
@@ -15,15 +15,15 @@ function deckPathOf(leaf: WorkspaceLeaf): string | null {
 	return typeof file === "string" ? file : null;
 }
 
-export function startLeftovers(plugin: Plugin, kit: ShellKit, dir: string, copies: CopyStore): void {
+export function startLeftovers(plugin: Plugin, kit: ShellKit, dir: string, copies: Pick<FolderCopyStore, "read" | "clearSame" | "location">): void {
 	const app = plugin.app;
 	const exists = (path: string) => app.vault.getAbstractFileByPath(path) !== null;
 	plugin.app.workspace.onLayoutReady(() => {
 		void remindLeftovers({
 			list: () => listCopies(app.vault.adapter, dir),
 			read: (path) => copies.read(path),
-			clear: (path) => copies.clear(path),
-			location: (path) => copies.location?.(path),
+			clear: (_path, copy) => copies.clearSame(copy),
+			location: (path) => copies.location(path),
 			exists,
 			openPaths: () => app.workspace.getLeavesOfType(VIEW_TYPE_DECK).flatMap((leaf) => deckPathOf(leaf) ?? []),
 			now: () => Date.now(),

@@ -27,19 +27,14 @@
  * A copy that cannot be read is renamed to `kept-<key>-<time>.deck` (and `.json`) beside it (F09). Nothing here
  * writes, lists or removes those names again; only the person does.
  *
- * The port is what the folder needs from Obsidian's adapter; the real `app.vault.adapter` fits it. */
+ * ⚠ A path does not say whose a copy is. A tab names itself (`tab`, any object of its own) with everything it asks,
+ * and reaches only the copy that is its own (copy-claims.ts); where another deck's copy is in the way, its own goes to
+ * a path without file and copy, "name (1).deck", which the next start asks about as a deck that is gone. */
+import { CopyClaims } from "./copy-claims";
+import { FORMAT, isMarker, last, parsed, type FilePort, type Place } from "./copy-marker";
 import { hashBytes, hashText, sameBytes } from "./hash";
 
-export interface FilePort {
-	exists(path: string): Promise<boolean>;
-	mkdir(path: string): Promise<void>;
-	readBinary(path: string): Promise<ArrayBuffer>;
-	writeBinary(path: string, data: ArrayBuffer): Promise<void>;
-	read(path: string): Promise<string>;
-	write(path: string, data: string): Promise<void>;
-	remove(path: string): Promise<void>;
-	rename?(from: string, to: string): Promise<void>;
-}
+export { listCopies, type FilePort, type ListPort } from "./copy-marker";
 
 export interface WorkingCopy {
 	/** Vault path of the deck the edits belong to. */
@@ -54,45 +49,33 @@ export interface WorkingCopy {
 
 /** What the tab needs: look for, keep and drop the copy of one deck. */
 export interface CopyStore {
-	/** The last copy of `path` that was finished. Throws when there is one that cannot be read. */
-	read(path: string): Promise<WorkingCopy | null>;
-	write(copy: WorkingCopy): Promise<void>;
-	clear(path: string): Promise<void>;
+	/** The last copy of `path` that was finished. Throws when there is one that cannot be read. From then on that copy
+	 *  is the tab's. */
+	read(path: string, tab?: object): Promise<WorkingCopy | null>;
+	write(copy: WorkingCopy, tab?: object): Promise<void>;
+	/** With `tab`: only what is its own. */
+	clear(path: string, tab?: object): Promise<void>;
 	/** Moves the copy read() looks at out of its place without reading it, so that no later write or clear reaches it;
 	 *  read() then finds an earlier one if there is any. Where it is now, or null when there is no deck file to keep.
 	 *  Throws when it cannot be moved. */
-	setAside?(path: string): Promise<string | null>;
+	setAside?(path: string, tab?: object): Promise<string | null>;
 	/** Where the copy of `path` is kept, for telling the person. */
-	location?(path: string): string;
+	location?(path: string, tab?: object): string;
+	/** Whether the last copy the tab wrote or read is still there as its own. */
+	holds?(tab: object): boolean;
+	/** The tab is done with its deck: its copy is anyone's who opens the deck. */
+	release?(tab: object): Promise<void>;
 }
 
-const FORMAT = 1;
-
-interface Marker {
-	readonly path: string;
-	readonly savedAt: number;
-	readonly baseHash: string;
-	readonly seq?: number;
-	readonly deck?: string;
+/** What the store asks of the plugin. */
+export interface CopyHost {
+	/** Whether the vault has no file at a path. */
+	free?(path: string): boolean;
 }
 
-/** A place that has a deck file. `marker` is null when there is none that is whole; `foreign`: there is one, of
- *  another format or another deck. */
-interface Place {
-	readonly stem: string;
-	readonly marker: Marker | null;
-	readonly foreign: boolean;
-}
-
-/** Whether `a` was written after `b`. The clock only decides when one of them has no number. */
-function later(a: Marker, b: Marker): boolean {
-	return a.seq !== undefined && b.seq !== undefined ? a.seq > b.seq : a.savedAt > b.savedAt;
-}
-
-function last(places: readonly Place[]): (Place & { marker: Marker }) | undefined {
-	let best: (Place & { marker: Marker }) | undefined;
-	for (const { stem, marker, foreign } of places) if (marker && (!best || later(marker, best.marker))) best = { stem, marker, foreign };
-	return best;
+/** Whether two copies are the same one, also when one of them was read before. */
+export function sameCopy(a: WorkingCopy, b: WorkingCopy): boolean {
+	return a.savedAt === b.savedAt && a.baseHash === b.baseHash && sameBytes(a.bytes, b.bytes);
 }
 
 export class FolderCopyStore implements CopyStore {
@@ -100,59 +83,137 @@ export class FolderCopyStore implements CopyStore {
 	private chain: Promise<unknown> = Promise.resolve();
 	/** Where the copy of a path was when it was last looked at. */
 	private readonly seen = new Map<string, string>();
+	private readonly claims = new CopyClaims();
+	/** The old paths of the moves that are not over yet, in their order. */
+	private readonly leaving: string[] = [];
 
-	constructor(private readonly port: FilePort, private readonly dir: string, private readonly now: () => number = () => Date.now()) {}
+	constructor(private readonly port: FilePort, private readonly dir: string, private readonly now: () => number = () => Date.now(), private readonly host: CopyHost = {}) {}
 
-	location(path: string): string {
-		return `${this.seen.get(path) ?? this.stems(path)[0]}.deck`;
+	location(path: string, tab?: object): string {
+		const at = (tab && this.claims.get(tab)?.place) ?? path;
+		return `${this.seen.get(at) ?? this.stems(at)[0]}.deck`;
 	}
 
-	read(path: string): Promise<WorkingCopy | null> {
-		return this.turn(() => this.get(path));
+	read(path: string, tab?: object): Promise<WorkingCopy | null> {
+		return this.turn(async () => {
+			if (!tab) return this.get(path);
+			const claim = this.claims.as(tab, path);
+			/* A tab whose deck is another one keeps its copy here for want of a better place: not this deck's edits. */
+			if (this.claims.at(claim.place).some((other) => other.has && other.said !== path)) await this.makeRoom(claim.place);
+			try {
+				const copy = await this.get(claim.place);
+				this.claims.set(tab, claim, copy !== null);
+				return copy;
+			} catch (e) {
+				this.claims.set(tab, claim, true);
+				throw e;
+			}
+		});
 	}
 
-	write(copy: WorkingCopy): Promise<void> {
-		return this.turn(() => this.put(copy));
+	write(copy: WorkingCopy, tab?: object): Promise<void> {
+		return this.turn(async () => {
+			if (!tab) return this.put(copy);
+			const before = this.claims.get(tab);
+			const claim = this.claims.as(tab, copy.path);
+			if (!claim.has && (await this.taken(claim.place))) claim.place = await this.freePath(copy.path);
+			await this.put({ ...copy, path: claim.place });
+			this.claims.set(tab, claim, true);
+			/* What it had under the name before is an earlier state of the same edits. */
+			if (before?.has && before.place !== claim.place) await this.drop(before.place).catch((e: unknown) => console.error("[deckjson] cannot remove an earlier working copy", e));
+		});
 	}
 
-	clear(path: string): Promise<void> {
-		return this.turn(() => this.drop(path));
+	clear(path: string, tab?: object): Promise<void> {
+		return this.turn(async () => {
+			if (!tab) return this.drop(path);
+			const claim = this.claims.get(tab);
+			if (!claim?.has) return;
+			await this.drop(claim.place);
+			claim.has = claim.fresh = false;
+		});
 	}
 
-	setAside(path: string): Promise<string | null> {
-		return this.turn(() => this.aside(path));
+	/** Removes `copy` if it is still the one at its path and no tab has it. */
+	clearSame(copy: WorkingCopy): Promise<void> {
+		return this.turn(async () => {
+			if (this.claims.held(copy.path)) return;
+			const there = await this.get(copy.path);
+			if (there && sameCopy(there, copy)) await this.drop(copy.path);
+		});
+	}
+
+	setAside(path: string, tab?: object): Promise<string | null> {
+		return this.turn(async () => {
+			if (!tab) return this.aside(path);
+			const claim = this.claims.get(tab);
+			if (!claim?.has) return null;
+			const at = await this.aside(claim.place);
+			claim.has = claim.fresh = false;
+			return at;
+		});
+	}
+
+	holds(tab: object): boolean {
+		return this.claims.get(tab)?.fresh ?? false;
+	}
+
+	release(tab: object): Promise<void> {
+		return this.turn(() => Promise.resolve(this.claims.release(tab)));
 	}
 
 	/** The deck at `from` is at `to` now (F12): its copy goes along, written anew and checked before the old one is
 	 *  removed, so stopped halfway it is under both paths. A copy that is at `to` already is of another deck that was
-	 *  there once; it goes to a path without file and copy, where the next start asks about it. `free`: the vault has
-	 *  no file at a path. */
-	move(from: string, to: string, free: (path: string) => boolean): Promise<void> {
+	 *  there once; it goes to a path without file and copy, where the next start asks about it, and so does the tab of
+	 *  that deck if it is still open. `free`: the vault has no file at a path. */
+	move(from: string, to: string, free = this.free): Promise<void> {
+		if (from === to) return Promise.resolve();
+		this.leaving.push(from);
 		return this.turn(async () => {
-			if (from === to) return;
+			const tabs = this.claims.at(from);
 			await this.makeRoom(to, free);
 			const copy = await this.get(from);
-			if (!copy) return;
-			await this.put({ ...copy, path: to });
-			await this.drop(from);
-		});
+			if (copy) await this.put({ ...copy, path: to });
+			for (const claim of tabs) {
+				if (claim.said === from) claim.said = to;
+				claim.place = to;
+			}
+			if (copy) await this.drop(from);
+		}).finally(() => this.leaving.shift());
 	}
 
-	private async makeRoom(path: string, free: (path: string) => boolean): Promise<void> {
-		if ((await this.places(path)).length === 0) return;
+	private readonly free = (path: string): boolean => this.host.free?.(path) ?? true;
+
+	/** Empties `path` for another deck: what is there goes to a path of its own, or aside when that fails. */
+	private async makeRoom(path: string, free = this.free): Promise<void> {
+		const tabs = this.claims.at(path);
+		if (tabs.length === 0 && (await this.places(path)).length === 0) return;
+		const other = await this.freePath(path, free);
 		try {
 			const copy = await this.get(path);
-			if (copy) {
-				let other = path;
-				for (let n = 1; other === path || !free(other) || (await this.places(other)).length > 0; n++) other = numbered(path, n);
-				await this.put({ ...copy, path: other });
-				await this.drop(path);
-				return;
-			}
+			if (copy) await this.put({ ...copy, path: other });
+			for (const claim of tabs) claim.place = other;
+			if (copy) return await this.drop(path);
 		} catch (e) {
 			console.error("[deckjson] cannot give the working copy of another deck a path of its own; it is kept aside", e);
 		}
-		while ((await this.aside(path)) !== null);
+		for (const claim of tabs) claim.place = other;
+		while ((await this.aside(path)) !== null) for (const claim of tabs) claim.fresh = false;
+	}
+
+	/** Whether `path` has a copy. A deck file alone is what a write that failed left behind, and may be written over. */
+	private async taken(path: string): Promise<boolean> {
+		return (await this.places(path)).some((place) => place.marker !== null || place.foreign);
+	}
+
+	/** "name (1).deck" or the next number that has no file, no copy and no tab. The vault is ahead of the store: a path
+	 *  it calls free can be the old one of a deck whose move is not over ("name (1).deck" renamed to "name.deck"), which
+	 *  would take along what is put there. */
+	private async freePath(path: string, free = this.free): Promise<string> {
+		for (let n = 1; ; n++) {
+			const other = numbered(path, n);
+			if (free(other) && !this.leaving.includes(other) && this.claims.at(other).length === 0 && (await this.places(other)).length === 0) return other;
+		}
 	}
 
 	private turn<T>(run: () => Promise<T>): Promise<T> {
@@ -263,49 +324,9 @@ export class FolderCopyStore implements CopyStore {
 	}
 }
 
-/** What the adapter needs to list a folder; the real `app.vault.adapter` fits it. */
-export interface ListPort {
-	list(path: string): Promise<{ files: string[] }>;
-}
-
-/** Which decks have a working copy in `dir`, and when the last one of each was kept. Copies whose marker file cannot be read are left out. */
-export async function listCopies(port: FilePort & ListPort, dir: string): Promise<{ path: string; savedAt: number }[]> {
-	if (!(await port.exists(dir))) return [];
-	const found = new Map<string, Marker>();
-	for (const file of (await port.list(dir)).files) {
-		const name = file.split("/").pop() ?? "";
-		if (!/^copy-.+\.json$/.test(name)) continue;
-		try {
-			const info = parsed(await port.read(file));
-			if (!isMarker(info) || !(await port.exists(file.replace(/\.json$/, ".deck")))) continue;
-			const other = found.get(info.path);
-			if (!other || later(info, other)) found.set(info.path, info);
-		} catch {
-			/* a marker that is not readable is not a copy */
-		}
-	}
-	return Array.from(found.values(), ({ path, savedAt }) => ({ path, savedAt }));
-}
-
 /** "Notes/talk.deck" and 2 give "Notes/talk (2).deck". */
 export function numbered(path: string, n: number): string {
 	const dot = path.lastIndexOf(".");
 	const [stem, ext] = dot > path.lastIndexOf("/") + 1 ? [path.slice(0, dot), path.slice(dot)] : [path, ""];
 	return `${stem} (${String(n)})${ext}`;
-}
-
-/** Undefined for a marker that was cut short. */
-function parsed(text: string): unknown {
-	try {
-		return JSON.parse(text);
-	} catch {
-		return undefined;
-	}
-}
-
-function isMarker(v: unknown): v is Marker {
-	if (typeof v !== "object" || v === null) return false;
-	const m = v as Record<string, unknown>;
-	const optional = (key: string, type: string) => m[key] === undefined || typeof m[key] === type;
-	return m.format === FORMAT && typeof m.path === "string" && typeof m.savedAt === "number" && typeof m.baseHash === "string" && optional("seq", "number") && optional("deck", "string");
 }

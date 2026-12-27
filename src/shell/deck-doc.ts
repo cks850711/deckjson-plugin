@@ -15,6 +15,7 @@
  *    the app quits, and removed when the editor is back to the saved state. It is offered once, when the deck is opened.
  *  - A copy that cannot be read is kept (copy-read.ts): moved out of the way, so that later changes get a copy of
  *    their own, or, when that fails, left where it is with nothing written over it.
+ *  - ⚠ Everything asked of the copies passes `this` along: the path may be another deck's by now (working-copy.ts).
  *
  * Everything the tab can reach (the file, the copies, the dialogs, the timers) comes in as `deps`, so this runs
  * in a test without Obsidian. For the later "file changed outside" and "close with unsaved edits" dialogs: the
@@ -102,14 +103,14 @@ export class DeckDoc {
 		if (path === null) return null;
 		this.holding = true;
 		try {
-			const found = await lastReadable(this.d, () => mine === this.turn, (e) => this.setCopyAside(mine, e));
+			const found = await lastReadable(this.d, this, () => mine === this.turn, (e) => this.setCopyAside(mine, e));
 			if (!found) return this.release(mine);
 			const { copy, deck } = found;
 			this.copyKnown = true;
 			const restore = await this.d.ui.askRestore({ savedAt: copy.savedAt, stale: copy.baseHash !== this.diskHash });
 			if (mine !== this.turn) return null;
 			if (restore) return { deck, baseHash: copy.baseHash };
-			await this.d.copies.clear(this.d.path() ?? path); // the deck may have been renamed meanwhile (F12)
+			await this.d.copies.clear(this.d.path() ?? path, this); // the deck may have been renamed meanwhile (F12)
 			this.copyKnown = false;
 			return this.release(mine);
 		} catch (e) {
@@ -129,7 +130,7 @@ export class DeckDoc {
 		console.error("[deckjson] cannot read the working copy", cause);
 		const path = this.d.path();
 		if (mine !== this.turn || path === null) return "stays";
-		const kept = await keepAside(this.d.copies, path);
+		const kept = await keepAside(this.d.copies, path, this);
 		if (!kept) return "none";
 		if (mine === this.turn) this.blocked = !kept.moved;
 		this.d.ui.copyUnreadable(kept);
@@ -212,7 +213,7 @@ export class DeckDoc {
 			const bytes = toBuffer(await deckToBytes(deck));
 			/* The path as it is now: a rename while the bytes were being made has moved the copy already (F12). */
 			const path = this.d.path() ?? first;
-			await this.d.copies.write({ path, savedAt: this.d.now?.() ?? Date.now(), baseHash: this.diskHash, bytes });
+			await this.d.copies.write({ path, savedAt: this.d.now?.() ?? Date.now(), baseHash: this.diskHash, bytes }, this);
 			this.copyKnown = true;
 			this.copied = deck;
 			this.copyFailedShown = false;
@@ -240,7 +241,7 @@ export class DeckDoc {
 		const path = this.d.path();
 		if (path === null || leave) return;
 		try {
-			await this.d.copies.clear(path);
+			await this.d.copies.clear(path, this);
 			this.copyKnown = false;
 			this.copied = null;
 		} catch (e) {
@@ -377,7 +378,7 @@ export class DeckDoc {
 	/** The app is quitting: brings the working copy up to date now, without waiting for a question, and the tab goes on.
 	 *  Null when there is nothing to write or to wait for, so that quitting is not held up. */
 	flush(): Promise<void> | null {
-		const state = { now: this.baseline === null || this.holding ? null : this.read(), baseline: this.baseline, copied: this.copied, onDisk: this.copyKnown, blocked: this.blocked };
+		const state = { now: this.baseline === null || this.holding ? null : this.read(), baseline: this.baseline, copied: this.d.copies.holds?.(this) === false ? null : this.copied, onDisk: this.copyKnown, blocked: this.blocked };
 		if (!this.turns.busy && !copyBehind(state)) return null;
 		this.copyLater.cancel();
 		return this.turns.unheld(() => this.settleCopy());
@@ -390,6 +391,7 @@ export class DeckDoc {
 			await this.settleCopy();
 			if (this.closing) tellClosed(this.d, { now: this.read(), baseline: this.baseline, copied: this.copied, onDisk: this.copyKnown, why: this.lostWhy });
 			this.closing = false;
+			void this.d.copies.release?.(this);
 		});
 		this.turn++;
 		this.baseline = null;
