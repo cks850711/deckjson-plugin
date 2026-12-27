@@ -11,9 +11,12 @@ const nameIn = (entry: unknown): string => text(isRec(entry) ? entry.name : entr
 /** Every legend of the option that lists its names. */
 const lists = (op: Rec): { legend: Rec; data: unknown[] }[] => recs(op.legend).flatMap((legend) => (Array.isArray(legend.data) ? [{ legend, data: legend.data as unknown[] }] : []));
 
-/** The first legend that lists names gets one more. */
-export function addToLegend(op: Rec, name: string): void {
-	if (name !== "") lists(op)[0]?.data.push(name);
+/** The first legend that lists names gets one more, behind `after` when that is in it. */
+export function addToLegend(op: Rec, name: string, after = ""): void {
+	const [first] = lists(op);
+	if (name === "" || !first) return;
+	const i = after === "" ? -1 : first.data.findIndex((e) => nameIn(e) === after);
+	first.data.splice(i < 0 ? first.data.length : i + 1, 0, name);
 }
 
 /** `old` is now called `now`; `kept` when something else still has the old name, which then stays in the legend.

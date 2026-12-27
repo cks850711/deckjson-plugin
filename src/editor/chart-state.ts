@@ -2,11 +2,41 @@
  * drawn from. The window is built the first time it is opened, so the state is not a field of the
  * instance (instance.ts has no room) but lives in a WeakMap keyed by it. */
 import type { Field } from "../core/model/chart-form";
+import type { ChartTable } from "../core/model/chart-table";
 import { isRec, type Rec } from "../core/model/util";
 import type { ChartElement } from "../core/model/types";
 import type { EditorInstance } from "./instance";
 
-export type ChartTab = "vis" | "json";
+export type ChartTab = "vis" | "data" | "json";
+
+/** A cell as it is seen: row 0 holds the names of the series, column 0 the categories. */
+export interface CellAt {
+	r: number;
+	c: number;
+}
+
+/** The data page (C03, chart-data.ts). */
+export interface DataPage {
+	page: HTMLElement;
+	/** The buttons and the table; hidden for a chart that has none, `why` and `toJson` are shown then. */
+	sheet: HTMLElement;
+	why: HTMLElement;
+	toJson: HTMLElement;
+	/** The box that scrolls, and the parts of the table in it. */
+	grid: HTMLElement;
+	table: HTMLElement;
+	cols: HTMLElement;
+	head: HTMLElement;
+	body: HTMLElement;
+	tools: Record<"rowAdd" | "colAdd" | "rowDel" | "colDel", HTMLButtonElement>;
+	/** The rows and the cells that are in the page now, by number and by "row,column". */
+	rows: Map<number, HTMLElement>;
+	cells: Map<string, HTMLInputElement>;
+	/** The chart's data as drawn last; null when it does not fit a table. */
+	port: ChartTable | null;
+	/** The cell used last: rows and columns come and go beside it. */
+	at: CellAt | null;
+}
 
 export interface ChartUi {
 	modal: HTMLElement;
@@ -14,6 +44,7 @@ export interface ChartUi {
 	tabs: Record<ChartTab, HTMLElement>;
 	/** The visual page: the form is drawn into it. */
 	vis: HTMLElement;
+	data: DataPage;
 	/** The option JSON page (chart-json.ts) with its text box and the line that lists the maps. */
 	json: HTMLElement;
 	area: HTMLTextAreaElement;
@@ -22,7 +53,7 @@ export interface ChartUi {
 	/** The chart the window is for, by page id and element id (not the object: undo replaces the deck). */
 	target: { page: string; el: string } | null;
 	tab: ChartTab;
-	/** What the visual page was drawn from; a different key means the page is out of date. */
+	/** What the visual page or the data page, whichever is open, was drawn from; a different key means the page is out of date. */
 	key: string;
 	/** The key of the colour field whose palette is open under its row. */
 	palette: string | null;

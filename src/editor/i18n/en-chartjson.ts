@@ -5,8 +5,8 @@ import type { LanguagePack } from "../i18n";
 export const EN_CHART_JSON: LanguagePack = {
 	"寫入並重繪，面板留著繼續改": "Write it and draw again; the window stays open",
 	"匯入地圖 GeoJSON…": "Import map GeoJSON…",
-	"貼上 ECharts option 的 JSON（不支援函式）。資料（類別、數值、系列名）在這裡改，外觀請用「視覺編輯」分頁。地圖：series 寫 {\"type\":\"map\",\"map\":\"名稱\"}，幾何資料用上面的鈕匯入，存在這份簡報的 maps 欄位。":
-		"Paste the JSON of an ECharts option (functions are not supported). Change the data (categories, values, series names) here; use the Visual edit tab for the look. Maps: write {\"type\":\"map\",\"map\":\"name\"} in a series and import the geometry with the button above; it is kept in the deck's maps field.",
+	"貼上 ECharts option 的 JSON（不支援函式）。數字用「資料」分頁改、外觀用「視覺編輯」分頁改；那兩頁放不下的在這裡改。地圖：series 寫 {\"type\":\"map\",\"map\":\"名稱\"}，幾何資料用上面的鈕匯入，存在這份簡報的 maps 欄位。":
+		"Paste the JSON of an ECharts option (functions are not supported). Change numbers on the Data tab and the look on the Visual edit tab; what does not fit there is changed here. Maps: write {\"type\":\"map\",\"map\":\"name\"} in a series and import the geometry with the button above; it is kept in the deck's maps field.",
 	"已有地圖：{0}": "Maps in this deck: {0}",
 	"（{0}KB）": " ({0} KB)",
 	"尚無地圖資料": "No map data yet",

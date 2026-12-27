@@ -1999,6 +1999,7 @@
   border-color: var(--dje-accent);
 }
 .deckjson-editor .dje-chart-vis,
+.deckjson-editor .dje-chart-data,
 .deckjson-editor .dje-chart-json {
   box-sizing: border-box;
   flex: 1 1 auto;
@@ -2010,6 +2011,113 @@
 .deckjson-editor .dje-chart-vis[hidden],
 .deckjson-editor .dje-chart-json[hidden] {
   display: none;
+}
+/* In a low window the table gives way, not its buttons: it scrolls itself and its first row stays in view. */
+.deckjson-editor .dje-chart-data,
+.deckjson-editor .dje-chart-sheet {
+  display: flex;
+  flex-direction: column;
+}
+.deckjson-editor .dje-chart-sheet {
+  min-height: 0;
+}
+.deckjson-editor .dje-chart-data > .dje-json-btn {
+  align-self: flex-start;
+}
+.deckjson-editor .dje-chart-data[hidden],
+.deckjson-editor .dje-chart-sheet[hidden],
+.deckjson-editor .dje-chart-data > .dje-json-btn[hidden] {
+  display: none;
+}
+.deckjson-editor .dje-chart-tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.deckjson-editor .dje-chart-tools .dje-json-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.deckjson-editor .dje-chart-why {
+  margin: 4px 0 10px;
+  line-height: 1.6;
+}
+/* The data table (C03). Only the cells in view are in it, worked out in chart-data.ts from these sizes: rows of
+   25px, a first column of 96px, others of 76px, a box of at most 340px. A size changed here has to change there. */
+.deckjson-editor .dje-chart-grid {
+  flex: 0 1 auto;
+  min-height: 78px;
+  max-height: 340px;
+  overflow: auto;
+  border: 1px solid var(--dje-line);
+  border-radius: 4px;
+}
+.deckjson-editor .dje-chart-grid table {
+  min-width: 100%;
+  margin: 0;
+  table-layout: fixed;
+  border: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.deckjson-editor .dje-chart-grid tr {
+  height: 25px;
+  background: none;
+}
+.deckjson-editor .dje-chart-grid th,
+.deckjson-editor .dje-chart-grid td {
+  box-sizing: border-box;
+  height: 25px;
+  padding: 0;
+  font-weight: inherit;
+  text-align: left;
+  background: var(--dje-panel);
+  border: 0;
+  border-right: 1px solid var(--dje-line);
+  border-bottom: 1px solid var(--dje-line);
+}
+.deckjson-editor .dje-chart-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--dje-bg-sunken);
+}
+.deckjson-editor .dje-chart-grid tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--dje-bg-sunken);
+}
+.deckjson-editor .dje-chart-grid thead th:first-child {
+  left: 0;
+  z-index: 3;
+}
+.deckjson-editor .dje-chart-grid .dje-chart-cell {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--dje-fg);
+  text-align: right;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.deckjson-editor .dje-chart-grid th .dje-chart-cell {
+  text-align: left;
+}
+/* Inside the cell: a ring around it would be cut off at the edge of the table. */
+.deckjson-editor .dje-chart-grid .dje-chart-cell:focus {
+  outline: 2px solid var(--dje-accent);
+  outline-offset: -2px;
+  box-shadow: none;
 }
 .deckjson-editor .dje-chart-area {
   height: 240px;

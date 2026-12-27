@@ -222,6 +222,22 @@ export function showEntered(ed: EditorInstance, node: Control, drawn: Promise<vo
 	});
 }
 
+/** Puts what the deck says now into a box, which may have the focus; not over typing, nor over what was saved from it
+ *  while it is still being typed in. */
+export function showValue(ed: EditorInstance, node: Box, value: string): void {
+	const v = visits.get(ed);
+	const here = v?.node === node ? v : null;
+	if (here && (here.typed || here.held || here.composing !== null)) return;
+	if (node.value !== value) node.value = value;
+	if (here) here.base = node.value;
+}
+
+/** For a handler: whether it runs because the deck is being saved, while the person is still typing. */
+export function enteringTyped(ed: EditorInstance): boolean {
+	const v = visits.get(ed);
+	return !!v?.busy && v.held;
+}
+
 /** The browser's `change`: the box was left, or Enter was pressed in it. */
 function changed(ed: EditorInstance, enter: Enter, node: Control): void {
 	const v = visits.get(ed);

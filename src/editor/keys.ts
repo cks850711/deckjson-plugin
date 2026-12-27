@@ -5,7 +5,7 @@ import { nudgeOffset } from "../core/model/selection";
 import { deleteSelected, duplicateSelected } from "./actions";
 import { escapeTaken } from "./cell-edit";
 import { cellStep } from "./cell-undo";
-import { chartEscape, chartHasFocus, chartUndoOk, syncChartModal } from "./chart-modal";
+import { chartDataFocus, chartEscape, chartHasFocus, chartUndoOk, syncChartModal } from "./chart-modal";
 import { cropKey } from "./crop";
 import { closeDeckSettings, deckSettingsOpen } from "./deck-settings";
 import { backToBlock } from "./edit-blocks";
@@ -83,6 +83,8 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	if (geomOpen(ed)) return geomKey(ed, e);
 	/* An open menu comes first: its Escape changes nothing else, and its arrows move nothing on the slide (K78). */
 	if (menuKey(ed, e)) return true;
+	/* Escape that takes back what an input method is composing in a cell of the data table is not the window's (C03). */
+	if (e.isComposing && chartDataFocus(ed)) return false;
 	const field = inField(ed);
 	/* Not these three: the block handles them itself, and only when they are sent to it. */
 	if (!/^(Enter|Escape|Tab)$/.test(e.key)) backToBlock(ed);
@@ -114,7 +116,7 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	}
 	/* Cmd, Alt and Ctrl plus an arrow belong to the system and the shell (the reference moved the
 	 * selection anyway, K02); only the bare arrow and Shift plus arrow nudge. */
-	if (e.metaKey || e.altKey || e.ctrlKey) return false;
+	if (e.metaKey || e.altKey || e.ctrlKey || chartDataFocus(ed)) return false;
 	const off = nudgeOffset(e.key, e.shiftKey);
 	if (!off) return false;
 	e.preventDefault();

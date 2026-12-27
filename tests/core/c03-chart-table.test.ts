@@ -227,6 +227,13 @@ describe("C03 rows and columns", () => {
 		expect((op.legend as Rec).data).toEqual(["North", { name: "South", icon: "circle" }, "Series 3"]);
 	});
 
+	it("C03 a series put between two others is between them in the legend too", () => {
+		const op = bar();
+		addCol(table(op), 1, () => "Mid");
+		expect((op.legend as Rec).data).toEqual(["North", "Mid", { name: "South", icon: "circle" }]);
+		expect((op.series as Rec[]).map((s) => s.name)).toEqual(["North", "Mid", "South"]);
+	});
+
 	it("C03 an area stays an area, whatever colour it had", () => {
 		const op: Rec = { xAxis: { type: "category", data: ["a"] }, yAxis: {}, series: [{ type: "line", id: "x", data: [1], areaStyle: { color: "#123" }, lineStyle: { width: 3, color: "#123" }, emphasis: { itemStyle: { color: "#123" } } }] };
 		addCol(table(op), 1, () => "N");

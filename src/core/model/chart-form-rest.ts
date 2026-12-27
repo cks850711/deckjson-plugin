@@ -170,7 +170,7 @@ const PNG = { mark: "png" } as const;
 
 const NOTE_ON: Note = {
 	cls: "note",
-	parts: ["改動", { b: "即時反映在畫布上" }, "，可用 Cmd/Ctrl+Z 復原。面板擋到圖表時拖標題列移開。", BR, { b: "資料（類別名、數值、系列名）不在這裡改" }, "——請切「option JSON」分頁，或把整份 JSON 交給 AI 產。", BR, "面板只寫它自己那幾格，手寫的 ", { code: "markLine" }, "、", { code: "tooltip" }, "、", { code: "visualMap" }, " 等設定不會被動到。"],
+	parts: ["改動", { b: "即時反映在畫布上" }, "，可用 Cmd/Ctrl+Z 復原。面板擋到圖表時拖標題列移開。", BR, { b: "資料（類別名、數值、系列名）不在這裡改" }, "——請切「資料」分頁，可以直接打字或貼上 Excel 的範圍。", BR, "面板只寫它自己那幾格，手寫的 ", { code: "markLine" }, "、", { code: "tooltip" }, "、", { code: "visualMap" }, " 等設定不會被動到。"],
 };
 
 export function layoutSection({ op, sh, ctx }: Part): Section {

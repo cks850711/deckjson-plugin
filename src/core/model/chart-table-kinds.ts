@@ -99,7 +99,7 @@ function seriesCols(op: Rec, ss: Rec[]): { name: (c: number) => string; setName:
 			list.splice(place, 0, s);
 			ss.splice(at, 0, s);
 			shiftSeriesIndex(op, place, 1);
-			addToLegend(op, now);
+			addToLegend(op, now, name(at - 1));
 		},
 		dropCol(at) {
 			const [s] = ss.splice(at, 1);
@@ -246,7 +246,7 @@ export function radarTable(op: Rec, s: Rec, radar: Rec): ChartTable {
 			const shape = another(shapes[at - 1] ?? shapes[0], name);
 			shape.value = marks.map(() => null);
 			shapes.splice(at, 0, shape);
-			addToLegend(op, name);
+			addToLegend(op, name, nameOf(at - 1));
 		},
 		dropCol(at) {
 			const gone = nameOf(at);

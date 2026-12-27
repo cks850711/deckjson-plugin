@@ -18,7 +18,7 @@ function noteText(ed: EditorInstance, el: ChartElement): string {
 }
 
 export function chartRows(b: Builder): HTMLElement[] {
-	const open = button(b, { role: "chart-edit", title: "開啟圖表視窗：視覺編輯圖種、標題、座標軸、顏色等", text: b.ed.t("編輯圖表") });
+	const open = button(b, { role: "chart-edit", title: "開啟圖表視窗：改資料、圖種、標題、座標軸、顏色等", text: b.ed.t("編輯圖表") });
 	const native = checkField(b, "chart-native", "匯出為原生圖表", (_s, el) => !!asChart(el).native && nativeChartOk(asChart(el).option));
 	const box = native.querySelector("input");
 	const note = unit(b, "");

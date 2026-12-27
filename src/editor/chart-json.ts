@@ -30,7 +30,7 @@ export function buildJsonPage(ed: EditorInstance): { page: HTMLElement; area: HT
 	const area = h(d, "textarea", { cls: "dje-json-area dje-chart-area", role: "chart-area", attrs: { spellcheck: "false", "aria-label": "option JSON" } });
 	const importBtn = h(d, "button", { cls: "dje-json-btn", role: "chart-map-import", text: ed.t("匯入地圖 GeoJSON…"), attrs: { type: "button" } });
 	const maps = h(d, "div", { cls: "dje-json-note", role: "chart-map-list" });
-	const note = h(d, "div", { cls: "dje-json-note", text: ed.t("貼上 ECharts option 的 JSON（不支援函式）。資料（類別、數值、系列名）在這裡改，外觀請用「視覺編輯」分頁。地圖：series 寫 {\"type\":\"map\",\"map\":\"名稱\"}，幾何資料用上面的鈕匯入，存在這份簡報的 maps 欄位。") });
+	const note = h(d, "div", { cls: "dje-json-note", text: ed.t("貼上 ECharts option 的 JSON（不支援函式）。數字用「資料」分頁改、外觀用「視覺編輯」分頁改；那兩頁放不下的在這裡改。地圖：series 寫 {\"type\":\"map\",\"map\":\"名稱\"}，幾何資料用上面的鈕匯入，存在這份簡報的 maps 欄位。") });
 	const page = h(d, "div", { cls: "dje-chart-json", attrs: { hidden: "" } }, [area, h(d, "div", { cls: "dje-chart-maprow" }, [importBtn]), maps, note]);
 	return { page, area, maps };
 }
