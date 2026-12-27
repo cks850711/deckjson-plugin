@@ -27,7 +27,7 @@ const reason = (ed: EditorInstance, err: unknown): string => (err instanceof Cha
 /** What the page is made of: the page itself, its text box and the line that lists the maps. */
 export function buildJsonPage(ed: EditorInstance): { page: HTMLElement; area: HTMLTextAreaElement; maps: HTMLElement } {
 	const d = ed.doc;
-	const area = h(d, "textarea", { cls: "dje-json-area dje-chart-area", role: "chart-area", attrs: { spellcheck: "false" } });
+	const area = h(d, "textarea", { cls: "dje-json-area dje-chart-area", role: "chart-area", attrs: { spellcheck: "false", "aria-label": "option JSON" } });
 	const importBtn = h(d, "button", { cls: "dje-json-btn", role: "chart-map-import", text: ed.t("匯入地圖 GeoJSON…"), attrs: { type: "button" } });
 	const maps = h(d, "div", { cls: "dje-json-note", role: "chart-map-list" });
 	const note = h(d, "div", { cls: "dje-json-note", text: ed.t("貼上 ECharts option 的 JSON（不支援函式）。資料（類別、數值、系列名）在這裡改，外觀請用「視覺編輯」分頁。地圖：series 寫 {\"type\":\"map\",\"map\":\"名稱\"}，幾何資料用上面的鈕匯入，存在這份簡報的 maps 欄位。") });

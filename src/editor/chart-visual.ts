@@ -58,6 +58,8 @@ function fieldNodes(ed: EditorInstance, sec: string, row: string, key: string, f
 	if (f.png) node.dataset.png = "true";
 	const title = f.off ? f.reason : f.tip;
 	if (title !== null) node.title = tr(ed, title);
+	/* a list and a field without a name of its own have no label beside them: they are named after their row */
+	else if (f.type === "select" || f.name === "") node.setAttribute("aria-label", tr(ed, fillText(f.name) || row || sec));
 	if (f.off) node.disabled = true;
 	if (f.type === "color") {
 		node.style.background = `#${f.value}`;
@@ -75,7 +77,8 @@ function fieldNodes(ed: EditorInstance, sec: string, row: string, key: string, f
 	out.push(node);
 	if (f.type === "number" && f.unit) out.push(h(d, "span", { cls: "dje-prop-unit", text: f.unit }));
 	if (f.png) out.push(pngTag(ed));
-	return out;
+	/* one piece, so that the row wraps between fields and never between a label and its field (K81) */
+	return out.length > 1 ? [h(d, "span", { cls: "dje-chart-field" }, out)] : out;
 }
 
 function noteNode(ed: EditorInstance, sec: string, n: Note): HTMLElement {

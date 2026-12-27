@@ -4,7 +4,7 @@
  * left alone: what is being typed is the person's until it is entered. */
 import type { PanelRun } from "../core/model/runs";
 import type { NumSpec } from "../core/model/text-props";
-import { h } from "./dom";
+import { h, nameBoxes } from "./dom";
 import type { EditorInstance } from "./instance";
 import type { PanelSync } from "./props-state";
 import type { Editable } from "./text-edit";
@@ -21,6 +21,7 @@ export type Label = string | readonly [string, ...(string | number)[]];
 
 export function row(b: Builder, label: Label | null, ...kids: HTMLElement[]): HTMLElement {
 	const text = label === null ? "" : typeof label === "string" ? b.ed.t(label) : b.ed.t(...label);
+	if (text) nameBoxes(kids, text);
 	return h(b.ed.doc, "div", { cls: "dje-prop-row" }, [...(text ? [h(b.ed.doc, "label", { text })] : []), ...kids]);
 }
 

@@ -7,7 +7,7 @@
  * (undo) the visual page is drawn again; when the chart or its page is gone the window closes. */
 import { h, setSign } from "./dom";
 import type { EditorInstance } from "./instance";
-import { attachPanelDrag, keepPanelInFrame } from "./panel-drag";
+import { attachPanelDrag, dockBelow, keepPanelInFrame } from "./panel-drag";
 import { fieldChanged, pageClicked } from "./chart-actions";
 import { chartTarget, chartUis, formKey, type ChartTab, type ChartUi } from "./chart-state";
 import { syncCode } from "./palette";
@@ -18,6 +18,7 @@ import { listenTyped } from "./typed-field";
 
 export { chartOpen } from "./chart-state";
 
+const MOVED = "dje-chart-moved";
 const APPLY_WHY = "視覺編輯的改動已即時反映在畫布上，不需要按套用";
 const APPLY_NOW = "寫入並重繪，面板留著繼續改";
 
@@ -112,7 +113,8 @@ function build(ed: EditorInstance): ChartUi {
 	const modal = h(d, "div", { cls: "dje-chart", role: "chart-modal", attrs: { hidden: "" } }, [head, h(d, "div", { cls: "dje-chart-tabs" }, [tabs.vis, tabs.json]), vis, json, foot]);
 	const ui: ChartUi = { modal, tag, tabs, vis, json, area, maps, apply, target: null, tab: "vis", key: "", palette: null, fields: new Map() };
 	ed.root.appendChild(modal);
-	attachPanelDrag(ed, head, modal, "dje-chart-moved");
+	attachPanelDrag(ed, head, modal, MOVED);
+	followToolbar(ed, ui);
 	ed.listen(modal, "click", (e) => {
 		const node = isElement(e.target) ? e.target.closest<HTMLElement>("[data-role]") : null;
 		const role = node?.dataset.role;
@@ -145,4 +147,16 @@ export function openChart(ed: EditorInstance, el: { id: string }): void {
 	setTab(ed, ui, "vis");
 	/* After the page is drawn: the window has its height then. */
 	keepPanelInFrame(ed, ui.modal);
+	dock(ed, ui);
+}
+
+/** A window never dragged sits under the toolbar (K81). */
+function dock(ed: EditorInstance, ui: ChartUi): void {
+	if (!ui.modal.hidden && !ui.modal.classList.contains(MOVED)) dockBelow(ed, ui.modal, ed.layout.toolbar);
+}
+
+/** The toolbar takes a second row when the tab narrows: the window follows it. */
+function followToolbar(ed: EditorInstance, ui: ChartUi): void {
+	const Observer = ed.win.ResizeObserver as typeof ResizeObserver | undefined;
+	if (typeof Observer === "function") new Observer(() => dock(ed, ui)).observe(ed.layout.toolbar);
 }

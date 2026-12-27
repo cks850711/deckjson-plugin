@@ -42,7 +42,7 @@ function build(ed: EditorInstance): HTMLElement {
 		h(d, "b", { cls: "dje-gp-title", text: t("格線（檢視設定）") }),
 		row(check(ed, "grid-pop-on", "顯示格線", "原點在投影片左上角；一格虛線、每 N 格細實線、每 M 格粗實線"), check(ed, "grid-pop-snap", "吸附格線", "移動吸左緣與上緣；拖白點縮放吸四邊")),
 		row(...presets),
-		row(h(d, "label", { text: t("格距") }), field(ed, "grid-size", "格距", { min: "0.1" }), h(d, "select", { cls: "dje-prop-size", role: "grid-unit" }, units)),
+		row(h(d, "label", { text: t("格距") }), field(ed, "grid-size", "格距", { min: "0.1" }), h(d, "select", { cls: "dje-prop-size", role: "grid-unit", attrs: { "aria-label": t("單位") } }, units)),
 		row(h(d, "label", { text: t("細線") }), field(ed, "grid-sub", "每幾格畫一條細實線", { min: "1", max: "200" }), unit("格"), h(d, "label", { text: t("粗線") }), field(ed, "grid-major", "每幾格畫一條粗實線", { min: "1", max: "200" }), unit("格")),
 		row(h(d, "label", { text: t("顏色") }), color, reset),
 		h(d, "div", { cls: "dje-gp-pal", role: "grid-palette" }),

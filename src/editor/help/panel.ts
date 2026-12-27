@@ -6,11 +6,12 @@ import { setHTML } from "../../core/render/sanitize";
 import { h } from "../dom";
 import type { EditorInstance } from "../instance";
 import { groupTabs, helpContent } from "./content";
-import { helpFigure } from "./figure";
+import { fitFigure, helpFigure } from "./figure";
 import { isElement } from "../realm";
 
 interface HelpState {
 	readonly modal: HTMLElement;
+	watch?: ResizeObserver;
 }
 
 const states = new WeakMap<EditorInstance, HelpState>();
@@ -86,4 +87,15 @@ export function openHelp(ed: EditorInstance): void {
 		states.set(ed, s);
 	}
 	s.modal.hidden = false;
+	watchFigures(ed, s);
+}
+
+/** Keeps the pictures as wide as their column (K80). Watched again at every opening, with the observer
+ *  of the window the tab is in now. */
+function watchFigures(ed: EditorInstance, s: HelpState): void {
+	s.watch?.disconnect();
+	const Observer = ed.viewDoc.defaultView?.ResizeObserver;
+	if (!Observer) return;
+	s.watch = new Observer((entries) => entries.forEach((e) => fitFigure(e.target)));
+	for (const box of Array.from(s.modal.querySelectorAll(".dje-help-fig"))) s.watch.observe(box);
 }
