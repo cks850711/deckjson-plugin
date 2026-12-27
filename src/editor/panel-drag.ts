@@ -10,8 +10,8 @@ import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { isElement } from "./realm";
 
-/* The box that fixed children of `parent` count from, measured with a child that fills it. */
-function frameOf(ed: EditorInstance, parent: HTMLElement): { left: number; top: number; w: number; h: number } {
+/** The box that fixed children of `parent` count from, measured with a child that fills it. */
+export function frameOf(ed: EditorInstance, parent: HTMLElement): { left: number; top: number; w: number; h: number } {
 	const probe = h(ed.doc, "div", { cls: "dje-drag-frame", role: "drag-frame" });
 	parent.appendChild(probe);
 	const r = probe.getBoundingClientRect();

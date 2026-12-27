@@ -21,6 +21,8 @@
  *
  * A press on the gray around the slide clears the selection (K51).
  *
+ * A press of the right button does nothing here; it opens a menu (context-menu.ts, K78).
+ *
  * Extension point, filled by a later item: double-clicking a chart (data). */
 import { groupScale, groupStart, resizeElement, scaleElements, type GroupStart, type ResizableElement } from "../core/model/resize";
 import { BOX_DIRS, groupBBox, marqueeRect, marqueeSelection, pointerDownAction, type Box, type HandleDir } from "../core/model/selection";
@@ -36,7 +38,8 @@ import { openTextNow } from "./edit-blocks";
 import type { EditorInstance } from "./instance";
 import { drawMarquee } from "./overlay";
 import { paintPress } from "./painter";
-import { capturePointer, slidePoint, snapGuides } from "./pointer";
+import { attachContextMenu, isMenuPress } from "./context-menu";
+import { capturePointer, hitId, slidePoint, snapGuides } from "./pointer";
 import { attachCellButtons, cellButtonOf, cellSelMove, pressCellButton, startCellSel, type CellDrag } from "./table-cells";
 import { attachTableGrips, DELETE_ROLES, GRIP_ROLES, pressDeleteArea, startTableDrag, tableDragMove, type TableDrag } from "./table-drag";
 import { canEditText, commitTextEdit, startTextEdit } from "./text-edit";
@@ -90,14 +93,6 @@ export type DragState =
 	| CropDrag
 	| TableDrag
 	| CellDrag;
-
-/** Id of the page element under the event target, or null for blank space. */
-function hitId(ed: EditorInstance, target: EventTarget | null): string | null {
-	const node = isElement(target) ? target : null;
-	const box = node?.closest<HTMLElement>(".el[data-id]");
-	if (!box || !ed.layout.host.contains(box)) return null;
-	return box.dataset.id ?? null;
-}
 
 /** The handle's direction, or null for the end handles of a line (see startLineEnd in handles.ts). */
 function handleDir(handle: HTMLElement): HandleDir | null {
@@ -202,6 +197,11 @@ function pressAid(ed: EditorInstance, e: PointerEvent): boolean {
 
 function onDown(ed: EditorInstance, e: PointerEvent): void {
 	closeGallery(ed);
+	/* Left to the browser, which moves the focus and then asks for a menu; what is pressed is dealt with there. */
+	if (isMenuPress(ed, e)) {
+		ed.lastPress = { id: null, t: 0, x: 0, y: 0 };
+		return;
+	}
 	if (ed.editing !== null && pressWhileEditing(ed, e)) return;
 	/* The format painter is armed (K28): the press paints the element under it, or puts the painter down. */
 	if (ed.propsState.painter) {
@@ -367,4 +367,5 @@ export function attachCanvas(ed: EditorInstance): void {
 	attachTableGrips(ed);
 	attachCellButtons(ed);
 	attachCrop(ed);
+	attachContextMenu(ed);
 }

@@ -115,6 +115,15 @@ export function pointerDownAction(input: PointerDownInput): PointerDownAction {
 	return { kind: "select", selection: [hit.id], drag: "move" };
 }
 
+/** What a press of the right button selects (K78): what the left button would, but a selection of several that
+ *  holds the element, with its whole group, stays. */
+export function menuSelection(input: Pick<PointerDownInput, "hitId" | "selIds" | "elements">): string[] {
+	const { elements: els, selIds } = input;
+	const hit = els.find((e) => e.id === input.hitId);
+	if (hit && !hit.locked && selIds.length > 1 && groupMembers(els, hit).every((m) => selIds.includes(m.id))) return liveSelection(selIds, els);
+	return pointerDownAction({ ...input, shift: false, meta: false, ctrl: false }).selection;
+}
+
 export function marqueeRect(ox: number, oy: number, cx: number, cy: number): Box {
 	return { x: Math.min(ox, cx), y: Math.min(oy, cy), w: Math.abs(cx - ox), h: Math.abs(cy - oy) };
 }

@@ -30,6 +30,23 @@ export function reorderLayer(els: PageElement[], dragId: string, targetId: strin
 	return true;
 }
 
+/** Whether the elements `ids` are at that end of the order already, whatever their order there. */
+export function atEnd(els: readonly PageElement[], ids: readonly string[], front: boolean): boolean {
+	const moving = els.map((e) => ids.includes(e.id));
+	const n = moving.filter(Boolean).length;
+	return (front ? moving.slice(moving.length - n) : moving.slice(0, n)).every(Boolean);
+}
+
+/** Moves the elements `ids` over (`front`) or under all others; among themselves they keep their order. Returns
+ *  false, and changes nothing, when they are there already. */
+export function moveToEnd(els: PageElement[], ids: readonly string[], front: boolean): boolean {
+	if (atEnd(els, ids, front)) return false;
+	const moved = els.filter((e) => ids.includes(e.id));
+	const rest = els.filter((e) => !ids.includes(e.id));
+	els.splice(0, els.length, ...(front ? [...rest, ...moved] : [...moved, ...rest]));
+	return true;
+}
+
 /** The vertical extent of one row on screen. */
 export interface RowSpan {
 	top: number;
@@ -68,6 +85,12 @@ export function toggleFlag(el: PageElement, key: "hidden" | "locked"): boolean {
 export interface Place {
 	left: number;
 	top: number;
+}
+
+/** Where a menu of `size` opens for a pointer at `at` (K78): its corner at the pointer, on the other side of the
+ *  pointer where it would leave the window, and inside the window in any case. */
+export function menuPlace(at: Place, size: { w: number; h: number }, view: { w: number; h: number }): Place {
+	return clampPanel({ left: at.left + size.w > view.w ? at.left - size.w : at.left, top: at.top + size.h > view.h ? at.top - size.h : at.top }, size, view);
 }
 
 /** Keeps a floating panel of `size` inside a window of `view`: dragged past an edge it stops at that

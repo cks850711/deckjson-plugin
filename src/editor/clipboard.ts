@@ -25,11 +25,18 @@ function forText(ed: EditorInstance, e: Event): boolean {
 	return !!target?.closest("input, textarea, select, [contenteditable]");
 }
 
+/** What copying writes now: the selected cells, else the selected elements; null when nothing is selected. */
+export function clipboardText(ed: EditorInstance): string | null {
+	const els = copiedCells(ed) ?? ed.selected();
+	return els.length ? elementsToClipboard(els) : null;
+}
+
 function copyOut(ed: EditorInstance, e: ClipboardEvent): boolean {
 	const cd = e.clipboardData;
-	const els = copiedCells(ed) ?? ed.selected();
-	if (e.defaultPrevented || !cd || forText(ed, e) || !els.length) return false;
-	cd.setData("text/plain", elementsToClipboard(els));
+	if (e.defaultPrevented || !cd || forText(ed, e)) return false;
+	const text = clipboardText(ed);
+	if (text === null) return false;
+	cd.setData("text/plain", text);
 	e.preventDefault();
 	return true;
 }

@@ -12,6 +12,7 @@ import { drawCrop } from "./crop";
 import { drawDeckAids } from "./deck-aids";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
+import { closeStaleMenu } from "./menu-box";
 import { drawCellSelection } from "./table-cells";
 import { drawTableGrips } from "./table-grips";
 
@@ -62,6 +63,7 @@ function singleBox(ed: EditorInstance, box: HTMLElement, el: PageElement, line: 
 /** Redraws the selection box for the instance's current selection. */
 export function drawSelection(ed: EditorInstance): void {
 	const overlay = ed.layout.overlay;
+	closeStaleMenu(ed);
 	drawDeckAids(ed);
 	drawCrop(ed);
 	for (const n of Array.from(ed.layout.host.querySelectorAll(`.${MULTI_CLASS}`))) n.classList.remove(MULTI_CLASS);

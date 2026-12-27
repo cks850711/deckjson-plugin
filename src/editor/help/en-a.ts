@@ -30,6 +30,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
         <li><b>One item</b>: just click it. Drag to move (it snaps magnetically near the slide's center lines and edges), resize with the eight handles on the corners and edge midpoints, nudge with the arrow keys (hold <kbd>Shift</kbd> for 10px steps), <kbd>Delete</kbd> removes it, <kbd>Cmd/Ctrl+D</kbd> duplicates it.</li>
         <li><b>Several items</b>: <kbd>Shift</kbd>- or <kbd>Cmd/Ctrl</kbd>-click to add and remove, or drag on empty space to <b>marquee-select</b> — everything the box touches gets selected.</li>
         <li>With several selected, dragging a <b>corner</b> scales the whole set proportionally, positions, sizes and text sizes included; dragging the body moves them together. The right panel takes a scale percentage directly and can align them too.</li>
+        <li><b>Right-click</b> for a menu: Copy, Paste, Delete, Bring to front, Send to back. On an object that isn't selected it selects that object first; on one of several selected objects all of them stay selected. On blank space there is only Paste. <kbd>Esc</kbd> closes just the menu and keeps the selection. While you edit text, right-click gives you the system's own menu.</li>
         <li>Objects dragged off the slide don't disappear; they <b>stay there, semi-transparent</b>, ready to be dragged back. That area is just a parking lot: export writes them at their coordinates, so in PowerPoint they sit outside the slide too and the slide show doesn't display them. There is no warning about this.</li>
         <li>Every element except tables has a <b>faint dashed outline</b> showing the box's real size — especially useful for text boxes with no fill, where you otherwise can't tell how big they are.</li>
         <li>Undo and redo: <kbd>Cmd/Ctrl+Z</kbd> and <kbd>Cmd/Ctrl+Shift+Z</kbd>, 60 steps.</li>
@@ -69,7 +70,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
       <h4>Layers</h4>
       <div data-fig="edit-layers"></div>
       <ul>
-        <li>The <b>Layers</b> panel on the right side of the toolbar (you can drag it around) lists every element on this slide, <b>top row = frontmost</b>. Drag rows to change the stacking order.</li>
+        <li>The <b>Layers</b> panel on the right side of the toolbar (you can drag it around) lists every element on this slide, <b>top row = frontmost</b>. Drag rows to change the stacking order. To send something all the way to the front or back, right-click it on the canvas; that works for several elements and for groups too.</li>
         <li>The eye button shows / hides, the lock button locks. Locked elements can't be clicked or dragged on the canvas, but can still be selected from the panel — handy when something else covers them.</li>
         <li><b>Hidden elements are neither rendered nor exported.</b></li>
         <li>Clicking a row selects that element; if it belongs to a group, the whole group is selected.</li>

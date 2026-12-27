@@ -527,6 +527,50 @@
   display: block;
   overflow: visible;
 }
+/* The menu of the right mouse button (K78). Fixed: in Obsidian that is within the tab, elsewhere within the window. */
+.deckjson-editor .dje-menu {
+  position: fixed;
+  z-index: 65;
+  box-sizing: border-box;
+  min-width: 176px;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 4px;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dje-fg);
+  background: var(--dje-panel);
+  border: 1px solid var(--dje-line);
+  border-radius: 6px;
+  outline: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  user-select: none;
+}
+.deckjson-editor .dje-menu-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  outline: none;
+  cursor: default;
+}
+.deckjson-editor .dje-menu-row:focus {
+  background: var(--dje-accent);
+  color: #10181f; /* on the accent colour: 6.1 to 1, white would be 2.9 */
+}
+.deckjson-editor .dje-menu-keys {
+  opacity: 0.75;
+}
+.deckjson-editor .dje-menu-row[aria-disabled="true"] {
+  opacity: 0.45;
+}
+.deckjson-editor .dje-menu-line {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--dje-line);
+}
 /* Text that does not fit its box (K15): a red dashed frame on the drawn box, not part of the deck. */
 .deckjson-editor .dje-slide .el.dje-overflow {
   outline: 1px dashed #e5484d;

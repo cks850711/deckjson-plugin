@@ -15,6 +15,7 @@ import { closeGallery } from "./gallery";
 import { closeHelp, helpOpen } from "./help/panel";
 import { closeJsonView, jsonViewOpen } from "./json-view";
 import type { EditorInstance } from "./instance";
+import { menuKey } from "./menu-box";
 import { cancelPainter } from "./painter";
 import { closePalette } from "./props";
 import { closeSnapshot, snapshotOpen } from "./snapshot";
@@ -80,6 +81,8 @@ function undoKey(ed: EditorInstance, e: KeyboardEvent, field: boolean): boolean 
 export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	/* The shape editor, while open, takes the keys it uses and lets the slide have none (K32). */
 	if (geomOpen(ed)) return geomKey(ed, e);
+	/* An open menu comes first: its Escape changes nothing else, and its arrows move nothing on the slide (K78). */
+	if (menuKey(ed, e)) return true;
 	const field = inField(ed);
 	/* Not these three: the block handles them itself, and only when they are sent to it. */
 	if (!/^(Enter|Escape|Tab)$/.test(e.key)) backToBlock(ed);

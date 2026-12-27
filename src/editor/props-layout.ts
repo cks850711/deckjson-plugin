@@ -5,6 +5,7 @@
 import { DIM_UNITS, dimPatch, dimPx, dimStep, dimText, layoutKind, opacityOf, quarterTurn, angleValue, scaleText, SCALE_RANGE, SCALE_STOPS } from "../core/model/layout-props";
 import { centerInStage } from "../core/model/multi-select";
 import { cloneJson } from "../core/model/util";
+import { selectedToEnd } from "./actions";
 import { beforeTableChange } from "./cell-edit";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
@@ -183,10 +184,14 @@ export const LAYOUT_CHANGES: ReadonlyMap<string, Change> = new Map<string, Chang
 function reorder(ed: EditorInstance, role: string): void {
 	const el = panelTarget(ed);
 	if (!el) return;
+	if (role === "order-front" || role === "order-back") {
+		selectedToEnd(ed, role === "order-front");
+		return;
+	}
 	const list = ed.elements();
 	const i = list.indexOf(el);
-	const to = { "order-front": list.length - 1, "order-back": 0, "order-forward": i + 1, "order-backward": i - 1 }[role];
-	if (to === undefined || to < 0 || to >= list.length) return;
+	const to = role === "order-forward" ? i + 1 : i - 1;
+	if (to < 0 || to >= list.length) return;
 	ed.commitUndo();
 	list.splice(i, 1);
 	list.splice(to, 0, el);

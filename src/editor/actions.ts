@@ -1,6 +1,7 @@
 /* Changes the editor makes to the deck on the user's behalf: inserting, deleting, duplicating and
  * undoing. Each one takes the undo snapshot before it changes anything. */
 import { duplicateElements, newChart, newShape, newTable, newTextBox, removeElements } from "../core/model/insert";
+import { atEnd, moveToEnd } from "../core/model/layers";
 import { addPage, copyPage, removePage } from "../core/model/pages";
 import type { PageElement } from "../core/model/types";
 import { randomId } from "../core/model/util";
@@ -43,6 +44,14 @@ export function deleteSelected(ed: EditorInstance): void {
 	ed.commitUndo();
 	removeElements(ed.elements(), ed.selIds);
 	ed.setSelection([]);
+	void ed.render();
+}
+
+/** Moves what is selected over (`front`) or under everything else. No undo step when it is there already. */
+export function selectedToEnd(ed: EditorInstance, front: boolean): void {
+	if (atEnd(ed.elements(), ed.selIds, front)) return;
+	ed.commitUndo();
+	moveToEnd(ed.elements(), ed.selIds, front);
 	void ed.render();
 }
 

@@ -21,6 +21,7 @@ import { centerScroll, clampZoom, fitPercent, roundZoom, stageMargin, wheelZoom 
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { applyStage } from "./layout";
+import { closeMenu } from "./menu-box";
 import { isElement } from "./realm";
 import { buildZoomSlider, showSlider } from "./zoom-slider";
 
@@ -223,7 +224,10 @@ export function watchArea(ed: EditorInstance): void {
 	v.watch?.disconnect();
 	const Observer = ed.win.ResizeObserver as typeof ResizeObserver | undefined;
 	if (typeof Observer !== "function") return;
-	v.watch = new Observer(() => areaChanged(ed));
+	v.watch = new Observer(() => {
+		closeMenu(ed); // also when another tab is shown: this one then has no size
+		areaChanged(ed);
+	});
 	v.watch.observe(ed.layout.scroll);
 }
 

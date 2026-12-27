@@ -3,11 +3,20 @@
 import type { SnapGuides } from "../core/model/snap";
 import { gridStepOf } from "./grid";
 import type { EditorInstance } from "./instance";
+import { isElement } from "./realm";
 
 /** Pointer position in slide pixels. */
 export function slidePoint(ed: EditorInstance, e: { clientX: number; clientY: number }): { x: number; y: number } {
 	const r = ed.layout.slide.getBoundingClientRect();
 	return { x: (e.clientX - r.left) / ed.zoom, y: (e.clientY - r.top) / ed.zoom };
+}
+
+/** Id of the page element under the event target, or null for blank space. */
+export function hitId(ed: EditorInstance, target: EventTarget | null): string | null {
+	const node = isElement(target) ? target : null;
+	const box = node?.closest<HTMLElement>(".el[data-id]");
+	if (!box || !ed.layout.host.contains(box)) return null;
+	return box.dataset.id ?? null;
 }
 
 /** Keeps the drag's pointer events coming to the slide even when the pointer leaves it. */
