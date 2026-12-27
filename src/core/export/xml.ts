@@ -109,6 +109,11 @@ export function dedupeShapeIds(s: string): string {
 	});
 }
 
+/* What the schema puts after latin, ea and cs in run properties. The library writes a text link there,
+   and PowerPoint ignores fonts that come after it: the link then showed in the default font of
+   Office (seen in PowerPoint, 2026-12-26; moving the fonts was enough to fix it). */
+const AFTER_FONTS = /<a:(?:sym|hlinkClick|hlinkMouseOver|rtl|extLst)\b/;
+
 /* Fonts: every run property gets latin, ea and cs explicitly (runs are not split by script) and the
    deck language. Locked mode writes the deck fonts; inherit mode writes theme slot references, so a
    slide pasted into another deck takes that deck's fonts. A run with its own font face (the library
@@ -120,14 +125,18 @@ export function patchFonts(xml: string, latinFont: string, mode: string, F: Font
 	const lf = xmlAttr(latinFont);
 	const mk = mode === "inherit" ? '<a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/>' : `<a:latin typeface="${lf}"/><a:ea typeface="${xmlAttr(F.ea)}"/><a:cs typeface="${lf}"/>`;
 	const fixA = (a: string): string => ` lang="${lang || "en-US"}"` + a.replace(/\s+lang="[^"]*"/g, "");
-	const strip = (s: string): string => s.replace(/<a:(latin|ea|cs)\b[^>]*\/>/g, "");
+	const place = (inner: string): string => {
+		const rest = inner.replace(/<a:(latin|ea|cs)\b[^>]*\/>/g, "");
+		const at = rest.search(AFTER_FONTS);
+		return at < 0 ? rest + pick(inner) : rest.slice(0, at) + pick(inner) + rest.slice(at);
+	};
 	// The face read back is attribute text the library wrote, already escaped (runPptxOpts escapes
 	// it before handing it over), so it is copied as it is
 	const pick = (inner: string): string => {
 		const m = /<a:latin typeface="([^"]+)"[^>]*\/>/.exec(inner);
 		return m ? `<a:latin typeface="${m[1]}"/><a:ea typeface="${m[1]}"/><a:cs typeface="${m[1]}"/>` : mk;
 	};
-	const s = xml.replace(/<a:(rPr|endParaRPr|defRPr)((?:\s+[-\w:]+="[^"]*")*)\s*>([\s\S]*?)<\/a:\1>/g, (_m, t: string, at: string, inner: string) => `<a:${t}${fixA(at)}>${strip(inner)}${pick(inner)}</a:${t}>`);
+	const s = xml.replace(/<a:(rPr|endParaRPr|defRPr)((?:\s+[-\w:]+="[^"]*")*)\s*>([\s\S]*?)<\/a:\1>/g, (_m, t: string, at: string, inner: string) => `<a:${t}${fixA(at)}>${place(inner)}</a:${t}>`);
 	return s.replace(/<a:(rPr|endParaRPr|defRPr)((?:\s+[-\w:]+="[^"]*")*)\s*\/>/g, (_m, t: string, at: string) => `<a:${t}${fixA(at)}>${mk}</a:${t}>`);
 }
 
