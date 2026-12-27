@@ -131,7 +131,7 @@ export function attachPageJson(ed: EditorInstance): void {
 	const name = h(doc, "span", { cls: "dje-json-name", role: "page-json-name" });
 	const close = h(doc, "button", { cls: "dje-json-close", role: "page-json-close", sign: "×", attrs: { type: "button", title: ed.t("關閉") } });
 	const head = h(doc, "div", { cls: "dje-json-head" }, [h(doc, "b", { text: ed.t("本頁 JSON") }), name, close]);
-	const area = h(doc, "textarea", { cls: "dje-json-area", role: "page-json-area", attrs: { spellcheck: "false" } });
+	const area = h(doc, "textarea", { cls: "dje-json-area", role: "page-json-area", attrs: { spellcheck: "false", "aria-label": ed.t("本頁 JSON") } });
 	const raw = btn("page-json-copy-raw", "複製（含 base64）", "dje-json-btn", "不遮罩圖片，複製含完整 base64 的本頁 JSON。給能讀 deck JSON 的外部工具用——@asset 佔位只有本簡報自己還原得回來");
 	const foot = h(doc, "div", { cls: "dje-json-foot" }, [btn("page-json-refresh", "重新讀取"), btn("page-json-copy", "複製"), raw, btn("page-json-apply", "套用本頁", "dje-json-btn dje-json-primary")]);
 	const panel = h(doc, "div", { cls: "dje-json-panel", role: "page-json-panel", attrs: { hidden: "" } }, [head, area, foot]);

@@ -24,6 +24,15 @@ export function h<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, 
 	return node;
 }
 
+/** Names the boxes and lists beside a written label after it, unless they already say what they are: the label is
+ *  text next to them, which a screen reader does not tie to them. */
+export function nameBoxes(nodes: readonly Node[], name: string): void {
+	for (const node of nodes as readonly HTMLElement[]) {
+		if (!/^(INPUT|SELECT)$/.test(node.nodeName) || node.getAttribute("type") === "checkbox") continue;
+		if (!node.getAttribute("title") && !node.getAttribute("aria-label")) node.setAttribute("aria-label", name);
+	}
+}
+
 /** A button face that is only a sign (×, ↶, ◉) is hidden from screen readers, so that they read the button's title
  *  and not the sign (K62). It takes no pointer events (editor.css): a press still lands on the button. */
 export function setSign(doc: Document, node: HTMLElement, sign: string): void {

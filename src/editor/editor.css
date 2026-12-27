@@ -1391,6 +1391,8 @@
   cursor: pointer;
 }
 .deckjson-editor .dje-json-area {
+  /* its name is for screen readers: a tooltip would cover the text being read */
+  --no-tooltip: true;
   box-sizing: border-box;
   display: block;
   width: 100%;

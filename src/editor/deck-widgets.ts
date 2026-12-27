@@ -2,7 +2,7 @@
  * builds a node with the `data-role` the comparison harness looks for, and translates its own text.
  * Nothing here knows what a control does: deck-actions.ts handles the events for the whole dialog. */
 import type { Deck } from "../core/model/types";
-import { h } from "./dom";
+import { h, nameBoxes } from "./dom";
 import type { Translate } from "./i18n";
 import type { EditorInstance } from "./instance";
 
@@ -20,7 +20,10 @@ export function sec(c: Ctx, id: string, title: string, kids: readonly Node[]): H
 	return h(c.d, "div", { cls: "dje-ds-sec", attrs: { "data-sec": id } }, [h(c.d, "div", { cls: "dje-ds-title", text: c.t(title) }), ...kids]);
 }
 
-export const row = (c: Ctx, label: string | null, ...kids: Node[]): HTMLElement => h(c.d, "div", { cls: "dje-prop-row" }, [...(label === null ? [] : [h(c.d, "label", { text: c.t(label) })]), ...kids]);
+export function row(c: Ctx, label: string | null, ...kids: Node[]): HTMLElement {
+	if (label !== null) nameBoxes(kids, c.t(label));
+	return h(c.d, "div", { cls: "dje-prop-row" }, [...(label === null ? [] : [h(c.d, "label", { text: c.t(label) })]), ...kids]);
+}
 
 export const note = (c: Ctx, text: string): HTMLElement => h(c.d, "div", { cls: "dje-prop-row" }, [h(c.d, "span", { cls: "dje-prop-unit", text })]);
 
