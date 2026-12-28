@@ -38,6 +38,18 @@ const KEYS = ["xAxis", "yAxis", "grid", "legend", "series", "dataset", "dataZoom
 /* Options that hold several versions of the chart: which one is drawn depends on the size, or changes. */
 const VERSIONS = ["baseOption", "options", "media", "timeline"];
 
+/** Disposes a chart. One that ECharts could not finish drawing can fail at that too, before its timer is stopped:
+ *  the drawing surface below it is disposed then. Nothing of this is an error of the export. */
+function discard(inst: ReturnType<typeof init>): void {
+	for (const end of [() => inst.dispose(), () => inst.getZr().dispose()]) {
+		try {
+			return end();
+		} catch {
+			// The next one
+		}
+	}
+}
+
 /** The interval and the range of the axis on the canvas, or null when it has no fixed interval there (a logarithmic
  *  or time axis) or ECharts rejects the option. The interval of a value axis does not depend on the size. */
 function ask(op: Rec, key: Key): { step: number; range: Range } | null {
@@ -55,7 +67,7 @@ function ask(op: Rec, key: Key): { step: number; range: Range } | null {
 	} catch {
 		return null;
 	} finally {
-		inst?.dispose();
+		if (inst) discard(inst);
 	}
 }
 
