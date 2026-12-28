@@ -28,6 +28,8 @@ interface Scale {
 	readonly type: string;
 	getInterval(): number;
 	getExtent(): [number, number];
+	getTicks(): { value: number }[];
+	isBlank(): boolean;
 }
 interface Model {
 	getComponent(key: string, index: number): { axis?: { scale: Scale } } | undefined;
@@ -78,9 +80,15 @@ const ask = (op: Rec, key: Key): { step: number; range: Range } | null =>
 		return scale && step !== undefined ? { step, range: scale.getExtent() } : null;
 	});
 
-/** The ends of all axes of this kind on the canvas, to be compared with those of another option. */
+/** What all axes of this kind have on the canvas, to be compared with those of another option: the ends, the ticks
+ *  (from -10 to 30 they can be 5 or 10 apart), and whether there is any value, as an axis without one is not drawn. */
 export const valueRanges = (op: Rec, key: Key): string | null =>
-	onCanvas(op, (model) => JSON.stringify((Array.isArray(op[key]) ? (op[key] as unknown[]) : [0]).map((_ax, i) => model.getComponent(key, i)?.axis?.scale.getExtent())));
+	onCanvas(op, (model) =>
+		JSON.stringify((Array.isArray(op[key]) ? (op[key] as unknown[]) : [0]).map((_ax, i) => {
+			const scale = model.getComponent(key, i)?.axis?.scale;
+			return scale && [scale.getExtent(), scale.getTicks().map((t) => t.value), scale.isBlank()];
+		})),
+	);
 
 const numbers = (list: readonly unknown[]): number[] => list.filter((v) => typeof v === "number");
 

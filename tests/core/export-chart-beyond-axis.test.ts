@@ -191,7 +191,59 @@ describe("the list of lost settings names data beyond the axis when the canvas s
 		expect(lost(option)).not.toContain("extraData");
 	});
 
+	it("O1 on it: the curve of a smooth line depends on the next point, also without room at the ends", () => {
+		const option = flat([line([1, 2, 3, 0], { smooth: true })], { boundaryGap: false });
+		expect(svgOf(option)).not.toBe(svgOf(without(option)));
+		expect(lost(option)).toContain("extraData");
+	});
+
+	it.each<[string, Rec]>([
+		["a background behind every bar", flat([bar([1, 2, 3, 2], { showBackground: true })])],
+		["a mark at the average of all data", flat([bar([1, 2, 3, 1], { markLine: { data: [{ type: "average" }] } })])],
+		["steps run on to an empty point", flat([line([1, 2, 3, null], { step: "end" })])],
+		["a line across a gap at the end, without room", flat([line([1, 3, null, 2], { connectNulls: true })], { boundaryGap: false })],
+		["a gradient spans the whole line", flat([area([1, 2, 2, 3], { areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: "#ff0000" }, { offset: 1, color: "#0000ff" }] } } })], { boundaryGap: false }, { min: 0, max: 5 })],
+		["the ends of the axis stay, its ticks do not", flat([bar([-7, 1, 27, 29])])],
+		["the only value of the chart", flat([bar([null, null, null, true])])],
+		["bars that need 1 px each on a crowded axis", { ...flat(Array.from({ length: 9 }, () => bar(new Array<number>(81).fill(2)))), xAxis: { type: "category", data: Array.from({ length: 80 }, (_x, i) => `n${i}`) } }],
+	])("O1 on it: %s", (_what, option) => {
+		expect(svgOf(option)).not.toBe(svgOf(without(option)));
+		expect(lost(option)).toContain("extraData");
+	});
+
+	it.each<[string, Rec]>([
+		["stacked columns", flat([bar([1, 2, 3, 2], { stack: "s" }), bar([1, 2, 3, 2], { stack: "s" })])],
+		["columns side by side", flat([bar([1, 2, 3, 2], { name: "x" }), bar([1, 2, 3, 2, 1], { name: "y" })], { axisLabel: { rotate: 30 } }, { name: "kg" })],
+		["one series with a width in percent", flat([bar([1, 2, 3, 2], { barWidth: "60%", itemStyle: { color: "#ff0000" }, label: { show: true } })])],
+		["settings that are off", flat([bar([1, 2, 3, 2], { realtimeSort: false, showBackground: false, barGap: null })], { max: null })],
+	])("O1 not on it: %s", (_what, option) => {
+		expect(svgOf(option)).toBe(svgOf(without(option)));
+		expect(lost(option)).not.toContain("extraData");
+	});
+
 	it("not on it: without categories the canvas has a place for all data, and so has the chart", () => {
 		expect(lost({ ...flat([line([1, 2, 3, 400])]), xAxis: { type: "category", data: [] } })).not.toContain("extraData");
 	});
+});
+
+/** The data beyond the categories that the canvas has an element for. */
+const beyond = (o: Rec): number[] => {
+	const c = init(null, null, { renderer: "svg", ssr: true, width: 480, height: 320 });
+	try { c.setOption({ ...structuredClone(o), animation: false }); return [...new Set([...c.renderToSVGString().matchAll(/ecmeta_data_index="(\d+)"/g)].map((m) => Number(m[1])))].filter((i) => i >= 3); } finally { c.dispose(); }
+};
+const threeNames = (more: Rec = {}): Rec => ({ type: "category", data: ["a", "b", "c"], ...more });
+it.each<[string, Rec]>([
+	["columns, max 5", { xAxis: threeNames({ max: 5 }), yAxis: {}, series: [{ type: "bar", data: [1, 2, 3, 2, 1, 2] }] }],
+	["columns, max dataMax", { xAxis: threeNames({ max: "dataMax" }), yAxis: {}, series: [{ type: "bar", data: [1, 2, 3, 2, 1, 2] }] }],
+	["bars lying down, max 5", { yAxis: threeNames({ max: 5 }), xAxis: {}, series: [{ type: "bar", data: [1, 2, 3, 2, 1, 2] }] }],
+	["a line, max 5, no room at the ends", { xAxis: threeNames({ max: 5, boundaryGap: false }), yAxis: {}, series: [{ type: "line", showAllSymbol: true, data: [1, 2, 3, 2, 1, 2] }] }],
+	["sorted bars", { xAxis: threeNames(), yAxis: {}, series: [{ type: "bar", realtimeSort: true, data: [1, 2, 3, 2] }] }],
+	["bars moved apart reach over the edge", { xAxis: threeNames(), yAxis: {}, series: [{ type: "bar", barGap: "200%", barWidth: "50%", data: [1, 2, 3, 2] }, { type: "bar", barWidth: "50%", data: [2, 2, 3, 2] }] }],
+])("O1 what the canvas draws is in the chart or on the list: %s", async (_what, option) => {
+	expect(beyond(option).length).toBeGreaterThan(0);
+	const m = nativeMap(option, exportLabelsFor("en"));
+	if (!m.ok) throw new Error(m.reason);
+	const { problems } = await exportZip(deckOf([page("p1", [chart("c", option, { native: true })])]));
+	const [had, kept] = [((option.series as Rec[])[0]?.data as unknown[]).length, m.data[0]?.values.length];
+	expect(kept === had || m.drop.includes("extraData") || problems.length > 0, `kept ${String(kept)} of ${had}, list: [${m.drop.join()}], problems: ${problems.length}`).toBe(true);
 });
