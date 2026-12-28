@@ -1,6 +1,7 @@
 /* Chart data checks. The chart option is an ECharts option and is handed to ECharts unchanged,
  * except for the repairs below. Map registration with ECharts belongs to drawing; here only the
  * data is checked. */
+import { dataNumber } from "./option-number";
 import { hasOwn, isObj, isRec, own, setOwn, str, type Rec } from "./util";
 
 /** Problems found while normalizing; the caller decides whether and how to show them. */
@@ -155,7 +156,7 @@ function isCategoryAxis(ax: unknown): boolean {
 }
 
 /** A coordinate as a number. A name or a date is none: the axes of a native scatter chart only know numbers. */
-const coordinate = (v: unknown): number | null => ((typeof v === "number" || (typeof v === "string" && v.trim() !== "")) && isFinite(Number(v)) ? Number(v) : null);
+const coordinate = (v: unknown): number | null => (typeof v === "string" && v.trim() === "" ? null : dataNumber(v));
 
 /** x and y of an entry of a scatter series, null for what is missing. Without an x there is no y either:
  *  PowerPoint would put such a point at its number in the list. */

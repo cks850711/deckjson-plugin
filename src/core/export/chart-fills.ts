@@ -2,6 +2,7 @@
  * one opacity and one border for a whole chart, and for the border it only takes a width it fixes itself, so both
  * are written into the finished chart part. */
 import { px2emu } from "../model/constants";
+import { lineWidth, settingNumber } from "../model/option-number";
 import { isObj, own, type Rec } from "../model/util";
 
 interface Border {
@@ -27,7 +28,7 @@ const DASH: Readonly<Record<string, string>> = { dashed: "dash", dotted: "dot" }
 /* The canvas draws a border only when it has a color; it is 1 px wide unless the option says otherwise. */
 function borderOf(style: Rec, hex: Hex): Border | null {
 	const color = hex(style.borderColor);
-	const px = typeof style.borderWidth === "number" ? style.borderWidth : 1;
+	const px = lineWidth(style.borderWidth, 1, 96 / 72);
 	return color && px > 0 ? { color, px, dash: own(DASH, style.borderType) ?? "solid" } : null;
 }
 
@@ -36,7 +37,7 @@ export const barFill = (s: Rec, hex: Hex): SeriesFill => ({ area: null, border: 
 /** ECharts fills an area with an opacity of 0.7 unless the option says otherwise. */
 export function areaFill(s: Rec, hex: Hex): SeriesFill {
 	const { color, opacity } = rec(s.areaStyle);
-	return { area: { color: hex(color), opacity: typeof opacity === "number" ? Math.max(0, Math.min(1, opacity)) : 0.7 }, border: null, slices: null };
+	return { area: { color: hex(color), opacity: Math.max(0, Math.min(1, settingNumber(opacity) ?? 0.7)) }, border: null, slices: null };
 }
 
 /** A slice takes from the series what it does not set itself. */

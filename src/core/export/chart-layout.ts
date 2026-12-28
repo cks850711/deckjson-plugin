@@ -10,6 +10,7 @@
  * side; they decide how much room a part gets, never whether two parts overlap. */
 import { pt2px } from "../model/constants";
 import { seriesList } from "../model/chart";
+import { degrees, fontPoints, settingNumber } from "../model/option-number";
 import { isObj, text, type Rec } from "../model/util";
 import type { Opts } from "./runs";
 
@@ -63,7 +64,7 @@ const gap = (total: number): number => Math.min(4, total * 0.02);
 const MOST = { title: 0.3, legend: 0.25, legendWide: 0.4, name: 0.12, nameWide: 0.25, edge: 0.05 };
 
 const rec = (v: unknown): Rec => (isObj(v) ? v : {});
-const px = (pt: unknown, or: number): number => pt2px(Number(pt) > 0 ? Number(pt) : or);
+const px = (pt: unknown, or: number): number => pt2px(fontPoints(pt) ?? or);
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(Math.max(lo, hi), v));
 
 /** Width of one line of text in ems, on the wide side. */
@@ -79,9 +80,9 @@ type Side = "t" | "b" | "l" | "r";
 
 /** A position of the option (`top`, `left`, ...) in pixels: a number, or a percentage. Null for a word or nothing. */
 function offset(v: unknown, total: number): number | null {
-	if (typeof v === "number" && isFinite(v)) return v;
-	const p = typeof v === "string" ? /^\s*(-?[\d.]+)(%?)\s*$/.exec(v) : null;
-	return p ? (Number(p[1]) * (p[2] ? total : 100)) / 100 : null;
+	const share = typeof v === "string" ? /^(.*)%\s*$/.exec(v) : null;
+	const n = settingNumber(share ? share[1] : v);
+	return n === undefined ? null : share ? (n * total) / 100 : n;
 }
 
 const given = (v: unknown): boolean => v !== undefined && v !== null && v !== "auto";
@@ -200,7 +201,7 @@ function axisName(f: Free, ax: Rec, index: 0 | 1, upright: boolean, size: number
 	if (!name) return null;
 	const loc = ax.nameLocation;
 	const at = middle(loc) ? "middle" : (loc === "start") === (ax.inverse === true) ? "high" : "low";
-	const set = typeof ax.nameRotate === "number" && isFinite(ax.nameRotate) ? ax.nameRotate : null;
+	const set = degrees(ax.nameRotate);
 	// Degrees run the other way in the file. A name in the middle runs along its axis, one at an end does not
 	const turn = -(set ?? (at === "middle" && upright ? 90 : 0)) || 0;
 	const a = (Math.abs(turn) * Math.PI) / 180;
@@ -245,7 +246,10 @@ function labelRoom(input: LayoutInput, xAx: Rec, yAx: Rec, flat: boolean): Label
  *  size, at least 0.14 for the padding of the title's own box. */
 function gridArea({ w, h, option, opts }: LayoutInput): Place {
 	const g = rec(rec(option).grid);
-	const fr = (v: unknown, tot: number, d: number): number => (typeof v === "number" ? Math.max(0, Math.min(0.4, v / tot)) : d);
+	const fr = (v: unknown, tot: number, d: number): number => {
+		const n = settingNumber(v);
+		return n === undefined ? d : Math.max(0, Math.min(0.4, n / tot));
+	};
 	const L = fr(g.left, w, 0.06);
 	const R = fr(g.right, w, 0.04);
 	const T = fr(g.top, h, opts.showTitle ? Math.min(0.35, Math.max(0.14, (pt2px(Number(opts.titleFontSize) || 14) * 2.4) / h)) : 0.08);

@@ -7,6 +7,7 @@ export const EN_CHARTLOSS: LanguagePack = {
 	"標示線、標示區域與標示點": "Marker lines, areas and points",
 	"資料標籤的自訂文字": "Custom text of data labels",
 	"各系列、各點不同的標籤位置": "Label positions that differ by series or point",
+	"放在堆疊長條外側的標籤（會移到長條內）": "Labels outside stacked bars (they move inside)",
 	"扇形標籤上的名稱與百分比": "Names and percentages on the slices",
 	"單一長條或資料點自己的顏色": "Colors of single bars or points",
 	"線和資料點各自的顏色": "Separate colors for line and points",

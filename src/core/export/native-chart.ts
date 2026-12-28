@@ -4,6 +4,7 @@
  * exports as native. Reasons and dropped settings are codes; the UI words for them belong to the
  * language packs. */
 import { seriesList } from "../model/chart";
+import { axisStep, dataNumber, degrees, fontPoints, lineWidth, settingNumber } from "../model/option-number";
 import { isObj, own, str, type Rec } from "../model/util";
 import { valueAxisExtras, type AxisExtras, type ChartExtras } from "./chart-axes";
 import { areaFill, barFill, pieFill } from "./chart-fills";
@@ -48,7 +49,7 @@ export function nvHex(c: unknown): string | null {
 
 const nvNum = (v: unknown): unknown => (isObj(v) ? (Array.isArray(v) ? (v as unknown[])[1] : v.value) : v);
 /** A value of the chart: null where the canvas draws nothing. */
-const pointValue = (v: unknown): unknown => (isBlank(nvNum(v)) ? null : nvNum(v));
+const pointValue = (v: unknown): number | null => dataNumber(nvNum(v));
 
 /* One series has one color in OOXML, while ECharts has a line color and an item color. The item
    color wins (legend and labels follow it); the line color is the fallback, so a line chart that
@@ -57,7 +58,8 @@ const serColor = (s: Rec): string | null => nvHex(rec(s.itemStyle).color) || nvH
 
 /* What ECharts draws when the option says nothing. A width on the canvas is a length in px, 96 of which are 72 pt. */
 const [GRID_COLOR, AXIS_COLOR] = ["E0E6F1", "6E7079"];
-const linePt = (width: unknown): number => (typeof width === "number" ? width : 1) * 0.75;
+const PT_PER_PX = 0.75;
+const linePt = (width: unknown): number => lineWidth(width, 1, 1 / PT_PER_PX) * PT_PER_PX;
 
 /** The major grid lines of an axis; those of a category axis are off unless they are switched on. */
 function gridLine(ax: Rec, on: boolean): Opts {
@@ -71,23 +73,28 @@ function gridLine(ax: Rec, on: boolean): Opts {
 }
 
 const LABEL_POS: Readonly<Record<string, string>> = { top: "t", inside: "ctr", insideTop: "inEnd", insideBottom: "inBase", outside: "outEnd", center: "ctr" };
+type PlaceOf = (position: unknown) => string | undefined;
+/** The place of a label for a position of the option. Stacked bars may not have theirs outside: [MS-OI29500] on
+ *  dLblPos allows ctr, inEnd and inBase there, and the library lets outEnd through. */
+const placeIn = (stackedBars: boolean): PlaceOf => (p) => (stackedBars && p === "outside" ? "inEnd" : own(LABEL_POS, p));
 const TITLE_ALIGN: Readonly<Record<string, string>> = { left: "left", center: "center", right: "right" };
 
 function titleOpts(op: Rec): Opts {
 	const ti = isObj(op.title) && !Array.isArray(op.title) ? op.title : null;
 	if (!ti || !ti.text) return { showTitle: false };
 	const ts = rec(ti.textStyle);
+	const size = fontPoints(ts.fontSize);
 	return {
 		showTitle: true,
 		title: str(ti.text),
 		titleAlign: own(TITLE_ALIGN, ti.left) || "center",
 		...(nvHex(ts.color) ? { titleColor: nvHex(ts.color) } : {}),
-		...(ts.fontSize ? { titleFontSize: ts.fontSize } : {}),
+		...(size ? { titleFontSize: size } : {}),
 	};
 }
 
 /* Everything that can be fixed is fixed: fonts and colors are not left to the target theme. */
-function commonOpts(op: Rec, ss: Rec[]): Opts {
+function commonOpts(op: Rec, ss: Rec[], placeOf: PlaceOf): Opts {
 	const flat = !isCat(op.xAxis) && isCat(op.yAxis);
 	const lg = legendOf(op);
 	const legendOn = isObj(op.legend) && lg.show !== false;
@@ -98,11 +105,11 @@ function commonOpts(op: Rec, ss: Rec[]): Opts {
 		legendPos: legendSide(lg),
 		chartColors: ss.map((s, i) => serColor(s) || CHART_PAL[i % CHART_PAL.length]),
 		showValue: ss.some((s) => isObj(s.label) && s.label.show),
-		dataLabelFontSize: lb0.fontSize,
+		dataLabelFontSize: fontPoints(lb0.fontSize),
 		dataLabelColor: nvHex(lb0.color) || undefined,
-		dataLabelPosition: own(LABEL_POS, lb0.position) || undefined,
+		dataLabelPosition: placeOf(lb0.position),
 		// Written even when it is not set: the room for the legend and the axis names is computed from their size
-		legendFontSize: lts.fontSize || TEXT_PT,
+		legendFontSize: fontPoints(lts.fontSize) ?? TEXT_PT,
 		legendColor: nvHex(lts.color) || undefined,
 		...(typeof op.backgroundColor === "string" && nvHex(op.backgroundColor) ? { chartArea: { fill: { color: nvHex(op.backgroundColor) } } } : {}),
 		...titleOpts(op),
@@ -117,6 +124,7 @@ function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[
 	const d = raw.map((v, i) => ({ name: (isObj(v) && v.name) || labels.item(i + 1), value: pointValue(v) }));
 	const r = s0.radius;
 	const inner = Array.isArray(r) ? parseFloat(String(r[0])) : 0;
+	const start = settingNumber(s0.startAngle);
 	return {
 		ok: true,
 		drop,
@@ -126,7 +134,8 @@ function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[
 		data: [{ name: s0.name || labels.series(1), labels: d.map((x) => x.name), values: d.map((x) => x.value) }],
 		opts: {
 			...common,
-			...(typeof s0.startAngle === "number" ? { firstSliceAng: (360 - s0.startAngle + 90) % 360 } : {}),
+			// The format takes 0 to 360 only
+			...(start === undefined ? {} : { firstSliceAng: (((90 - start) % 360) + 360) % 360 }),
 			// Pie colors are per item, not per series
 			chartColors: d.map((_x, i) => nvHex(rec(rec(raw[i]).itemStyle).color) || CHART_PAL[i % CHART_PAL.length]),
 			...(inner > 0 ? { holeSize: Math.max(10, Math.min(90, Math.round(inner))) } : {}),
@@ -141,7 +150,7 @@ const reporter = (drop: LossCode[]): Report => (code) => {
 
 /** The extras of a value axis; what they cannot hold goes on the list of lost settings. */
 const valueAxis = (axis: unknown, step: unknown, drop: LossCode[]): AxisExtras =>
-	valueAxisExtras(axis, typeof step === "number" && step > 0 ? step : null, nvHex, reporter(drop));
+	valueAxisExtras(axis, axisStep(step) ?? null, nvHex, reporter(drop));
 
 function scatterChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[]): NativeMapResult {
 	const { x, ys, spans } = scatterRows(ss);
@@ -160,7 +169,6 @@ function scatterChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, dr
 
 /** Both axes of a scatter chart are value axes; the library calls the x axis the category axis here too. */
 function scatterAxisOpts(x: Rec, y: Rec): Opts {
-	const numeric = (v: unknown): number | undefined => (typeof v === "number" ? v : undefined);
 	return {
 		// No line from point to point
 		lineSize: 0,
@@ -168,12 +176,12 @@ function scatterAxisOpts(x: Rec, y: Rec): Opts {
 		valGridLine: gridLine(y, true),
 		...axisNameOpts(x, y),
 		...axisStyleOpts(x, y),
-		catAxisMinVal: numeric(x.min),
-		valAxisMinVal: numeric(y.min),
-		catAxisMaxVal: numeric(x.max),
-		valAxisMaxVal: numeric(y.max),
-		catAxisMajorUnit: numeric(x.interval),
-		valAxisMajorUnit: numeric(y.interval),
+		catAxisMinVal: settingNumber(x.min),
+		valAxisMinVal: settingNumber(y.min),
+		catAxisMaxVal: settingNumber(x.max),
+		valAxisMaxVal: settingNumber(y.max),
+		catAxisMajorUnit: axisStep(x.interval),
+		valAxisMajorUnit: axisStep(y.interval),
 		catAxisOrientation: x.inverse ? "maxMin" : undefined,
 		valAxisOrientation: y.inverse ? "maxMin" : undefined,
 	};
@@ -188,8 +196,8 @@ function axisNameOpts(catAx: Rec, valAx: Rec): Opts {
 		showCatAxisTitle: !!catAx.name,
 		valAxisTitle: valAx.name || undefined,
 		showValAxisTitle: !!valAx.name,
-		catAxisTitleFontSize: cn.fontSize || TEXT_PT,
-		valAxisTitleFontSize: vn.fontSize || TEXT_PT,
+		catAxisTitleFontSize: fontPoints(cn.fontSize) ?? TEXT_PT,
+		valAxisTitleFontSize: fontPoints(vn.fontSize) ?? TEXT_PT,
 		catAxisTitleColor: nvHex(cn.color) || undefined,
 		valAxisTitleColor: nvHex(vn.color) || undefined,
 	};
@@ -206,8 +214,9 @@ export function nativeMap(op: unknown, labels: ExportLabels): NativeMapResult {
 	const bad = ss.find((s) => own(UNSUPPORTED, s.type));
 	if (bad) return { ok: false, reason: "unsupported", seriesType: String(bad.type) };
 	if (ss.some((s) => s.type !== s0.type)) return { ok: false, reason: "mixedTypes" };
-	const drop = lostSettings(op, ss, nvHex, (p) => own(LABEL_POS, p));
-	const common = commonOpts(op, ss);
+	const placeOf = placeIn(s0.type === "bar" && ss.some((s) => s.stack));
+	const drop = lostSettings(op, ss, nvHex, placeOf);
+	const common = commonOpts(op, ss, placeOf);
 	if (s0.type === "pie") return pieChart(ss, common, labels, drop);
 	if (s0.type === "scatter") return scatterChart(op, ss, common, labels, drop);
 	return categoryChart(op, ss, common, labels, drop);
@@ -228,7 +237,8 @@ function categoryChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, d
 	const data = ss.map((s, i) => ({
 		name: s.name || labels.series(i + 1),
 		labels: cats,
-		values: (Array.isArray(s.data) ? (s.data as unknown[]) : []).map(pointValue).map((v) => (isFinite(v as number) ? v : 0)),
+		// A text that is no number has always been 0 here, though the canvas leaves it out
+		values: (Array.isArray(s.data) ? (s.data as unknown[]) : []).map((v) => pointValue(v) ?? (isBlank(nvNum(v)) ? null : 0)),
 	}));
 	const displayBlanksAs = blanksAs(type, ss, data.map((d) => d.values), reporter(drop));
 	const lineSeries = type === "line" ? ss.map(lineStyle) : null;
@@ -242,11 +252,10 @@ function categoryChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, d
    for them; chart-xml.ts patches each series). ECharts: smooth is true or a number above 0, symbols
    are off with symbol "none" or showSymbol false, and the line is 2 wide unless it says otherwise. */
 function lineStyle(s: Rec): LineSeriesStyle {
-	const w = rec(s.lineStyle).width;
 	return {
 		smooth: s.smooth === true || (typeof s.smooth === "number" && s.smooth > 0),
 		marker: s.symbol !== "none" && s.showSymbol !== false,
-		width: typeof w === "number" && isFinite(w) && w >= 0 ? w : 2,
+		width: lineWidth(rec(s.lineStyle).width, 2),
 	};
 }
 
@@ -261,11 +270,11 @@ function axisStyleOpts(catAx: Rec, valAx: Rec): Opts {
 		catAxisMajorTickMark: isObj(catAx.axisTick) && catAx.axisTick.show === false ? "none" : "out",
 		valAxisMajorTickMark: isObj(valAx.axisTick) && valAx.axisTick.show === false ? "none" : "out",
 		catAxisLabelPos: cl.show === false && isObj(catAx.axisLabel) ? "none" : undefined,
-		catAxisLabelFontSize: cl.fontSize,
-		valAxisLabelFontSize: vl.fontSize,
+		catAxisLabelFontSize: fontPoints(cl.fontSize),
+		valAxisLabelFontSize: fontPoints(vl.fontSize),
 		catAxisLabelColor: nvHex(cl.color) || undefined,
 		valAxisLabelColor: nvHex(vl.color) || undefined,
-		catAxisLabelRotate: cl.rotate,
+		catAxisLabelRotate: degrees(cl.rotate),
 		catAxisLineColor: nvHex(cls.color) ?? AXIS_COLOR,
 		valAxisLineColor: nvHex(vls.color) ?? AXIS_COLOR,
 		catAxisLineSize: linePt(cls.width),
@@ -275,7 +284,6 @@ function axisStyleOpts(catAx: Rec, valAx: Rec): Opts {
 
 function axisOpts(type: string, stacked: boolean, yCat: boolean, ss: Rec[], catAx: Rec, valAx: Rec, lines: readonly LineSeriesStyle[] | null): Opts {
 	const s0 = rec(ss[0]);
-	const lw = rec(s0.lineStyle).width;
 	return {
 		barDir: type === "bar" ? (yCat ? "bar" : "col") : undefined,
 		/* Area charts need a value too: the library writes <c:grouping> for areaChart only when it is
@@ -289,17 +297,17 @@ function axisOpts(type: string, stacked: boolean, yCat: boolean, ss: Rec[], catA
 		barGapWidthPct: type === "bar" && s0.barWidth ? Math.max(0, Math.min(500, Math.round(100 / (parseFloat(str(s0.barWidth)) / 100) - 100))) : undefined,
 		...axisNameOpts(catAx, valAx),
 		...axisStyleOpts(catAx, valAx),
-		valAxisMajorUnit: typeof valAx.interval === "number" ? valAx.interval : undefined,
+		valAxisMajorUnit: axisStep(valAx.interval),
 		valAxisOrientation: valAx.inverse ? "maxMin" : undefined,
 		...(lines
 			? // Chart-wide values for a line chart: the first visible width, so the library writes a normal
 				// line element that the per-series patch can adjust (it writes "no line" for a chart-wide 0)
 				{ lineSize: lines.find((l) => l.width > 0)?.width ?? 0, lineDataSymbol: lines.some((l) => l.marker) ? "circle" : "none" }
 			: type !== "bar"
-				? { lineSize: lw !== null && lw !== undefined ? lw : 2, lineDataSymbol: s0.symbol === "none" ? "none" : "circle" }
+				? { lineSize: lineWidth(rec(s0.lineStyle).width, 2), lineDataSymbol: s0.symbol === "none" ? "none" : "circle" }
 				: {}),
 		// Axis range: locked only when the option sets it, otherwise PowerPoint scales it
-		valAxisMinVal: typeof valAx.min === "number" ? valAx.min : undefined,
-		valAxisMaxVal: typeof valAx.max === "number" ? valAx.max : undefined,
+		valAxisMinVal: settingNumber(valAx.min),
+		valAxisMaxVal: settingNumber(valAx.max),
 	};
 }

@@ -1,6 +1,7 @@
 /* Data labels of native charts (X13). The export library has one switch, size and color for the labels of all
  * series and nothing for a single point, so what each series and point sets is written into the finished chart
  * part. Fonts keep the mark of chart-fonts.ts and are settled there afterwards. */
+import { fontPoints } from "../model/option-number";
 import { isObj, type Rec } from "../model/util";
 import { ownFace, pointFace } from "./chart-fonts";
 import type { LossCode } from "./chart-losses";
@@ -30,7 +31,7 @@ const COLOR = "000000";
 
 const styleOf = (label: Rec, hex: (c: unknown) => string | null): LabelStyle => ({
 	show: !!label.show,
-	size: Number(label.fontSize) > 0 ? Number(label.fontSize) : SIZE,
+	size: fontPoints(label.fontSize) ?? SIZE,
 	color: hex(label.color) ?? COLOR,
 });
 
@@ -50,18 +51,23 @@ export function seriesLabels(s: Rec, hex: (c: unknown) => string | null): Series
 	return { ...all, points };
 }
 
-/** What the labels lose: a text of their own, or a place other than the one written for the whole chart. */
+/** What the labels lose: a text of their own, a place other than the one written for the whole chart, or the one
+ *  outside, where the chart cannot have it (`placeOf` then names another). */
 export function lostLabelSettings(ss: readonly Rec[], placeOf: (position: unknown) => string | undefined): LossCode[] {
 	const lost = new Set<LossCode>();
 	const place = placeOf(rec(ss[0]?.label).position);
+	const check = (label: Rec): void => {
+		if (!label.show) return;
+		if (placeOf(label.position) !== place) lost.add("labelPosition");
+		if (label.position === "outside" && placeOf("outside") !== "outEnd") lost.add("labelOutside");
+	};
 	for (const s of ss) {
 		const base = rec(s.label);
-		if (base.show && placeOf(base.position) !== place) lost.add("labelPosition");
+		check(base);
 		for (const d of Array.isArray(s.data) ? (s.data as unknown[]) : []) {
 			if (!isObj(d) || Array.isArray(d) || !isObj(d.label)) continue;
-			const label: Rec = { ...base, ...d.label };
 			if (typeof d.label.formatter === "string") lost.add("labelFormatter");
-			if (label.show && placeOf(label.position) !== place) lost.add("labelPosition");
+			check({ ...base, ...d.label });
 		}
 	}
 	return [...lost];

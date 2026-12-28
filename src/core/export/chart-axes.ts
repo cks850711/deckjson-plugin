@@ -1,6 +1,7 @@
 /* Minor grid lines and hidden labels of the value axes of native charts (X12). The export library has no
  * option for the first, and none for the labels of a scatter chart, so both are read from the ECharts
  * option here and written into the axes of the finished chart part. */
+import { axisStep, lineWidth } from "../model/option-number";
 import { isObj, own, type Rec } from "../model/util";
 import type { SeriesFill } from "./chart-fills";
 import type { SeriesLabels } from "./chart-labels";
@@ -35,10 +36,10 @@ const PARTS = 5;
 function minorGrid(ax: Rec, step: number | null, hex: (c: unknown) => string | null, lost: Report): MinorGrid | null {
 	const minor = rec(ax.minorSplitLine);
 	const st = rec(minor.lineStyle);
-	const width = typeof st.width === "number" ? st.width : 1;
+	const width = lineWidth(st.width, 1);
 	if (!minor.show || ax.show === false || !(width > 0)) return null;
-	const n = rec(ax.minorTick).splitNumber;
-	const parts = typeof n === "number" && n > 0 && n < 100 ? n : PARTS;
+	const n = axisStep(rec(ax.minorTick).splitNumber);
+	const parts = n !== undefined && n < 100 ? n : PARTS;
 	/* Without a step PowerPoint picks the major unit, and a fifth of it for the minor one: a distance written
 	   here for a unit that is not known would put the minor lines out of step with the major ones. */
 	if (step === null && parts !== PARTS) lost("minorGridInterval");
@@ -46,7 +47,7 @@ function minorGrid(ax: Rec, step: number | null, hex: (c: unknown) => string | n
 		color: hex(st.color) ?? MINOR_COLOR,
 		width,
 		dash: own(DASH, st.type) ?? "solid",
-		unit: step === null ? null : Number((step / parts).toPrecision(12)),
+		unit: step === null ? null : (axisStep(Number((step / parts).toPrecision(12))) ?? null),
 	};
 }
 

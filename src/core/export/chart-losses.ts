@@ -1,12 +1,13 @@
 /* Which settings of an ECharts option a native chart cannot keep (X20). The side panel lists them, so a code belongs
  * here only when the option sets something the canvas shows and the exported chart does not; what differs in every
  * chart (the exact places PowerPoint picks, say) is no setting. A setting that starts to be written has to go. */
+import { settingNumber } from "../model/option-number";
 import { isObj, type Rec } from "../model/util";
 import { lostLabelSettings } from "./chart-labels";
 import { legendOf } from "./chart-layout";
 
 export type LossCode =
-	| "markLine" | "labelFormatter" | "labelPosition" | "pieLabel" | "pointColor" | "lineItemColor" | "gradient" | "colorForm" | "palette"
+	| "markLine" | "labelFormatter" | "labelPosition" | "labelOutside" | "pieLabel" | "pointColor" | "lineItemColor" | "gradient" | "colorForm" | "palette"
 	| "barRadius" | "barWidth" | "barGap" | "barBackground" | "opacity" | "shadow" | "roseType" | "visualMap" | "symbolShape" | "symbolSize"
 	| "lineStack" | "lineType" | "step" | "areaLine" | "areaMixed" | "areaGap" | "connectNulls" | "secondAxis" | "axisList" | "axisHidden"
 	| "axisPosition" | "axisType" | "axisFormatter" | "minorTick" | "minorGrid" | "minorGridInterval" | "hiddenValueLabels" | "titlePosition"
@@ -19,7 +20,7 @@ const rec = (v: unknown): Rec => (isObj(v) ? v : {});
 const list = (v: unknown): Rec[] => (Array.isArray(v) ? (v as unknown[]) : [v]).filter(isObj);
 const items = (s: Rec): Rec[] => (Array.isArray(s.data) ? (s.data as unknown[]).filter((d) => isObj(d) && !Array.isArray(d)) as Rec[] : []);
 const given = (v: unknown): boolean => v !== undefined && v !== null;
-const above = (v: unknown, min: number): boolean => typeof v === "number" && v > min;
+const above = (v: unknown, min: number): boolean => (settingNumber(v) ?? min) > min;
 
 /** A native chart takes plain colors; "inherit", "auto" and "transparent" are no colors to be lost. */
 function lostColor(c: unknown, hex: Hex, lost: Report): void {
@@ -66,7 +67,7 @@ function looks(s: Rec, hex: Hex, lost: Report): void {
 	for (const st of [...styles, rec(s.label), ...(s.type === "pie" ? items(s).map((d) => rec(d.itemStyle)) : [])]) lostColor(st.color, hex, lost);
 	if (styles.some((st) => above(st.shadowBlur, 0))) lost("shadow");
 	// The opacity of an area is kept
-	if (styles.some((st) => st !== rec(s.areaStyle) && typeof st.opacity === "number" && st.opacity < 1)) lost("opacity");
+	if (styles.some((st) => st !== rec(s.areaStyle) && (settingNumber(st.opacity) ?? 1) < 1)) lost("opacity");
 	const radius = rec(s.itemStyle).borderRadius;
 	if (Array.isArray(radius) ? (radius as unknown[]).some(Boolean) : radius) lost("barRadius");
 	const [a, b] = [hex(rec(s.itemStyle).color), hex(rec(s.lineStyle).color)];
