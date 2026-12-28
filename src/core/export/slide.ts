@@ -8,6 +8,7 @@ import { own } from "../model/util";
 import { patchChartAxes } from "./chart-axes";
 import { patchChartLabels } from "./chart-labels";
 import { patchChartLayout } from "./chart-layout";
+import { patchScatter } from "./chart-scatter";
 import { dropBlankPoints } from "./chart-values";
 import { patchChartSeries, patchSlideCharts } from "./chart-xml";
 import { isTextPath } from "./elements";
@@ -115,8 +116,8 @@ async function injectLinks(zip: JSZip, name: string, part: SlidePart, s: string,
 }
 
 /* (9) What the library cannot write into a native chart: per-series settings of line charts (chart-xml.ts),
-   settings of the axes (chart-axes.ts), labels per series and point (chart-labels.ts), empty points (chart-values.ts)
-   and the places of the legend and the axis names (chart-layout.ts). */
+   settings of the axes (chart-axes.ts), labels per series and point (chart-labels.ts), empty points (chart-values.ts),
+   the rows of each scatter series (chart-scatter.ts) and the places of the legend and the axis names (chart-layout.ts). */
 async function patchCharts(zip: JSZip, name: string, part: SlidePart, s: string, els: DeckElement[]): Promise<void> {
 	const page = part.isMst ? 0 : (part.pageIndex ?? 0) + 1;
 	const patches = new Map<string, (xml: string) => string>();
@@ -126,7 +127,8 @@ async function patchCharts(zip: JSZip, name: string, part: SlidePart, s: string,
 		const extras = part.pc.chartExtras?.get(`${page}:${el.id}`);
 		if (!lines && !extras) continue;
 		patches.set(el.id, (xml) => {
-			const out = patchChartAxes(patchChartSeries(xml, lines ?? []), extras?.axes ?? []);
+			const placed = extras?.rows === undefined ? xml : patchScatter(xml, extras.rows);
+			const out = patchChartAxes(patchChartSeries(placed, lines ?? []), extras?.axes ?? []);
 			return dropBlankPoints(patchChartLabels(extras?.layout ? patchChartLayout(out, extras.layout) : out, extras?.labels ?? []));
 		});
 	}

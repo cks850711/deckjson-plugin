@@ -154,6 +154,19 @@ function isCategoryAxis(ax: unknown): boolean {
 	return isObj(ax) && ax.type === "category" && Array.isArray(ax.data);
 }
 
+/** A coordinate as a number. A name or a date is none: the axes of a native scatter chart only know numbers. */
+const coordinate = (v: unknown): number | null => ((typeof v === "number" || (typeof v === "string" && v.trim() !== "")) && isFinite(Number(v)) ? Number(v) : null);
+
+/** x and y of an entry of a scatter series, null for what is missing. Without an x there is no y either:
+ *  PowerPoint would put such a point at its number in the list. */
+export function scatterPoint(d: unknown): [x: number | null, y: number | null] {
+	const v = isRec(d) ? d.value : d;
+	const x = Array.isArray(v) ? coordinate(v[0]) : null;
+	return [x, x === null ? null : coordinate((v as unknown[])[1])];
+}
+
+const hasScatterPoint = (s: Rec): boolean => Array.isArray(s.data) && (s.data as unknown[]).some((d) => scatterPoint(d)[1] !== null);
+
 /** Whether the option maps to a native PowerPoint chart. The `native` flag is kept only when it
  *  does, so a deck never carries a state that fails at export. Export builds the actual mapping on
  *  the same conditions. */
@@ -166,7 +179,7 @@ export function nativeChartOk(op: unknown): boolean {
 	if (ss.some((s) => own(NATIVE_UNSUPPORTED, s.type))) return false;
 	if (ss.some((s) => s.type !== t0)) return false;
 	if (t0 === "pie") return truthyLength(s0.data || []);
-	if (t0 === "scatter") return Array.isArray(s0.data) && (s0.data as unknown[]).some((p) => Array.isArray(p));
+	if (t0 === "scatter") return ss.some(hasScatterPoint);
 	if (!isCategoryAxis(op.xAxis) && !isCategoryAxis(op.yAxis)) return false;
 	return t0 === "bar" || t0 === "line";
 }

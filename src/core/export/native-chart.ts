@@ -9,6 +9,7 @@ import { valueAxisExtras, type AxisExtras, type ChartExtras } from "./chart-axes
 import { chartFontOpts } from "./chart-fonts";
 import { lostLabelSettings, seriesLabels } from "./chart-labels";
 import { legendOf, legendSide, TEXT_PT } from "./chart-layout";
+import { scatterRows } from "./chart-scatter";
 import { blanksAs, isBlank } from "./chart-values";
 import type { LineSeriesStyle } from "./chart-xml";
 import type { ExportLabels } from "./labels";
@@ -78,6 +79,12 @@ function droppedSettings(op: Rec, ss: Rec[]): string[] {
 		const a = nvHex(rec(s.itemStyle).color);
 		const b = nvHex(rec(s.lineStyle).color);
 		chk(a && b && a !== b, "lineItemColor");
+		if (s.type !== "scatter") continue;
+		// Every point is written as a circle of 6 pt, which is 8 px
+		for (const p of [s, ...(Array.isArray(s.data) ? (s.data as unknown[]).filter(isObj) : [])]) {
+			chk(p.symbol && p.symbol !== "circle", "symbolShape");
+			chk(p.symbolSize !== undefined && p.symbolSize !== null && p.symbolSize !== 8, "symbolSize");
+		}
 	}
 	for (const code of lostLabelSettings(ss, (p) => own(LABEL_POS, p))) chk(true, code);
 	chk(op.visualMap, "visualMap");
@@ -164,20 +171,39 @@ const valueAxis = (axis: unknown, step: unknown, drop: string[]): AxisExtras =>
 	valueAxisExtras(axis, typeof step === "number" && step > 0 ? step : null, nvHex, reporter(drop));
 
 function scatterChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, drop: string[]): NativeMapResult {
-	const pairs = (s: Rec): unknown[][] => (Array.isArray(s.data) ? (s.data as unknown[]).filter((p): p is unknown[] => Array.isArray(p)) : []);
-	const pts = pairs(rec(ss[0]));
-	if (!pts.length) return { ok: false, reason: "scatterData" };
-	// A point without an x is not drawn, so it gets no y either: PowerPoint would put it at its number in the list
-	const y = (p: unknown[]): unknown => (isBlank(p[0]) || isBlank(p[1]) ? null : p[1]);
+	const { x, ys, spans } = scatterRows(ss);
+	if (ys.every((y) => y.every(isBlank))) return { ok: false, reason: "scatterData" };
+	const [xAx, yAx] = [rec(op.xAxis), rec(op.yAxis)];
 	return {
 		ok: true,
 		drop,
 		lineSeries: null,
-		// The step of the major lines is not written for a scatter chart
-		extras: { axes: [valueAxis(op.xAxis, null, drop), valueAxis(op.yAxis, null, drop)], labels: ss.map((s) => seriesLabels(s, nvHex)) },
+		extras: { axes: [valueAxis(op.xAxis, xAx.interval, drop), valueAxis(op.yAxis, yAx.interval, drop)], labels: ss.map((s) => seriesLabels(s, nvHex)), rows: spans },
 		type: "scatter",
-		data: [{ name: "X", values: pts.map((p) => (isBlank(p[0]) ? null : p[0])) }, ...ss.map((s, i) => ({ name: s.name || labels.series(i + 1), values: pairs(s).map(y) }))],
-		opts: { ...common, ...axisNameOpts(rec(op.xAxis), rec(op.yAxis)) },
+		data: [{ name: "X", values: x }, ...ss.map((s, i) => ({ name: s.name || labels.series(i + 1), values: ys[i] ?? [] }))],
+		opts: { ...common, ...scatterAxisOpts(xAx, yAx) },
+	};
+}
+
+/** Both axes of a scatter chart are value axes; the library calls the x axis the category axis here too. */
+function scatterAxisOpts(x: Rec, y: Rec): Opts {
+	const numeric = (v: unknown): number | undefined => (typeof v === "number" ? v : undefined);
+	const grid = (ax: Rec): Opts | undefined => (rec(ax.splitLine).show === false ? { style: "none" } : gridLine(ax));
+	return {
+		// No line from point to point
+		lineSize: 0,
+		catGridLine: grid(x),
+		valGridLine: grid(y),
+		...axisNameOpts(x, y),
+		...axisStyleOpts(x, y),
+		catAxisMinVal: numeric(x.min),
+		valAxisMinVal: numeric(y.min),
+		catAxisMaxVal: numeric(x.max),
+		valAxisMaxVal: numeric(y.max),
+		catAxisMajorUnit: numeric(x.interval),
+		valAxisMajorUnit: numeric(y.interval),
+		catAxisOrientation: x.inverse ? "maxMin" : undefined,
+		valAxisOrientation: y.inverse ? "maxMin" : undefined,
 	};
 }
 

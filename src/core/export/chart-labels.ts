@@ -108,6 +108,6 @@ export function patchChartLabels(xml: string, labels: readonly SeriesLabels[]): 
 		const st = labels[i++];
 		if (!st) return ser;
 		if (GROUP.test(ser)) return ser.replace(GROUP, (group) => labelGroup(group, st));
-		return shared && labels.some((l) => l.show) ? ser.replace("<c:xVal>", () => `${labelGroup(shared, st)}<c:xVal>`) : ser;
+		return shared && labels.some((l) => l.show || l.points.length > 0) ? ser.replace("<c:xVal>", () => `${labelGroup(shared, st)}<c:xVal>`) : ser;
 	});
 }

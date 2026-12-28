@@ -4,6 +4,7 @@
 import { isObj, own, type Rec } from "../model/util";
 import type { SeriesLabels } from "./chart-labels";
 import type { ChartLayout } from "./chart-layout";
+import type { RowSpan } from "./chart-scatter";
 
 /** What a value axis of the native chart gets from the axis (or axes) of the option. */
 export interface AxisExtras {
@@ -78,6 +79,8 @@ export interface ChartExtras {
 	readonly labels: readonly SeriesLabels[];
 	/** Where the parts stand; known once the size of the element is. */
 	readonly layout?: ChartLayout;
+	/** Only for scatter charts: the rows of each series, null when all series share theirs. */
+	readonly rows?: readonly RowSpan[] | null;
 }
 
 /** The chart part with the extras written into its axes. */
