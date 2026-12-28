@@ -222,7 +222,7 @@ export const HELP_EN_B = String.raw`      <h4 data-tab="Custom geometry">Custom 
       <h4>Charts, video and shadows</h4>
       <ul class="dim">
         <li>Chart settings can hold data only, <b>no program code (functions)</b>.</li>
-        <li>Native charts only cover chart types PowerPoint has (column, bar, line, area, pie, doughnut, scatter). Sankey, gauge, heatmap and the like always use PNG. In native mode the legend, the axis names and the plot area each have a fixed place and never cover one another; PowerPoint decides the rest of the layout, so it won't match the canvas exactly, and shadows and hyperlinks aren't supported.</li>
+        <li>Native charts only cover chart types PowerPoint has (column, bar, line, area, pie, doughnut, scatter). Sankey, gauge, heatmap and the like always use PNG. In native mode the legend, the axis names and the plot area each have a fixed place and never cover one another; PowerPoint decides the rest of the layout, so it won't match the canvas exactly, and shadows and hyperlinks aren't supported. The settings of a chart that won't be kept are listed below the tick on the Chart tab of the right panel.</li>
         <li><b>Local videos aren't embedded</b>; the export only has a cover image standing in for them, which you must swap for the real video in PowerPoint by hand. That's deliberate — video bytes would break the “paste the whole JSON to an AI” workflow.</li>
         <li><b>Online video playback needs an internet connection</b>, and support in Keynote, Google Slides and LibreOffice <b>hasn't been tested</b>; they may only show the cover image.</li>
       </ul>
