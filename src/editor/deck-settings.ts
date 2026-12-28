@@ -3,9 +3,10 @@
  * properties, page number and date, reserved zones, style mode, markdown shorthand, the master switch
  * and environment profile files. The slide behind it follows every change at once.
  *
- * The dialog is built the first time it is opened and kept, hidden, after that; its body is built
+ * The dialog is built the first time it is opened and kept, hidden, after that; its body is filled
  * again from the deck after every change and whenever the deck changed some other way (undo), so a
- * box never shows anything but what the deck holds. The state lives in a WeakMap keyed by the
+ * box never shows anything but what the deck holds. Its controls stay the same ones unless rows come
+ * or go (refill.ts); the focus is given back then (K88). The state lives in a WeakMap keyed by the
  * instance. Done, the x button, Escape and a press on the dark area close it; Escape first takes
  * the colour palette away when one is open. */
 import { mdOptsOf } from "../core/model/text";
@@ -20,9 +21,10 @@ import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { keepFocus } from "./keep-focus";
 import { buildPalette, seedPalette, syncCode } from "./palette";
+import { refill } from "./refill";
 import { commitTextEdit } from "./text-edit";
 import { isElement, isInput, isSelect } from "./realm";
-import { holding, listenTyped } from "./typed-field";
+import { holding, leaveTyped, listenTyped } from "./typed-field";
 
 const uis = new WeakMap<EditorInstance, DeckUi>();
 
@@ -37,10 +39,10 @@ const settingsKey = (ed: EditorInstance): string => {
 	return JSON.stringify([d.stage, d.zones, d.fonts, d.lang, d.title, d.author, d.company, d.subject, d.pageNum, d.date, d.markdown, d.fontMode, d.master?.on, d.master?.flatten, d.profileName, ed.masterEdit]);
 };
 
-function placePalette(ed: EditorInstance, ui: DeckUi): void {
+function placePalette(ed: EditorInstance, ui: DeckUi, body: HTMLElement): void {
 	const o = ui.palette;
 	if (!o) return;
-	const box = ui.body.querySelector<HTMLElement>(`[data-role="${o.role}"]${o.key ? `[data-hf="${o.key}"]` : ""}`);
+	const box = body.querySelector<HTMLElement>(`[data-role="${o.role}"]${o.key ? `[data-hf="${o.key}"]` : ""}`);
 	const owner = box?.closest(".dje-prop-row");
 	if (!owner) {
 		ui.palette = null;
@@ -52,16 +54,25 @@ function placePalette(ed: EditorInstance, ui: DeckUi): void {
 }
 
 function drawBody(ed: EditorInstance, ui: DeckUi): void {
-	/* A field that is being typed in stays; the key is not noted, so a later draw builds the body. */
-	if (holding(ed, ui.body)) return;
-	/* Only a text or number box: Cmd/Ctrl+Z undoes the deck again once a tick or a list has lost the focus (K37). */
-	keepFocus(ed, ui.body, "deck", () => fillBody(ed, ui), true);
+	/* A field that is being typed in stays as it is until it is left. No key: the deck may be what it was (a value that
+	   was refused), and the draw that comes then has to fill the body all the same. */
+	if (holding(ed, ui.body)) {
+		ui.key = "";
+		return;
+	}
+	keepFocus(ed, ui.body, "deck", () => fillBody(ed, ui));
+}
+
+/** Whether a list or a checkbox of the dialog has the focus. It has no undo of its own: Cmd/Ctrl+Z is the deck's there. */
+export function deckTickFocused(ed: EditorInstance): boolean {
+	const a = ed.viewDoc.activeElement;
+	return deckSettingsOpen(ed) && !!uis.get(ed)?.modal.contains(a) && (isSelect(a) || (isInput(a) && a.type === "checkbox"));
 }
 
 function fillBody(ed: EditorInstance, ui: DeckUi): void {
 	const c: Ctx = { ed, d: ed.doc, t: ed.t, deck: ed.deck };
 	const scroll = ui.body.scrollTop;
-	ui.body.replaceChildren(
+	const next = h(ed.doc, "div", {}, [
 		masterSection(c),
 		modeSection(c),
 		footerSection(c, "pageNum"),
@@ -72,8 +83,9 @@ function fillBody(ed: EditorInstance, ui: DeckUi): void {
 		fontSection(c),
 		zoneSection(c),
 		profileSection(c, ui.remembered),
-	);
-	placePalette(ed, ui);
+	]);
+	placePalette(ed, ui, next);
+	refill(ed, ui.body, next);
 	ui.body.scrollTop = scroll;
 	ui.key = settingsKey(ed);
 }
@@ -88,6 +100,8 @@ export function syncDeckSettings(ed: EditorInstance): void {
 export function closeDeckSettings(ed: EditorInstance): boolean {
 	const ui = uis.get(ed);
 	if (!ui || ui.modal.hidden) return false;
+	/* Escape leaves the field too, and a hidden one keeps what was typed to itself. */
+	leaveTyped(ed);
 	if (ui.palette) {
 		ui.palette = null;
 		drawBody(ed, ui);
@@ -119,7 +133,7 @@ function build(ed: EditorInstance): DeckUi {
 	});
 	listenTyped(ed, modal, (t) => {
 		if (isInput(t) || isSelect(t)) deckChange(ed, ui, t);
-	});
+	}, () => syncDeckSettings(ed));
 	ed.listen(modal, "input", (e) => {
 		if (isInput(e.target) && e.target.dataset.role === "palette-color-input") syncCode(e.target);
 	});

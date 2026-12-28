@@ -7,7 +7,7 @@ import { escapeTaken } from "./cell-edit";
 import { cellStep } from "./cell-undo";
 import { chartDataFocus, chartEscape, chartHasFocus, chartUndoOk, syncChartModal } from "./chart-modal";
 import { cropKey } from "./crop";
-import { closeDeckSettings, deckSettingsOpen } from "./deck-settings";
+import { closeDeckSettings, deckSettingsOpen, deckTickFocused, syncDeckSettings } from "./deck-settings";
 import { backToBlock } from "./edit-blocks";
 import { geomKey } from "./geom-session";
 import { geomOpen } from "./geom-state";
@@ -73,8 +73,9 @@ function undoKey(ed: EditorInstance, e: KeyboardEvent, field: boolean): boolean 
 	e.preventDefault();
 	if (e.shiftKey) ed.redo();
 	else ed.undo();
-	/* The chart window follows at once (a chart that is still drawing would make it wait). */
+	/* The chart window and the deck settings follow at once (a chart that is still drawing would make them wait). */
 	syncChartModal(ed);
+	syncDeckSettings(ed);
 	return true;
 }
 
@@ -94,13 +95,15 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	const mod = e.metaKey || e.ctrlKey;
 	const letter = e.key.toLowerCase();
 	/* While a dialog is open the slide's keys (delete, arrows) are not the slide's. The whole-deck dialog
-	 * still undoes: each of its changes is an undo step and the dialog follows (K37). */
+	 * still undoes: each of its changes is an undo step and the dialog follows (K37). Only its text boxes keep the
+	 * key for their own undo. */
 	if (jsonViewOpen(ed) || templatesOpen(ed) || snapshotOpen(ed) || videoOpen(ed) || helpOpen(ed)) return false;
-	if (deckSettingsOpen(ed) && !(mod && letter === "z" && !field)) return false;
+	const noUndo = field && !deckTickFocused(ed);
+	if (deckSettingsOpen(ed) && !(mod && letter === "z" && !noUndo)) return false;
 	/* Bold and italic while the text is edited (the shell may deliver the key before the text block
 	 * sees it, so it is taken here too; format.ts applies it once), and on the selected box (K42). */
 	if (formatKey(ed, e, !field)) return true;
-	if (mod && letter === "z") return undoKey(ed, e, field);
+	if (mod && letter === "z") return undoKey(ed, e, noUndo);
 	if (field || !ed.selIds.length) return false;
 	if (e.key === "Delete" || e.key === "Backspace") {
 		/* Tab goes from a field of the panel or the chart window to a button too: the key was meant for a field there. */

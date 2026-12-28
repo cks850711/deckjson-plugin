@@ -34,6 +34,9 @@ function pickColor(ed: EditorInstance, ui: DeckUi, hex: string): void {
 	const owner = ui.palette;
 	ui.palette = null;
 	if (!owner) return;
+	/* The palette goes away with the focus in it; the button it belongs to gets it, not the box after it (K88). */
+	const button = ui.body.querySelector<HTMLElement>(`[data-role="${owner.role}"]${owner.key ? `[data-hf="${owner.key}"]` : ""}`);
+	button?.focus({ preventScroll: true });
 	if (owner.role === "deck-hf-color") edit(ed, ui, (d) => void setFooterColor(d, footerKey(owner.key), hex));
 	else edit(ed, ui, (d) => void setMdHighlight(d, hex));
 }
