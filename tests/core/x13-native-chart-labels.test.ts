@@ -23,7 +23,7 @@ interface SeriesLabels extends Label { points: Record<string, Label | "none"> }
 function readLabel(el: Element): Label {
 	const rp = el.getElementsByTagName("c:txPr")[0]?.getElementsByTagName("a:defRPr")[0];
 	return {
-		show: val(el, "c:showVal") === "1",
+		show: val(el, "c:showVal") === "1" || val(el, "c:showCatName") === "1",
 		size: Number(rp?.getAttribute("sz")) / 100,
 		color: val(kids(rp, "a:solidFill")[0], "a:srgbClr"),
 		font: kids(rp, "a:latin")[0]?.getAttribute("typeface") ?? null,

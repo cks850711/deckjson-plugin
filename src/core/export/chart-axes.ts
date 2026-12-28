@@ -7,6 +7,7 @@ import type { SeriesFill } from "./chart-fills";
 import type { SeriesLabels } from "./chart-labels";
 import type { ChartLayout } from "./chart-layout";
 import type { Report } from "./chart-losses";
+import type { PieText } from "./chart-pie";
 import type { SeriesPoints } from "./chart-points";
 import type { RowSpan } from "./chart-scatter";
 
@@ -90,6 +91,8 @@ export interface ChartExtras {
 	readonly fills?: readonly SeriesFill[];
 	/** The data points of each series of a line chart, or the lines of an area chart. */
 	readonly points?: readonly SeriesPoints[];
+	/** Only for pies and doughnuts: what the label of each slice says, null for one that says nothing. */
+	readonly pieTexts?: readonly (PieText | null)[];
 	/** Only for scatter charts: the rows of each series, null when all series share theirs. */
 	readonly rows?: readonly RowSpan[] | null;
 }

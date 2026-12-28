@@ -5,6 +5,7 @@ import { fontPoints, TEXT_PT } from "../model/option-number";
 import { isObj, type Rec } from "../model/util";
 import { ownFace, pointFace } from "./chart-fonts";
 import type { LossCode } from "./chart-losses";
+import { sliceLabelShown } from "./chart-pie";
 
 export interface LabelStyle {
 	readonly show: boolean;
@@ -29,8 +30,11 @@ const rec = (v: unknown): Rec => (isObj(v) ? v : {});
 /* What the library writes for a label without a color. */
 const COLOR = "000000";
 
-const styleOf = (label: Rec, hex: (c: unknown) => string | null): LabelStyle => ({
-	show: !!label.show,
+/** Whether the canvas draws a label with these settings. */
+const shownIn = (s: Rec | undefined): ((label: Rec) => boolean) => (s?.type === "pie" ? sliceLabelShown : (label) => !!label.show);
+
+const styleOf = (label: Rec, show: boolean, hex: (c: unknown) => string | null): LabelStyle => ({
+	show,
 	size: fontPoints(label.fontSize) ?? TEXT_PT,
 	color: hex(label.color) ?? COLOR,
 });
@@ -38,12 +42,13 @@ const styleOf = (label: Rec, hex: (c: unknown) => string | null): LabelStyle => 
 /** The labels of one series. A point's label takes what it does not set from the series, as on the canvas. */
 export function seriesLabels(s: Rec, hex: (c: unknown) => string | null): SeriesLabels {
 	const base = rec(s.label);
-	const all = styleOf(base, hex);
+	const shown = shownIn(s);
+	const all = styleOf(base, shown(base), hex);
 	const points: PointLabel[] = [];
 	(Array.isArray(s.data) ? (s.data as unknown[]) : []).forEach((d, index) => {
 		const label = isObj(d) && !Array.isArray(d) ? d.label : null;
 		if (!isObj(label)) return;
-		const st = styleOf({ ...base, ...label }, hex);
+		const st = styleOf({ ...base, ...label }, shown({ ...base, ...label }), hex);
 		const face = typeof label.fontFamily === "string" && label.fontFamily !== base.fontFamily ? ownFace(label) : null;
 		if (st.show === all.show && (!st.show || (st.size === all.size && st.color === all.color && face === null))) return;
 		points.push({ ...st, index, face });
@@ -56,8 +61,9 @@ export function seriesLabels(s: Rec, hex: (c: unknown) => string | null): Series
 export function lostLabelSettings(ss: readonly Rec[], placeOf: (position: unknown) => string | undefined): LossCode[] {
 	const lost = new Set<LossCode>();
 	const place = placeOf(rec(ss[0]?.label).position);
+	const shown = shownIn(ss[0]);
 	const check = (label: Rec): void => {
-		if (!label.show) return;
+		if (!shown(label)) return;
 		if (placeOf(label.position) !== place) lost.add("labelPosition");
 		if (label.position === "outside" && placeOf("outside") !== "outEnd") lost.add("labelOutside");
 	};

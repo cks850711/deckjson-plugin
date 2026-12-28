@@ -12,6 +12,7 @@ import { chartFontOpts } from "./chart-fonts";
 import { seriesLabels } from "./chart-labels";
 import { legendOf, legendSide } from "./chart-layout";
 import { lostSettings, type LossCode, type Report } from "./chart-losses";
+import { pieTexts } from "./chart-pie";
 import { areaLine, linePoints } from "./chart-points";
 import { scatterRows } from "./chart-scatter";
 import { canvasStep, type Plotted } from "./chart-steps";
@@ -130,7 +131,7 @@ function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[
 		ok: true,
 		drop,
 		lineSeries: null,
-		extras: { axes: [], labels: [seriesLabels(s0, nvHex)], fills: [pieFill(s0, raw, nvHex)] },
+		extras: { axes: [], labels: [seriesLabels(s0, nvHex)], fills: [pieFill(s0, raw, nvHex)], pieTexts: pieTexts(s0) },
 		type: inner > 0 ? "doughnut" : "pie",
 		data: [{ name: s0.name || labels.series(1), labels: d.map((x) => x.name), values: d.map((x) => x.value) }],
 		opts: {

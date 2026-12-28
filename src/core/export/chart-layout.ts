@@ -10,8 +10,9 @@
  * side; they decide how much room a part gets, never whether two parts overlap. */
 import { pt2px } from "../model/constants";
 import { seriesList } from "../model/chart";
-import { degrees, settingNumber } from "../model/option-number";
+import { degrees, fontPoints, settingNumber, TEXT_PT } from "../model/option-number";
 import { isObj, text, type Rec } from "../model/util";
+import { pieLabelTexts, sliceLabel } from "./chart-pie";
 import type { Opts } from "./runs";
 
 /** In shares of the chart, as in c:manualLayout. */
@@ -58,7 +59,7 @@ const LABEL_GAP = 8;
 const gap = (total: number): number => Math.min(4, total * 0.02);
 /* No part takes more than this share: the most they can take together leaves something for the plot area in a chart
    of any size (title, legend and two names one above the other, or the legend and two names side by side). */
-const MOST = { title: 0.3, legend: 0.25, legendWide: 0.4, name: 0.12, nameWide: 0.25, edge: 0.05 };
+const MOST = { title: 0.3, legend: 0.25, legendWide: 0.4, name: 0.12, nameWide: 0.25, sliceLabel: 0.2, edge: 0.05 };
 
 const rec = (v: unknown): Rec => (isObj(v) ? v : {});
 /** A text size of the native chart in px, as everything is counted here; nativeMap() always gives one. */
@@ -285,16 +286,41 @@ function takeNames(f: Free, names: readonly AxisName[], axisX: number, wantTop: 
 	return at;
 }
 
-/** A pie has no axis labels; the labels outside its slices get a line beside the legend. */
+/** The largest label outside the slices of a pie. PowerPoint puts the labels of a doughnut on its ring. */
+function sliceLabels(input: LayoutInput): { w: number; h: number } {
+	const s = rec(seriesList(rec(input.option).series)[0]);
+	const raw = Array.isArray(s.data) ? (s.data as unknown[]) : [];
+	const most = { w: 0, h: 0 };
+	pieLabelTexts(s, input.data[0]?.labels ?? []).forEach((said, i) => {
+		const label = sliceLabel(s, raw[i]);
+		if (!said || /^(?:inside|inner|center)/.test(text(label.position))) return;
+		const size = px(fontPoints(label.fontSize) ?? TEXT_PT);
+		const h = size * LINE;
+		most.h = Math.max(most.h, input.type === "pie" ? linesOf(said) * h : h);
+		most.w = Math.max(most.w, input.type === "pie" ? widthOf(said, size) : h);
+	});
+	return most;
+}
+
+/** A pie has no axis labels; the labels outside its slices get room beside the legend. The circle is as large as the
+ *  shorter side of the plot area and in its middle, so at the sides there is often some already. */
 function clearOfLegend(f: Free, input: LayoutInput, g: Place): Place {
-	const label = rec(rec(seriesList(rec(input.option).series)[0]).label);
-	const line = label.show && !/^(?:inside|center)/.test(text(label.position)) ? px(input.opts.dataLabelFontSize) * LINE : 0;
 	const { W, H } = f;
-	const l = Math.max(g.x, f.l ? (f.l + line) / W : 0);
-	const t = Math.max(g.y, f.t ? f.t / H : 0);
-	const r = Math.min(g.x + g.w, f.r < W ? (f.r - line) / W : 1);
-	const b = Math.min(g.y + g.h, f.b < H ? (f.b - line) / H : 1);
-	return { x: l, y: t, w: Math.max(0.05, r - l), h: Math.max(0.05, b - t) };
+	const label = sliceLabels(input);
+	const l = Math.max(g.x, f.l / W);
+	const t = Math.max(g.y, f.t / H);
+	const r = Math.min(g.x + g.w, f.r / W);
+	const b = Math.min(g.y + g.h, f.b < H ? (f.b - Math.min(label.h, H * MOST.sliceLabel)) / H : 1);
+	const h = Math.max(0.05, b - t);
+	const want = Math.min(label.w, W * MOST.sliceLabel);
+	const ends = (from: number, to: number): Place => ({ x: from, y: t, w: Math.max(0.05, to - from), h });
+	if (!want || (!f.l && f.r === W)) return ends(l, r);
+	// What is missing between the circle and the legend. Moving one end by d moves a circle bound by the height by d / 2
+	const beside = (p: Place): number => (f.l ? p.x * W - f.l : f.r - (p.x + p.w) * W) + Math.max(0, (p.w * W - p.h * H) / 2);
+	const missing = Math.max(0, want - beside(ends(l, r)));
+	const spare = Math.max(0, (r - l) * W - h * H);
+	const d = (missing * 2 <= spare ? missing * 2 : spare + (missing - spare / 2)) / W;
+	return f.l ? ends(l + d, r) : ends(l, r - d);
 }
 
 /** Where everything stands in a native chart. */
