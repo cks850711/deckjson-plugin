@@ -27,17 +27,20 @@ export const sliceLabelShown = (label: Rec): boolean => label.show === undefined
 
 /** The parts of a text and what goes between them. In its own order a text keeps what it has there, if that is the
  *  same everywhere and opens no bracket; a native percentage always has its sign. */
-function read(formatter: unknown): { parts: Set<string>; separator: string | null } {
+function read(formatter: unknown): { parts: Set<string>; separator: string | null; whole: boolean } {
 	const pieces = typeof formatter === "string" ? formatter.replace(/\r\n?/g, "\n").replace(/\{([abcd])0\}/g, "{$1}").replace(/\{d\}%/g, "{d}").split(/\{([abcd])\}/) : [];
+	const bare = typeof formatter === "string" && /\{d0?\}(?!%)/.test(formatter);
 	const letters = pieces.filter((_p, i) => i % 2);
 	const between = pieces.filter((_p, i) => !(i % 2)).slice(1, -1);
 	const parts = new Set(letters.length ? letters : ["b"]);
-	if (parts.size < 2) return { parts, separator: null };
+	// Nothing before the first part or after the last one
+	const ends = !pieces.length || (letters.length > 0 && !pieces[0] && !pieces[pieces.length - 1] && !bare);
+	if (parts.size < 2) return { parts, separator: null, whole: ends && letters.length < 2 };
 	const [first = ""] = between;
 	const ordered = letters.every((l, i) => i === 0 || l > (letters[i - 1] ?? ""));
 	const same = first !== "" && between.every((b) => b === first);
 	const kept = same && !/[([{（［｛【「]/.test(first) && (ordered || /^[\s,;:|/·、，；：-]+$/.test(first));
-	return { parts, separator: kept ? first : between.some((b) => b.includes("\n")) ? "\n" : ", " };
+	return { parts, separator: kept ? first : between.some((b) => b.includes("\n")) ? "\n" : ", ", whole: ends && kept && ordered };
 }
 
 /** The label of each slice, with as many decimals of a percentage as the canvas shows: up to two, none that are 0. */
@@ -50,8 +53,15 @@ export function pieTexts(s: Rec): (PieText | null)[] {
 		const label = sliceLabel(s, d);
 		if (!sliceLabelShown(label) || label.formatter === "" || isBlank(valueOf(d))) return null;
 		const percent = String(Number((((values[i] ?? 0) / sum) * 100).toFixed(most)));
-		return { ...read(label.formatter), digits: (percent.split(".")[1] ?? "").length };
+		const { parts, separator } = read(label.formatter);
+		return { parts, separator, digits: (percent.split(".")[1] ?? "").length };
 	});
+}
+
+/** Whether a label that is drawn says something a native one cannot. */
+export function pieTextLost(s: Rec): boolean {
+	const list = items(s);
+	return pieTexts(s).some((t, i) => t !== null && (!read(sliceLabel(s, list[i]).formatter).whole || (t.digits > 0 && t.parts.has("c") && t.parts.has("d"))));
 }
 
 /** The texts as they come out, to measure them; "" for a label that is not drawn. */

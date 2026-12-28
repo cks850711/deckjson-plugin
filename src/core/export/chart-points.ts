@@ -72,6 +72,18 @@ function lookOf(symbol: unknown, symbolSize: unknown): PointLook {
 	return { symbol: px > 0 ? shape : "none", size: Math.max(LEAST, Math.min(MOST, Math.round(px * PT_PER_PX))), hollow };
 }
 
+const KEPT = new Set(["circle", "square", "triangle", "diamond", "none"]);
+
+/** Whether the format has no symbol like this one, or none of its size and proportions. */
+export function pointLost(symbol: unknown, symbolSize: unknown): { shape: boolean; size: boolean } {
+	const name = typeof symbol === "string" && symbol ? symbol : "circle";
+	const look = lookOf(name, symbolSize);
+	const plain = name.startsWith("empty") ? name.charAt(5).toLowerCase() + name.slice(6) : name;
+	const [w, h] = Array.isArray(symbolSize) ? [sizeOf(symbolSize[0]), sizeOf(symbolSize[1])] : [sizeOf(symbolSize), sizeOf(symbolSize)];
+	const pt = Math.round(Math.max(w, h) * PT_PER_PX);
+	return look.symbol === "none" ? { shape: false, size: false } : { shape: plain !== "rect" && !KEPT.has(plain), size: w !== h || pt < LEAST || pt > MOST };
+}
+
 const same = (a: PointLook, b: PointLook): boolean => a.symbol === b.symbol && (a.symbol === "none" || (a.size === b.size && a.hollow === b.hollow));
 
 /** The points of a series of a line chart; `count` is how many categories there are. */

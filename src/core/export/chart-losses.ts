@@ -5,6 +5,8 @@ import { settingNumber } from "../model/option-number";
 import { isObj, type Rec } from "../model/util";
 import { lostLabelSettings } from "./chart-labels";
 import { legendOf } from "./chart-layout";
+import { pieTextLost } from "./chart-pie";
+import { pointLost } from "./chart-points";
 
 export type LossCode =
 	| "markLine" | "labelFormatter" | "labelPosition" | "labelOutside" | "pieLabel" | "pointColor" | "lineItemColor" | "gradient" | "colorForm" | "palette"
@@ -29,12 +31,18 @@ function lostColor(c: unknown, hex: Hex, lost: Report): void {
 	else if (typeof one === "string" && one && !hex(one) && !/^(inherit|auto|transparent|none)$/.test(one)) lost("colorForm");
 }
 
-/** Every point of a scatter chart is written as a circle of 6 pt, which is 8 px. A line chart keeps the shapes the format
- *  has and the sizes to the nearest point (chart-points.ts), so for lines this still names more than is lost. */
-function symbols(s: Rec, lost: Report): void {
+/** Every point of a scatter chart is written as a circle of 6 pt, which is 8 px. A line chart keeps the shapes and sizes
+ *  the format has (chart-points.ts); the points of an area are not drawn at all. */
+function symbols(s: Rec, area: boolean, lost: Report): void {
 	const line = s.type === "line";
 	if (line && (s.showSymbol === false || s.symbol === "none")) return;
 	for (const p of [s, ...items(s)]) {
+		if (line && !area) {
+			const { shape, size } = pointLost(p.symbol ?? s.symbol ?? "emptyCircle", p.symbolSize ?? s.symbolSize ?? 4);
+			if (shape) lost("symbolShape");
+			if (size) lost("symbolSize");
+			continue;
+		}
 		if (p.symbol && p.symbol !== "circle" && !(line && p.symbol === "emptyCircle")) lost("symbolShape");
 		if (given(p.symbolSize) && p.symbolSize !== 8) lost("symbolSize");
 	}
@@ -49,18 +57,15 @@ function bars(s: Rec, lost: Report): void {
 
 function lines(s: Rec, area: boolean, lost: Report): void {
 	const ls = rec(s.lineStyle);
-	symbols(s, lost);
+	symbols(s, area, lost);
 	if (s.step) lost("step");
 	if (area && above(ls.width, 0)) lost("areaLine");
 	if (!area && given(ls.type) && ls.type !== "solid") lost("lineType");
 }
 
-/* The canvas shows the name of a slice unless the option says otherwise, a native pie its value. */
 function pies(s: Rec, lost: Report): void {
 	if (s.roseType) lost("roseType");
-	const base = rec(s.label);
-	const labels = [base, ...items(s).map((d) => ({ ...base, ...rec(d.label) }))];
-	if (labels.some((l) => l.show !== false && !(l.show && l.formatter === "{c}"))) lost("pieLabel");
+	if (pieTextLost(s)) lost("pieLabel");
 }
 
 function looks(s: Rec, hex: Hex, lost: Report): void {
@@ -85,7 +90,7 @@ function series(s: Rec, area: boolean, hex: Hex, lost: Report): void {
 	looks(s, hex, lost);
 	if (s.type === "bar") bars(s, lost);
 	else if (s.type === "line") lines(s, area, lost);
-	else if (s.type === "scatter") symbols(s, lost);
+	else if (s.type === "scatter") symbols(s, false, lost);
 	else if (s.type === "pie") pies(s, lost);
 }
 

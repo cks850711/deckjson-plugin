@@ -21,6 +21,9 @@ describe("X20 what is on the list", () => {
 		["plain settings that are kept", bar({ itemStyle: { color: "#112233", borderColor: "#445566", borderWidth: 2 }, label: { show: true, color: "#000000" }, barWidth: "50%" }, { title: { text: "T", left: "center" }, legend: { bottom: 0 }, backgroundColor: "transparent" }), []],
 		["an area with its opacity", line({ areaStyle: { opacity: 0.3 } }), []],
 		["a pie that shows its values", pie(), []],
+		["points of a line with a shape and size of their own", line({ symbol: "rect", symbolSize: 12 }), []],
+		["a pie with its names", pie({ label: undefined }), []],
+		["a pie with names and percentages", pie({ label: { formatter: "{b}: {d}%" } }), []],
 		["a pie without labels", pie({ label: { show: false } }), []],
 	])("X20 nothing for %s", (_what, option, want) => {
 		expect(lost(option)).toEqual(want);
@@ -36,7 +39,7 @@ describe("X20 what is on the list", () => {
 		["shadow and opacity", bar({ itemStyle: { shadowBlur: 5, opacity: 0.5 } }), ["opacity", "shadow"]],
 		["round corners", bar({ itemStyle: { borderRadius: [4, 4, 0, 0] } }), ["barRadius"]],
 		["a dashed line in steps", line({ lineStyle: { type: "dashed" }, step: "end" }), ["lineType", "step"]],
-		["shape and size of the points", line({ symbol: "rect", symbolSize: 12 }), ["symbolShape", "symbolSize"]],
+		["shape and size of the points", line({ symbol: "pin", symbolSize: 200 }), ["symbolShape", "symbolSize"]],
 		["the line of an area", line({ areaStyle: {}, lineStyle: { width: 3 } }), ["areaLine"]],
 		["areas beside lines", { ...line(), series: [{ type: "line", data: [1, 2], areaStyle: {} }, { type: "line", data: [1, 2] }] }, ["areaMixed"]],
 		["a second axis", { ...bar(), yAxis: [{}, {}], series: [{ type: "bar", data: [1, 2] }, { type: "bar", data: [1, 2], yAxisIndex: 1 }] }, ["secondAxis"]],
@@ -46,8 +49,7 @@ describe("X20 what is on the list", () => {
 		["title at a side, with a second line", bar({}, { title: { text: "T", subtext: "S" } }), ["subtitle", "titlePosition"]],
 		["a legend with only a left or right", bar({}, { legend: { left: 5 } }), ["legendPosition"]],
 		["the text size of the whole chart", bar({}, { textStyle: { fontSize: 20 } }), ["textSize"]],
-		["the texts on a pie", pie({ label: { show: true } }), ["pieLabel"]],
-		["the texts a pie has without a setting", pie({ label: undefined }), ["pieLabel"]],
+		["a text on a pie with more than a native label can say", pie({ label: { formatter: "{b} ({d}%)" } }), ["pieLabel"]],
 		["a rose", pie({ roseType: "radius" }), ["roseType"]],
 		["what only a pointer shows", bar({ emphasis: { focus: "series" } }, { tooltip: { trigger: "axis" } }), ["emphasis", "tooltip"]],
 		["data of a dataset", bar({}, { dataset: { source: [] } }), ["dataset"]],

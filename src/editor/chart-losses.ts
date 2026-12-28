@@ -12,7 +12,7 @@ const WORDS: Readonly<Record<LossCode, string>> = {
 	labelFormatter: "資料標籤的自訂文字",
 	labelPosition: "各系列、各點不同的標籤位置",
 	labelOutside: "放在堆疊長條外側的標籤（會移到長條內）",
-	pieLabel: "扇形標籤上的名稱與百分比",
+	pieLabel: "扇形標籤的自訂文字",
 	pointColor: "單一長條或資料點自己的顏色",
 	lineItemColor: "線和資料點各自的顏色",
 	gradient: "漸層填色",
