@@ -88,7 +88,8 @@ function paraRuns(el: { lineSpacing?: number }, p: Paragraph, start: number | un
 	const rr: Run[] = p.runs && p.runs.length ? p.runs : [{ text: "" }];
 	const out: PText[] = [];
 	paraLines(rr).forEach((line, li) => {
-		const items = line.length ? line : [{ r: rr[0] ?? { text: "" }, text: "" }];
+		// An empty line at the end has the size of the run that breaks before it (see para-end.ts)
+		const items = line.length ? line : [{ r: { ...rr[0], text: "", sizePt: rr[rr.length - 1]?.sizePt }, text: "" }];
 		items.forEach((x, i) => {
 			const opts: Opts = { ...runPptxOpts(x.r, 18), ...(out.length === 0 ? paraOpts(el, p, start) : {}), align: p.align || "left", breakLine: false };
 			if (li && !i) opts.softBreakBefore = true;
@@ -123,6 +124,8 @@ export function cellRunsPptx(cell: TableCell): PText[] {
 		String(r.text || "")
 			.split(/\r?\n/)
 			.forEach((t, i) => {
+				// An empty line has the size of the break that ends it (see para-end.ts)
+				if (i && cur && !cur.runs.length) cur.opts = { ...cur.opts, fontSize: opts.fontSize };
 				if (i || !cur) lines.push((cur = { opts, runs: [] }));
 				// ⚠ Each run gets its own copy: the library rewrites the options object in place.
 				if (t) cur.runs.push({ text: t, options: { ...opts } });

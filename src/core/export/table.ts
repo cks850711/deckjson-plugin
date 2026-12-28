@@ -62,6 +62,11 @@ function cellOpts(el: TableElement, cell: TableCell, tr: number): Opts {
 	};
 }
 
+/** Whether a cell is given to the library as runs, not as one string.
+ *  A flat cell whose text ends with a line break goes the same way: the library does not split such a string
+ *  and writes the raw line break into <a:t>. Other flat cells keep the string path. */
+export const cellHasRuns = (cell: TableCell): boolean => (Array.isArray(cell.runs) && cell.runs.length > 0) || /\n$/.test(String(cell.text || ""));
+
 /* Mixed runs: the cell text becomes a run list (line breaks split by cellRunsPptx).
    ⚠ The four text style keys must be removed from the cell then: the library writes b="1" only for a
    true value and never b="0", so a run that is not bold inside a bold cell would be overridden by
@@ -72,9 +77,7 @@ function cellEntry(el: TableElement, cell: TableCell, ri: number, dead: readonly
 	if (cell.colspan > 1) o.colspan = cell.colspan;
 	const rs = cell.rowspan > 1 ? liveSpan(dead, ri, cell.rowspan) : 1;
 	if (rs > 1) o.rowspan = rs;
-	/* A flat cell whose text ends with a line break goes the same way: the library does not split
-	   such a string and writes the raw line break into <a:t>. Other flat cells keep the string path. */
-	if ((Array.isArray(cell.runs) && cell.runs.length) || /\n$/.test(String(cell.text || ""))) {
+	if (cellHasRuns(cell)) {
 		for (const k of ["bold", "italic", "color", "fontSize"]) delete o[k];
 		return { text: cellRunsPptx(cell), options: o };
 	}

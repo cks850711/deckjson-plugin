@@ -14,6 +14,7 @@ import { isTextPath } from "./elements";
 import { injectHf } from "./footer";
 import { injectMath } from "./math";
 import type { PackageContext } from "./package";
+import { patchParaEnds } from "./para-end";
 import { dedupeParaProps, dedupeShapeIds, fixTableFrames, gradXml, patchPartFonts, reEsc, transitionXml, xmlAttr } from "./xml";
 
 export interface SlidePart {
@@ -141,7 +142,7 @@ export async function patchSlide(zip: JSZip, name: string, part: SlidePart): Pro
 	let s = fixTableFrames(await f.async("string"));
 	s = injectAdj(s, els);
 	s = injectGrad(s, els);
-	s = dedupeParaProps(s);
+	s = patchParaEnds(dedupeParaProps(s), els);
 	s = fixDescr(s, els, pc.isInternalMediaPath);
 	if (!part.isMst) s = injectHf(s, pc, pc.deck.fontMode === "inherit", part.pageIndex);
 	s = dedupeShapeIds(s);
