@@ -211,16 +211,17 @@ describe("C02 a field writes only its own cell", () => {
 });
 
 describe("C02 what is switched off and why", () => {
-	it("C02 with native export on, the three settings that only the picture has are switched off with the reason", () => {
+	it("C02 with native export on, the setting that only the picture has is switched off with the reason", () => {
 		const f = buildChartForm(bars(), { ...CTX, nat: true });
-		const off = [find(f, "座標軸", "check", "數值軸標籤"), find(f, "格線", "check", "副格線"), find(f, "系列外觀", "number", "圓角", "數列 1")];
-		for (const x of off) expect(x).toMatchObject({ off: true, png: true, reason: "原生圖表無此設定。要使用請先取消側欄的「匯出為原生圖表」" });
+		expect(find(f, "系列外觀", "number", "圓角", "數列 1")).toMatchObject({ off: true, png: true, reason: "原生圖表無此設定。要使用請先取消側欄的「匯出為原生圖表」" });
+		// X21: these two are exported natively
+		for (const x of [find(f, "座標軸", "check", "數值軸標籤"), find(f, "格線", "check", "副格線")]) expect(x).toMatchObject({ off: false, png: false });
 		expect(find(f, "座標軸", "check", "類別軸標籤")).toMatchObject({ off: false });
 	});
 
-	it("C02 with native export off the same settings are usable and still marked as picture only", () => {
+	it("C02 with native export off the same setting is usable and still marked as picture only", () => {
 		const f = buildChartForm(bars(), CTX);
-		expect(find(f, "座標軸", "check", "數值軸標籤")).toMatchObject({ off: false, png: true });
+		expect(find(f, "座標軸", "check", "數值軸標籤")).toMatchObject({ off: false, png: false });
 		expect(find(f, "系列外觀", "number", "圓角", "數列 1")).toMatchObject({ off: false, png: true });
 	});
 

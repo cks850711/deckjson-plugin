@@ -107,10 +107,10 @@ function axisLineRow({ op }: Part, cat: string, val: string): Item[] {
 	];
 }
 
-function axisLabelRow({ op, ctx }: Part, cat: string, val: string): Item[] {
+function axisLabelRow({ op }: Part, cat: string, val: string): Item[] {
 	return [
 		checkF("類別軸標籤", shown(op, cat, "axisLabel"), (o, v) => cvSet(o, `${cat}.axisLabel.show`, v ? undefined : false)),
-		checkF("數值軸標籤", shown(op, val, "axisLabel"), (o, v) => cvSet(o, `${val}.axisLabel.show`, v ? undefined : false), { ...(ctx.nat ? { lock: PNG_ONLY } : {}), png: true }),
+		checkF("數值軸標籤", shown(op, val, "axisLabel"), (o, v) => cvSet(o, `${val}.axisLabel.show`, v ? undefined : false)),
 		numberF("字級", get(op, `${cat}.axisLabel.fontSize`), (o, v) => both(cat, val, "axisLabel.fontSize", v, o), { min: 6, max: 36, placeholder: "12", unit: "px" }),
 		colorF("軸標籤顏色", hexOf(get(op, `${cat}.axisLabel.color`), "666666"), (o, h) => both(cat, val, "axisLabel.color", `#${h}`, o)),
 		numberF("類別傾斜", get(op, `${cat}.axisLabel.rotate`), (o, v) => cvSet(o, `${cat}.axisLabel.rotate`, v), { min: -90, max: 90, placeholder: "0", unit: "°" }),
@@ -132,13 +132,14 @@ export function axisSection(p: Part): Section | null {
 
 const LINE_TYPES: readonly (readonly [string, Text])[] = [["solid", "實線"], ["dashed", "虛線"], ["dotted", "點線"]];
 
-export function gridSection({ op, sh, ctx }: Part): Section | null {
+export function gridSection({ op, sh }: Part): Section | null {
 	if (sh.kind !== "cat") return null;
 	/* The line of a grid belongs to the axis that is divided: the value axis draws the horizontal ones. */
 	const hAx = sh.catKey === "xAxis" ? sh.valKey : sh.catKey;
 	const vAx = sh.catKey === "xAxis" ? sh.catKey : sh.valKey;
 	const ls = (k: string): unknown => get(op, `${hAx}.splitLine.lineStyle.${k}`);
-	const minor = !!get(op, `${hAx}.minorSplitLine.show`);
+	// Only a value axis has minor lines, so this one is not the horizontal axis when the bars lie down
+	const minor = !!get(op, `${sh.valKey}.minorSplitLine.show`);
 	return section("格線", [
 		[
 			checkF("橫向格線", get(op, `${hAx}.splitLine.show`) !== false, (o, v) => cvSet(o, `${hAx}.splitLine.show`, v ? undefined : false), { tip: "數值軸的分隔線" }),
@@ -148,8 +149,8 @@ export function gridSection({ op, sh, ctx }: Part): Section | null {
 			selectF(text(ls("type")) || "solid", LINE_TYPES, (o, v) => cvSet(o, `${hAx}.splitLine.lineStyle.type`, v === "solid" ? undefined : v)),
 		],
 		[
-			checkF("副格線", minor, (o, v) => cvSet(o, `${hAx}.minorSplitLine.show`, v || undefined), { ...(ctx.nat ? { lock: PNG_ONLY } : {}), png: true }),
-			...(get(op, `${hAx}.minorTick`) ? [] : [hint("（需同時開啟數值軸的次刻度才看得到）")]),
+			checkF("副格線", minor, (o, v) => cvSet(o, `${sh.valKey}.minorSplitLine.show`, v || undefined)),
+			...(get(op, `${sh.valKey}.minorTick`) ? [] : [hint("（需同時開啟數值軸的次刻度才看得到）")]),
 		],
 	]);
 }
