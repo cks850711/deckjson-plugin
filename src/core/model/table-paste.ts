@@ -87,7 +87,8 @@ export function pasteCells(el: TableShape & MergeTable, r: number, c: number, sr
 	const merges = mergesOf(src.cells, cols);
 	const anchor = el.cells[r]?.[c];
 	const target = rangeAt(r, c, anchor);
-	const single = rows * cols === 1 || (merges[0]?.r1 === rows - 1 && merges[0].c1 === cols - 1);
+	// One merged cell that is all of `src`: one that only ends in its last corner has other cells before it
+	const single = rows * cols === 1 || merges.some((m) => m.r0 === 0 && m.c0 === 0 && m.r1 === rows - 1 && m.c1 === cols - 1);
 	if (anchor && single && (target.r1 > r || target.c1 > c)) {
 		fillFrom(anchor, first);
 		return target;
