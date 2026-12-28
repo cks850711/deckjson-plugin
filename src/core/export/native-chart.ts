@@ -4,13 +4,13 @@
  * exports as native. Reasons and dropped settings are codes; the UI words for them belong to the
  * language packs. */
 import { seriesList } from "../model/chart";
-import { axisStep, dataNumber, degrees, fontPoints, lineWidth, settingNumber } from "../model/option-number";
+import { axisStep, dataNumber, degrees, fontPoints, lineWidth, PT_PER_PX, settingNumber, TEXT_PT, TITLE_PT } from "../model/option-number";
 import { isObj, own, str, type Rec } from "../model/util";
 import { valueAxisExtras, type AxisExtras, type ChartExtras } from "./chart-axes";
 import { areaFill, barFill, pieFill } from "./chart-fills";
 import { chartFontOpts } from "./chart-fonts";
 import { seriesLabels } from "./chart-labels";
-import { legendOf, legendSide, TEXT_PT } from "./chart-layout";
+import { legendOf, legendSide } from "./chart-layout";
 import { lostSettings, type LossCode, type Report } from "./chart-losses";
 import { scatterRows } from "./chart-scatter";
 import { blanksAs, isBlank } from "./chart-values";
@@ -56,9 +56,8 @@ const pointValue = (v: unknown): number | null => dataNumber(nvNum(v));
    only sets a line color does not silently fall back to the default palette. */
 const serColor = (s: Rec): string | null => nvHex(rec(s.itemStyle).color) || nvHex(rec(s.lineStyle).color);
 
-/* What ECharts draws when the option says nothing. A width on the canvas is a length in px, 96 of which are 72 pt. */
+/* What ECharts draws when the option says nothing. */
 const [GRID_COLOR, AXIS_COLOR] = ["E0E6F1", "6E7079"];
-const PT_PER_PX = 0.75;
 const linePt = (width: unknown): number => lineWidth(width, 1, 1 / PT_PER_PX) * PT_PER_PX;
 
 /** The major grid lines of an axis; those of a category axis are off unless they are switched on. */
@@ -83,17 +82,18 @@ function titleOpts(op: Rec): Opts {
 	const ti = isObj(op.title) && !Array.isArray(op.title) ? op.title : null;
 	if (!ti || !ti.text) return { showTitle: false };
 	const ts = rec(ti.textStyle);
-	const size = fontPoints(ts.fontSize);
 	return {
 		showTitle: true,
 		title: str(ti.text),
 		titleAlign: own(TITLE_ALIGN, ti.left) || "center",
 		...(nvHex(ts.color) ? { titleColor: nvHex(ts.color) } : {}),
-		...(size ? { titleFontSize: size } : {}),
+		titleFontSize: fontPoints(ts.fontSize) ?? TITLE_PT,
 	};
 }
 
-/* Everything that can be fixed is fixed: fonts and colors are not left to the target theme. */
+/* Everything that can be fixed is fixed: fonts and colors are not left to the target theme. Text sizes are always
+   written: the library's own default is 12 pt, a third more than the canvas draws, and the room for the legend and
+   the names is computed from them. */
 function commonOpts(op: Rec, ss: Rec[], placeOf: PlaceOf): Opts {
 	const flat = !isCat(op.xAxis) && isCat(op.yAxis);
 	const lg = legendOf(op);
@@ -105,10 +105,9 @@ function commonOpts(op: Rec, ss: Rec[], placeOf: PlaceOf): Opts {
 		legendPos: legendSide(lg),
 		chartColors: ss.map((s, i) => serColor(s) || CHART_PAL[i % CHART_PAL.length]),
 		showValue: ss.some((s) => isObj(s.label) && s.label.show),
-		dataLabelFontSize: fontPoints(lb0.fontSize),
+		dataLabelFontSize: fontPoints(lb0.fontSize) ?? TEXT_PT,
 		dataLabelColor: nvHex(lb0.color) || undefined,
 		dataLabelPosition: placeOf(lb0.position),
-		// Written even when it is not set: the room for the legend and the axis names is computed from their size
 		legendFontSize: fontPoints(lts.fontSize) ?? TEXT_PT,
 		legendColor: nvHex(lts.color) || undefined,
 		...(typeof op.backgroundColor === "string" && nvHex(op.backgroundColor) ? { chartArea: { fill: { color: nvHex(op.backgroundColor) } } } : {}),
@@ -270,8 +269,8 @@ function axisStyleOpts(catAx: Rec, valAx: Rec): Opts {
 		catAxisMajorTickMark: isObj(catAx.axisTick) && catAx.axisTick.show === false ? "none" : "out",
 		valAxisMajorTickMark: isObj(valAx.axisTick) && valAx.axisTick.show === false ? "none" : "out",
 		catAxisLabelPos: cl.show === false && isObj(catAx.axisLabel) ? "none" : undefined,
-		catAxisLabelFontSize: fontPoints(cl.fontSize),
-		valAxisLabelFontSize: fontPoints(vl.fontSize),
+		catAxisLabelFontSize: fontPoints(cl.fontSize) ?? TEXT_PT,
+		valAxisLabelFontSize: fontPoints(vl.fontSize) ?? TEXT_PT,
 		catAxisLabelColor: nvHex(cl.color) || undefined,
 		valAxisLabelColor: nvHex(vl.color) || undefined,
 		catAxisLabelRotate: degrees(cl.rotate),

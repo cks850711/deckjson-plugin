@@ -10,7 +10,7 @@
  * side; they decide how much room a part gets, never whether two parts overlap. */
 import { pt2px } from "../model/constants";
 import { seriesList } from "../model/chart";
-import { degrees, fontPoints, settingNumber } from "../model/option-number";
+import { degrees, settingNumber } from "../model/option-number";
 import { isObj, text, type Rec } from "../model/util";
 import type { Opts } from "./runs";
 
@@ -48,9 +48,6 @@ export interface LayoutInput {
 	readonly opts: Opts;
 }
 
-/** Size in points of a text of the chart without one. The canvas has the same number, in pixels. */
-export const TEXT_PT = 12;
-const TITLE_PT = 18;
 const LINE = 1.2;
 /* The insets DrawingML gives a text body that sets none: 0.1 inch at the sides, 0.05 above and below. */
 const INSET_X = 9.6;
@@ -64,7 +61,8 @@ const gap = (total: number): number => Math.min(4, total * 0.02);
 const MOST = { title: 0.3, legend: 0.25, legendWide: 0.4, name: 0.12, nameWide: 0.25, edge: 0.05 };
 
 const rec = (v: unknown): Rec => (isObj(v) ? v : {});
-const px = (pt: unknown, or: number): number => pt2px(fontPoints(pt) ?? or);
+/** A text size of the native chart in px, as everything is counted here; nativeMap() always gives one. */
+const px = (pt: unknown): number => pt2px(Number(pt));
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(Math.max(lo, hi), v));
 
 /** Width of one line of text in ems, on the wide side. */
@@ -125,7 +123,7 @@ const meetsAcross = (a: Box, x: number, w: number): boolean => a.x < x + w && x 
 /** The title is placed by PowerPoint: centered at the top, wrapped when it is long. */
 function takeTitle(f: Free, o: Opts): void {
 	if (!o.showTitle) return;
-	const size = px(o.titleFontSize, TITLE_PT);
+	const size = px(o.titleFontSize);
 	const s = text(o.title);
 	const most = f.W * 0.8;
 	const wide = widthOf(s, size);
@@ -137,7 +135,7 @@ function takeTitle(f: Free, o: Opts): void {
 }
 
 function legendSize(f: Free, side: Side, input: LayoutInput): { w: number; h: number } {
-	const size = px(input.opts.legendFontSize, TEXT_PT);
+	const size = px(input.opts.legendFontSize);
 	const pie = input.type === "pie" || input.type === "doughnut";
 	const names = (pie ? (input.data[0]?.labels ?? []) : (input.type === "scatter" ? input.data.slice(1) : input.data).map((d) => d.name)).map(text);
 	// The key of a line is a piece of the line, the others are a small square
@@ -229,8 +227,8 @@ function labelRoom(input: LayoutInput, xAx: Rec, yAx: Rec, flat: boolean): Label
 	const numbers = data.flatMap((d) => d.values).filter((v): v is number => typeof v === "number" && isFinite(v));
 	const cats = (data[0]?.labels ?? []).map(text);
 	const numeric = numbers.length ? [text(Math.round(Math.max(...numbers.map(Math.abs))))] : ["0"];
-	const catSize = px(opts.catAxisLabelFontSize, TEXT_PT);
-	const valSize = px(opts.valAxisLabelFontSize, TEXT_PT);
+	const catSize = px(opts.catAxisLabelFontSize);
+	const valSize = px(opts.valAxisLabelFontSize);
 	const [below, belowSize, beside, besideSize] = flat ? [numeric, valSize, cats, catSize] : [cats, catSize, numeric, valSize];
 	const wide = (list: string[], size: number): number => Math.max(0, ...list.map((s) => widthOf(s, size)));
 	const turn = flat ? 0 : (Math.abs(Number(opts.catAxisLabelRotate) || 0) * Math.PI) / 180;
@@ -252,7 +250,7 @@ function gridArea({ w, h, option, opts }: LayoutInput): Place {
 	};
 	const L = fr(g.left, w, 0.06);
 	const R = fr(g.right, w, 0.04);
-	const T = fr(g.top, h, opts.showTitle ? Math.min(0.35, Math.max(0.14, (pt2px(Number(opts.titleFontSize) || 14) * 2.4) / h)) : 0.08);
+	const T = fr(g.top, h, opts.showTitle ? Math.min(0.35, Math.max(0.14, (px(opts.titleFontSize) * 2.4) / h)) : 0.08);
 	const B = fr(g.bottom, h, opts.showLegend ? 0.16 : 0.08);
 	return { x: L, y: T, w: Math.max(0.2, 1 - L - R), h: Math.max(0.2, 1 - T - B) };
 }
@@ -290,7 +288,7 @@ function takeNames(f: Free, names: readonly AxisName[], axisX: number, wantTop: 
 /** A pie has no axis labels; the labels outside its slices get a line beside the legend. */
 function clearOfLegend(f: Free, input: LayoutInput, g: Place): Place {
 	const label = rec(rec(seriesList(rec(input.option).series)[0]).label);
-	const line = label.show && !/^(?:inside|center)/.test(text(label.position)) ? px(label.fontSize, TEXT_PT) * LINE : 0;
+	const line = label.show && !/^(?:inside|center)/.test(text(label.position)) ? px(input.opts.dataLabelFontSize) * LINE : 0;
 	const { W, H } = f;
 	const l = Math.max(g.x, f.l ? (f.l + line) / W : 0);
 	const t = Math.max(g.y, f.t ? f.t / H : 0);
@@ -313,7 +311,7 @@ export function chartLayout(input: LayoutInput): ChartLayout {
 	const f: Free = { W, H, l: 0, t: 0, r: W, b: H, top: [] };
 	const names = pie
 		? []
-		: [axisName(f, catAx, 0, flat, px(opts.catAxisTitleFontSize, TEXT_PT)), axisName(f, valAx, 1, !flat, px(opts.valAxisTitleFontSize, TEXT_PT))].filter((n) => n !== null);
+		: [axisName(f, catAx, 0, flat, px(opts.catAxisTitleFontSize)), axisName(f, valAx, 1, !flat, px(opts.valAxisTitleFontSize))].filter((n) => n !== null);
 	if (!opts.showLegend && !names.length) return { plot: g, outer: false, legend: null, names: [null, null] };
 	takeTitle(f, opts);
 	const box = takeLegend(f, input);

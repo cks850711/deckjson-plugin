@@ -102,8 +102,8 @@ describe("X10 sizes written as text", () => {
 		const sized = (title: unknown, legend: unknown): Rec => plot("bar", { title: { text: "T", textStyle: { fontSize: title } }, legend: { textStyle: { fontSize: legend } } });
 		const xml = await xmlOf(sized("18px", "13px"));
 		expect(noNumber(xml)).toEqual([]);
-		expect(xml).toMatch(/sz="1800"/);
-		expect(xml).toMatch(/sz="1300"/);
+		expect(xml).toMatch(/sz="1350"/);
+		expect(xml).toMatch(/sz="975"/);
 		expect(xml).toBe(await xmlOf(sized(18, 13)));
 	});
 
@@ -195,7 +195,7 @@ describe("X18 how a number of the option is read", () => {
 	});
 
 	it("X18 the ranges", () => {
-		expect([0.2, "0.5px", 1, 9.5, 4000, 1e9].map(fontPoints)).toEqual([1, 1, 1, 9.5, 4000, 4000]);
+		expect([0.2, "0.5px", 1, 9.5, 4000, 1e9].map(fontPoints)).toEqual([1, 1, 1, 7.125, 3000, 4000]);
 		expect([0, -5, "x"].map(fontPoints)).toEqual([undefined, undefined, undefined]);
 		expect([[-1, 2], [undefined, 2], ["3px", 2], [1e9, 2]].map(([v, or]) => lineWidth(v, or as number))).toEqual([0, 2, 3, 1584]);
 		expect(lineWidth(1e9, 1, 96 / 72)).toBe(2112);

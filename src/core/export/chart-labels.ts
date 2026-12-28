@@ -1,13 +1,14 @@
 /* Data labels of native charts (X13). The export library has one switch, size and color for the labels of all
  * series and nothing for a single point, so what each series and point sets is written into the finished chart
  * part. Fonts keep the mark of chart-fonts.ts and are settled there afterwards. */
-import { fontPoints } from "../model/option-number";
+import { fontPoints, TEXT_PT } from "../model/option-number";
 import { isObj, type Rec } from "../model/util";
 import { ownFace, pointFace } from "./chart-fonts";
 import type { LossCode } from "./chart-losses";
 
 export interface LabelStyle {
 	readonly show: boolean;
+	/** In points. */
 	readonly size: number;
 	/** Six hex digits. */
 	readonly color: string;
@@ -25,13 +26,12 @@ export interface SeriesLabels extends LabelStyle {
 
 const rec = (v: unknown): Rec => (isObj(v) ? v : {});
 
-/* What the library writes for a label without a size or color. */
-const SIZE = 12;
+/* What the library writes for a label without a color. */
 const COLOR = "000000";
 
 const styleOf = (label: Rec, hex: (c: unknown) => string | null): LabelStyle => ({
 	show: !!label.show,
-	size: fontPoints(label.fontSize) ?? SIZE,
+	size: fontPoints(label.fontSize) ?? TEXT_PT,
 	color: hex(label.color) ?? COLOR,
 });
 

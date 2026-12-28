@@ -15,10 +15,18 @@ export function settingNumber(v: unknown): number | undefined {
 	return typeof n === "number" && isFinite(n) ? n : undefined;
 }
 
-/** A text size in points; one that is not above 0 is none. */
+/** A size or width of an option counts in px, a chart part in points: 96 px are 72 pt. */
+export const PT_PER_PX = 0.75;
+
+/** The sizes in points of a chart's title and of any other text when the option gives none: ECharts 5.5.1 draws
+ *  them with 18 and 12 px. */
+export const TITLE_PT = 13.5;
+export const TEXT_PT = 9;
+
+/** The size in points for a text size of the option; one that is not above 0 is none. */
 export function fontPoints(v: unknown): number | undefined {
 	const n = settingNumber(v);
-	return n !== undefined && n > 0 ? Math.max(MIN_FONT_PT, Math.min(MAX_FONT_PT, n)) : undefined;
+	return n !== undefined && n > 0 ? Math.max(MIN_FONT_PT, Math.min(MAX_FONT_PT, n * PT_PER_PX)) : undefined;
 }
 
 /** A line width, `or` when none is set. Below 0 it is 0: the canvas draws no such line. `perPoint` is how many units

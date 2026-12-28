@@ -129,7 +129,7 @@ describe("X10 fonts of native charts", () => {
 
 	it("X10 a legend keeps its own size and color next to the font", async () => {
 		const legend = /<c:legend>[\s\S]*?<\/c:legend>/.exec(await chartXml({ ...OPTIONS.bar, legend: { bottom: 0, textStyle: { fontSize: 14, color: "#C0392B" } } }))?.[0] ?? "";
-		expect(legend).toContain('sz="1400"');
+		expect(legend).toContain('sz="1050"');
 		expect(legend).toContain('<a:srgbClr val="C0392B"/>');
 		expect(legend).toContain('<a:ea typeface="PingFang TC"/>');
 	});

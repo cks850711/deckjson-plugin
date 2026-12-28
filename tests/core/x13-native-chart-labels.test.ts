@@ -61,12 +61,12 @@ describe("X13 the data labels of each series", () => {
 		["line", "line", {}],
 		["area", "line", { areaStyle: {} }],
 	])("X13 %s: size and color of each series are its own", async (_kind, type, more) => {
-		expect(await labels(two(type, RED, BLUE, more))).toMatchObject([{ show: true, size: 20, color: "C00000" }, { show: true, size: 10, color: "0055AA" }]);
+		expect(await labels(two(type, RED, BLUE, more))).toMatchObject([{ show: true, size: 15, color: "C00000" }, { show: true, size: 7.5, color: "0055AA" }]);
 	});
 
 	it("X13 a bar chart lying down too", async () => {
 		const op = two("bar", RED, BLUE);
-		expect(await labels({ ...op, xAxis: {}, yAxis: cat })).toMatchObject([{ size: 20, color: "C00000" }, { size: 10, color: "0055AA" }]);
+		expect(await labels({ ...op, xAxis: {}, yAxis: cat })).toMatchObject([{ size: 15, color: "C00000" }, { size: 7.5, color: "0055AA" }]);
 	});
 
 	it("X13 a series that hides its labels shows none, whichever one it is", async () => {
@@ -76,8 +76,8 @@ describe("X13 the data labels of each series", () => {
 	});
 
 	it("X13 a series without a size or color does not take them from the first one", async () => {
-		expect((await labels(two("bar", RED, { show: true })))[1]).toMatchObject({ show: true, size: 12, color: "000000" });
-		expect((await labels(two("bar", { show: true }, RED))).map((l) => [l.size, l.color])).toEqual([[12, "000000"], [20, "C00000"]]);
+		expect((await labels(two("bar", RED, { show: true })))[1]).toMatchObject({ show: true, size: 9, color: "000000" });
+		expect((await labels(two("bar", { show: true }, RED))).map((l) => [l.size, l.color])).toEqual([[9, "000000"], [15, "C00000"]]);
 	});
 
 	it("X13 each series keeps its own font as well", async () => {
@@ -87,8 +87,8 @@ describe("X13 the data labels of each series", () => {
 	it("X13 a scatter chart: each series has labels of its own, placed where the format wants them", async () => {
 		const s = (label: unknown): Rec => ({ type: "scatter", data: [[1, 2], [3, 4]], label });
 		const op: Rec = { xAxis: {}, yAxis: {}, series: [s({ ...RED, fontFamily: "Georgia" }), s(BLUE), s(undefined)] };
-		expect(await labels(op)).toMatchObject([{ show: true, size: 20, color: "C00000", font: "Georgia" }, { show: true, size: 10, color: "0055AA", font: "Arial" }, { show: false }]);
-		expect(await labels({ ...op, series: [s(undefined), s(BLUE)] })).toMatchObject([{ show: false }, { show: true, size: 10 }]);
+		expect(await labels(op)).toMatchObject([{ show: true, size: 15, color: "C00000", font: "Georgia" }, { show: true, size: 7.5, color: "0055AA", font: "Arial" }, { show: false }]);
+		expect(await labels({ ...op, series: [s(undefined), s(BLUE)] })).toMatchObject([{ show: false }, { show: true, size: 7.5 }]);
 		const ser = (await exported(op)).chart.getElementsByTagName("c:ser")[0];
 		expect(Array.from(ser?.children ?? []).map((k) => k.tagName)).toEqual(["c:idx", "c:order", "c:tx", "c:spPr", "c:marker", "c:dLbls", "c:xVal", "c:yVal", "c:smooth"]);
 	});
@@ -98,10 +98,10 @@ describe("X13 the label of a single point", () => {
 	it.each(["bar", "line"])("X13 %s: a point can have a size, color and font of its own, or no label", async (type) => {
 		const data = [1, { value: 2, label: { show: false } }, { value: 3, label: { color: "#008800", fontSize: 28 } }, { value: 4, label: { fontFamily: "Menlo" } }];
 		const [l] = await labels(one(type, data, { label: { ...RED, fontFamily: "Georgia" } }));
-		expect(l).toEqual({ show: true, size: 20, color: "C00000", font: "Georgia", points: {
+		expect(l).toEqual({ show: true, size: 15, color: "C00000", font: "Georgia", points: {
 			1: "none",
-			2: { show: true, size: 28, color: "008800", font: "Georgia" },
-			3: { show: true, size: 20, color: "C00000", font: "Menlo" },
+			2: { show: true, size: 21, color: "008800", font: "Georgia" },
+			3: { show: true, size: 15, color: "C00000", font: "Menlo" },
 		} });
 	});
 
@@ -117,7 +117,7 @@ describe("X13 the label of a single point", () => {
 
 	it("X13 the only label of a series can be one of its points", async () => {
 		const [l] = await labels(one("bar", [1, 2, { value: 3, label: { show: true, color: "#008800" } }]));
-		expect(l).toMatchObject({ show: false, points: { 2: { show: true, color: "008800", size: 12 } } });
+		expect(l).toMatchObject({ show: false, points: { 2: { show: true, color: "008800", size: 9 } } });
 	});
 
 	it("X13 a point label that says nothing new is not written", async () => {
@@ -128,10 +128,10 @@ describe("X13 the label of a single point", () => {
 		const data = [{ name: "a", value: 1 }, { name: "b", value: 2, label: { fontSize: 26, color: "#FFFFFF" } }, { name: "c", value: 3, label: { show: false } }, { name: "d", value: 4, label: { fontFamily: "Menlo" } }];
 		const [l] = await labels({ series: [{ type: "pie", radius, data, label: { ...RED, position: "inside" } }] });
 		expect(l?.points).toEqual({
-			0: { show: true, size: 20, color: "C00000", font: "Arial" },
-			1: { show: true, size: 26, color: "FFFFFF", font: "Arial" },
+			0: { show: true, size: 15, color: "C00000", font: "Arial" },
+			1: { show: true, size: 19.5, color: "FFFFFF", font: "Arial" },
 			2: "none",
-			3: { show: true, size: 20, color: "C00000", font: "Menlo" },
+			3: { show: true, size: 15, color: "C00000", font: "Menlo" },
 		});
 	});
 

@@ -160,15 +160,15 @@ describe("X14 the legend of a native chart", () => {
 		const option = { ...KINDS.line?.({ bottom: 0, textStyle: { fontSize: 14 } }), series: names.map((name) => ({ type: "line", name, data: [1, 2, 3] })) };
 		const got = await layout(option);
 		const box = got.legend as Box;
-		const em = (14 * 96) / 72;
+		const em = 14;
 		const perLine = Math.floor(((box.r - box.l) * W) / (10 * em));
 		expect((box.b - box.t) * H).toBeGreaterThanOrEqual(Math.ceil(names.length / perLine) * em * 1.2);
 		expect(apart(box, got.plot)).toBe(true);
 	});
 
 	it("X14 the size of the legend is written, since the room for it is computed from it", async () => {
-		expect((await layout(KINDS.line?.({ bottom: 0 }) ?? {})).legendSize).toBe(12);
-		expect((await layout(KINDS.line?.({ bottom: 0, textStyle: { fontSize: 20 } }) ?? {})).legendSize).toBe(20);
+		expect((await layout(KINDS.line?.({ bottom: 0 }) ?? {})).legendSize).toBe(9);
+		expect((await layout(KINDS.line?.({ bottom: 0, textStyle: { fontSize: 20 } }) ?? {})).legendSize).toBe(15);
 	});
 
 	it("X14 the layout comes where the format wants it", async () => {
@@ -264,9 +264,9 @@ describe("X14 axis names of a native chart", () => {
 		expect(across(got)[1].turn).toBe(turn);
 	});
 
-	it("X14 the size of a name is written, 12 when the option has none", async () => {
+	it("X14 the size of a name is written, 12 px (9 pt) when the option has none", async () => {
 		const got = await layout(named("column", { nameTextStyle: { fontSize: 18 } }, {}));
-		expect(got.names.map((n) => n?.size)).toEqual([18, 12]);
+		expect(got.names.map((n) => n?.size)).toEqual([13.5, 9]);
 	});
 
 	it.each(SIDES)("X14 with the legend at %s the names keep clear of it and of the title", async (_side, legend) => {
@@ -274,7 +274,7 @@ describe("X14 axis names of a native chart", () => {
 			for (const title of ["標題", "一個占滿整張圖表寬度而且會一路寫到軸名上方的很長的圖表標題"]) {
 				const got = await layout({ ...named("column", { nameLocation: place }, { nameLocation: place }, legend), title: { text: title, textStyle: { fontSize: 14 } } });
 				const [x, y] = across(got);
-				const em = (14 * 96) / 72;
+				const em = 14;
 				const half = Math.min(0.5, (title.length * em) / W / 2);
 				const head: Box = { l: 0.5 - half, t: 0, r: 0.5 + half, b: (em * 1.2) / H };
 				for (const n of [least("月份", x), least("成長", y)]) {
