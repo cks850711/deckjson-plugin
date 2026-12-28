@@ -1,9 +1,10 @@
 /* The content tab of a chart's panel (C02): the button that opens the chart window, the "export as
  * native chart" tick (a flag on the same element, so the option is untouched and switching loses
- * nothing) and a note on what the export will be. The tick is off and disabled for a chart that cannot
- * be exported natively. */
+ * nothing), a note on what the export will be and the settings a native chart loses (X20). The tick is
+ * off and disabled for a chart that cannot be exported natively. */
 import { nativeChartOk } from "../core/model/chart";
 import type { ChartElement } from "../core/model/types";
+import { lossList } from "./chart-losses";
 import { openChart } from "./chart-modal";
 import type { EditorInstance } from "./instance";
 import { mutate } from "./props-layout";
@@ -22,12 +23,14 @@ export function chartRows(b: Builder): HTMLElement[] {
 	const native = checkField(b, "chart-native", "匯出為原生圖表", (_s, el) => !!asChart(el).native && nativeChartOk(asChart(el).option));
 	const box = native.querySelector("input");
 	const note = unit(b, "");
+	const losses = lossList(b.ed);
 	b.syncs.push((_s, el) => {
 		if (box) box.disabled = !nativeChartOk(asChart(el).option);
 		note.textContent = noteText(b.ed, asChart(el));
+		losses.sync(asChart(el));
 	});
 	native.title = b.ed.t("在 PPT 內可「編輯資料」、跟隨目標母版；外觀由 PowerPoint 排版，與畫布不會完全一致");
-	return [row(b, null, open), row(b, null, native), row(b, null, note)];
+	return [row(b, null, open), row(b, null, native), row(b, null, note), losses.node];
 }
 
 /** What the chart tab's button does; false for any other role. */

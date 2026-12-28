@@ -2,6 +2,7 @@
  * without a value in the sheet behind the chart. The export library writes an entry with nothing in it, and
  * in the sheet of most charts it writes a 0 the same way, so neither could be told from the other. */
 import type { Rec } from "../model/util";
+import type { Report } from "./chart-losses";
 
 /** Whether the canvas draws nothing for a value: "-" and an empty text are ways ECharts writes that. */
 export const isBlank = (v: unknown): boolean => v === null || v === undefined || (typeof v === "string" && (v === "" || v.trim() === "-"));
@@ -9,7 +10,7 @@ export const isBlank = (v: unknown): boolean => v === null || v === undefined ||
 /** How the chart treats an empty point, or undefined when it has none. One setting for the whole chart: when the
  *  series that have one do not agree, their points are not joined, which is what ECharts does by default. An area
  *  has no gaps in this format: it goes down to 0 and back (seen in LibreOffice), so its points are always joined. */
-export function blanksAs(type: string, ss: readonly Rec[], values: readonly (readonly unknown[])[], lost: (code: string) => void): "gap" | "span" | undefined {
+export function blanksAs(type: string, ss: readonly Rec[], values: readonly (readonly unknown[])[], lost: Report): "gap" | "span" | undefined {
 	const joins = ss.filter((_s, i) => values[i]?.some(isBlank)).map((s) => s.connectNulls === true);
 	if (!joins.length) return undefined;
 	if (type === "area") {

@@ -5,6 +5,7 @@ import { isObj, own, type Rec } from "../model/util";
 import type { SeriesFill } from "./chart-fills";
 import type { SeriesLabels } from "./chart-labels";
 import type { ChartLayout } from "./chart-layout";
+import type { Report } from "./chart-losses";
 import type { RowSpan } from "./chart-scatter";
 
 /** What a value axis of the native chart gets from the axis (or axes) of the option. */
@@ -31,7 +32,7 @@ const MINOR_COLOR = "F4F7FD";
 const PARTS = 5;
 
 /** The minor grid of one axis, or null. `step` is the distance of the major lines when the option sets it. */
-function minorGrid(ax: Rec, step: number | null, hex: (c: unknown) => string | null, lost: (code: string) => void): MinorGrid | null {
+function minorGrid(ax: Rec, step: number | null, hex: (c: unknown) => string | null, lost: Report): MinorGrid | null {
 	const minor = rec(ax.minorSplitLine);
 	const st = rec(minor.lineStyle);
 	const width = typeof st.width === "number" ? st.width : 1;
@@ -51,7 +52,7 @@ function minorGrid(ax: Rec, step: number | null, hex: (c: unknown) => string | n
 
 /** What the value axis of the native chart gets. `axis` is a key of the option: an axis, or a list of them when the
  *  chart has two; those share one axis in the native chart, so its labels go only when all of them hide theirs. */
-export function valueAxisExtras(axis: unknown, step: number | null, hex: (c: unknown) => string | null, lost: (code: string) => void): AxisExtras {
+export function valueAxisExtras(axis: unknown, step: number | null, hex: (c: unknown) => string | null, lost: Report): AxisExtras {
 	const all = (Array.isArray(axis) ? (axis as unknown[]) : [axis]).filter(isObj);
 	const hidden = all.filter((ax) => rec(ax.axisLabel).show === false).length;
 	if (hidden > 0 && hidden < all.length) lost("hiddenValueLabels");

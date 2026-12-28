@@ -1,0 +1,135 @@
+/* Which settings of an ECharts option a native chart cannot keep (X20). The side panel lists them, so a code belongs
+ * here only when the option sets something the canvas shows and the exported chart does not; what differs in every
+ * chart (the exact places PowerPoint picks, say) is no setting. A setting that starts to be written has to go. */
+import { isObj, type Rec } from "../model/util";
+import { lostLabelSettings } from "./chart-labels";
+import { legendOf } from "./chart-layout";
+
+export type LossCode =
+	| "markLine" | "labelFormatter" | "labelPosition" | "pieLabel" | "pointColor" | "lineItemColor" | "gradient" | "colorForm" | "palette"
+	| "barRadius" | "barWidth" | "barGap" | "barBackground" | "opacity" | "shadow" | "roseType" | "visualMap" | "symbolShape" | "symbolSize"
+	| "lineStack" | "lineType" | "step" | "areaLine" | "areaMixed" | "areaGap" | "connectNulls" | "secondAxis" | "axisList" | "axisHidden"
+	| "axisPosition" | "axisType" | "axisFormatter" | "minorTick" | "minorGrid" | "minorGridInterval" | "hiddenValueLabels" | "titlePosition"
+	| "subtitle" | "legendPosition" | "textSize" | "graphic" | "dataset" | "dataZoom" | "emphasis" | "tooltip";
+
+export type Report = (code: LossCode) => void;
+type Hex = (c: unknown) => string | null;
+
+const rec = (v: unknown): Rec => (isObj(v) ? v : {});
+const list = (v: unknown): Rec[] => (Array.isArray(v) ? (v as unknown[]) : [v]).filter(isObj);
+const items = (s: Rec): Rec[] => (Array.isArray(s.data) ? (s.data as unknown[]).filter((d) => isObj(d) && !Array.isArray(d)) as Rec[] : []);
+const given = (v: unknown): boolean => v !== undefined && v !== null;
+const above = (v: unknown, min: number): boolean => typeof v === "number" && v > min;
+
+/** A native chart takes plain colors; "inherit", "auto" and "transparent" are no colors to be lost. */
+function lostColor(c: unknown, hex: Hex, lost: Report): void {
+	const one = Array.isArray(c) ? (c as unknown[])[0] : c;
+	if (isObj(one)) lost("gradient");
+	else if (typeof one === "string" && one && !hex(one) && !/^(inherit|auto|transparent|none)$/.test(one)) lost("colorForm");
+}
+
+/** Every point is written as a circle of 6 pt, which is 8 px. The hollow circle is what ECharts draws by default. */
+function symbols(s: Rec, lost: Report): void {
+	const line = s.type === "line";
+	if (line && (s.showSymbol === false || s.symbol === "none")) return;
+	for (const p of [s, ...items(s)]) {
+		if (p.symbol && p.symbol !== "circle" && !(line && p.symbol === "emptyCircle")) lost("symbolShape");
+		if (given(p.symbolSize) && p.symbolSize !== 8) lost("symbolSize");
+	}
+}
+
+function bars(s: Rec, lost: Report): void {
+	const wide = (v: unknown): boolean => given(v) && !(typeof v === "string" && v.trim().endsWith("%"));
+	if (wide(s.barWidth) || given(s.barMaxWidth) || given(s.barMinWidth)) lost("barWidth");
+	if (given(s.barGap) || given(s.barCategoryGap)) lost("barGap");
+	if (s.showBackground) lost("barBackground");
+}
+
+function lines(s: Rec, area: boolean, lost: Report): void {
+	const ls = rec(s.lineStyle);
+	symbols(s, lost);
+	if (s.step) lost("step");
+	if (area && above(ls.width, 0)) lost("areaLine");
+	if (!area && given(ls.type) && ls.type !== "solid") lost("lineType");
+}
+
+/* The canvas shows the name of a slice unless the option says otherwise, a native pie its value. */
+function pies(s: Rec, lost: Report): void {
+	if (s.roseType) lost("roseType");
+	const base = rec(s.label);
+	const labels = [base, ...items(s).map((d) => ({ ...base, ...rec(d.label) }))];
+	if (labels.some((l) => l.show !== false && !(l.show && l.formatter === "{c}"))) lost("pieLabel");
+}
+
+function looks(s: Rec, hex: Hex, lost: Report): void {
+	const styles = [rec(s.itemStyle), rec(s.areaStyle), ...(s.type === "line" ? [rec(s.lineStyle)] : [])];
+	for (const st of [...styles, rec(s.label), ...(s.type === "pie" ? items(s).map((d) => rec(d.itemStyle)) : [])]) lostColor(st.color, hex, lost);
+	if (styles.some((st) => above(st.shadowBlur, 0))) lost("shadow");
+	// The opacity of an area is kept
+	if (styles.some((st) => st !== rec(s.areaStyle) && typeof st.opacity === "number" && st.opacity < 1)) lost("opacity");
+	const radius = rec(s.itemStyle).borderRadius;
+	if (Array.isArray(radius) ? (radius as unknown[]).some(Boolean) : radius) lost("barRadius");
+	const [a, b] = [hex(rec(s.itemStyle).color), hex(rec(s.lineStyle).color)];
+	if (a && b && a !== b) lost("lineItemColor");
+}
+
+function series(s: Rec, area: boolean, hex: Hex, lost: Report): void {
+	if (s.markLine || s.markArea || s.markPoint) lost("markLine");
+	const label = rec(s.label);
+	if (s.type !== "pie" && label.show && typeof label.formatter === "string") lost("labelFormatter");
+	// Colors of single points survive only in pie charts, where chart colors are per item
+	if (s.type !== "pie" && items(s).some((d) => d.itemStyle)) lost("pointColor");
+	if (Number(s.xAxisIndex) > 0 || Number(s.yAxisIndex) > 0) lost("secondAxis");
+	looks(s, hex, lost);
+	if (s.type === "bar") bars(s, lost);
+	else if (s.type === "line") lines(s, area, lost);
+	else if (s.type === "scatter") symbols(s, lost);
+	else if (s.type === "pie") pies(s, lost);
+}
+
+const AXIS_KEYS = ["name", "min", "max", "interval", "inverse", "splitLine", "axisLine", "axisTick"];
+
+function axes(axis: unknown, far: string, hex: Hex, lost: Report): void {
+	for (const ax of list(axis)) {
+		if (Array.isArray(axis) && AXIS_KEYS.some((k) => given(ax[k]))) lost("axisList");
+		if (ax.show === false) lost("axisHidden");
+		if (ax.position === far) lost("axisPosition");
+		if (ax.type === "log" || ax.type === "time") lost("axisType");
+		if (typeof rec(ax.axisLabel).formatter === "string") lost("axisFormatter");
+		if (rec(ax.minorTick).show === true) lost("minorTick");
+		for (const c of [rec(rec(ax.axisLine).lineStyle).color, rec(rec(ax.splitLine).lineStyle).color, rec(ax.axisLabel).color]) lostColor(c, hex, lost);
+	}
+}
+
+function frame(op: Rec, hex: Hex, lost: Report): void {
+	const title = Array.isArray(op.title) ? {} : rec(op.title);
+	// PowerPoint centers the title; on the canvas it stands at the left unless the option says otherwise
+	if (title.text && !["center", "middle", "50%"].includes(String(title.left))) lost("titlePosition");
+	if (title.subtext) lost("subtitle");
+	const lg = legendOf(op);
+	if (lg.show !== false && lg.orient !== "vertical" && ((given(lg.left) && lg.left !== "center") || given(lg.right)) && !given(lg.top) && !given(lg.bottom)) lost("legendPosition");
+	if (given(rec(op.textStyle).fontSize)) lost("textSize");
+	for (const c of [op.backgroundColor, rec(title.textStyle).color, rec(lg.textStyle).color]) lostColor(c, hex, lost);
+}
+
+/** Settings the native chart cannot keep; the mapping adds those it finds on its way. `placeOf` is the place of a
+ *  label in the chart, for a position of the option. */
+export function lostSettings(op: Rec, ss: readonly Rec[], hex: Hex, placeOf: (position: unknown) => string | undefined): LossCode[] {
+	const found = new Set<LossCode>();
+	const lost: Report = (code) => void found.add(code);
+	const [pie, area] = [ss[0]?.type === "pie", ss.some((s) => s.areaStyle)];
+	for (const s of ss) series(s, area, hex, lost);
+	if (area && ss.some((s) => !s.areaStyle)) lost("areaMixed");
+	const parts = pie ? ss.flatMap(items) : ss;
+	if (op.color && parts.some((p) => !rec(p.itemStyle).color && !rec(p.lineStyle).color)) lost("palette");
+	for (const code of lostLabelSettings(ss, placeOf)) if (!pie || code !== "labelFormatter") lost(code);
+	if (!pie) {
+		axes(op.xAxis, "top", hex, lost);
+		axes(op.yAxis, "right", hex, lost);
+	}
+	frame(op, hex, lost);
+	for (const key of ["visualMap", "graphic", "dataset", "dataZoom"] as const) if (op[key]) lost(key);
+	if (ss.some((s) => s.emphasis)) lost("emphasis");
+	if (op.tooltip && !list(op.tooltip).every((t) => t.show === false)) lost("tooltip");
+	return [...found];
+}

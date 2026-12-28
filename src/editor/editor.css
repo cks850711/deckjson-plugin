@@ -710,6 +710,22 @@
 .deckjson-editor .dje-prop-unit {
   opacity: 0.6;
 }
+.deckjson-editor .dje-chart-losses {
+  margin: 6px 0;
+}
+.deckjson-editor .dje-chart-losses summary {
+  cursor: pointer;
+}
+.deckjson-editor .dje-chart-loss {
+  padding-left: 1em;
+  text-indent: -1em;
+}
+.deckjson-editor .dje-chart-loss::before {
+  display: inline-block;
+  width: 1em;
+  content: "•";
+  text-indent: 0;
+}
 .deckjson-editor .dje-prop-range {
   width: 84px;
   margin: 0;

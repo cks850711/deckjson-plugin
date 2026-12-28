@@ -8,8 +8,9 @@ import { isObj, own, str, type Rec } from "../model/util";
 import { valueAxisExtras, type AxisExtras, type ChartExtras } from "./chart-axes";
 import { areaFill, barFill, pieFill } from "./chart-fills";
 import { chartFontOpts } from "./chart-fonts";
-import { lostLabelSettings, seriesLabels } from "./chart-labels";
+import { seriesLabels } from "./chart-labels";
 import { legendOf, legendSide, TEXT_PT } from "./chart-layout";
+import { lostSettings, type LossCode, type Report } from "./chart-losses";
 import { scatterRows } from "./chart-scatter";
 import { blanksAs, isBlank } from "./chart-values";
 import type { LineSeriesStyle } from "./chart-xml";
@@ -33,7 +34,7 @@ export interface ChartSeriesData {
 
 export type NativeMapResult =
 	| { ok: false; reason: string; seriesType?: string }
-	| { ok: true; type: string; data: ChartSeriesData[]; opts: Opts; drop: string[]; lineSeries: readonly LineSeriesStyle[] | null; extras: ChartExtras };
+	| { ok: true; type: string; data: ChartSeriesData[]; opts: Opts; drop: LossCode[]; lineSeries: readonly LineSeriesStyle[] | null; extras: ChartExtras };
 
 const rec = (v: unknown): Rec => (isObj(v) ? v : {});
 
@@ -67,37 +68,6 @@ function gridLine(ax: Rec, on: boolean): Opts {
 	// With several colors the canvas takes them in turn, a native chart has one
 	const color = Array.isArray(ls.color) ? (ls.color as unknown[])[0] : ls.color;
 	return { color: nvHex(color) ?? GRID_COLOR, size, style: ls.type === "dashed" ? "dash" : ls.type === "dotted" ? "dot" : "solid" };
-}
-
-/** Settings the native chart cannot keep, as codes. */
-function droppedSettings(op: Rec, ss: Rec[]): string[] {
-	const drop: string[] = [];
-	const chk = (cond: unknown, what: string): void => {
-		if (cond && !drop.includes(what)) drop.push(what);
-	};
-	for (const s of ss) {
-		chk(s.markLine || s.markArea || s.markPoint, "markLine");
-		chk(isObj(s.label) && typeof s.label.formatter === "string", "labelFormatter");
-		chk(s.emphasis, "emphasis");
-		// Per-point colors survive only in pie charts, where chart colors are per item
-		chk(s.type !== "pie" && Array.isArray(s.data) && (s.data as unknown[]).some((v) => isObj(v) && v.itemStyle), "pointColor");
-		chk(rec(s.itemStyle).borderRadius, "barRadius");
-		const a = nvHex(rec(s.itemStyle).color);
-		const b = nvHex(rec(s.lineStyle).color);
-		chk(a && b && a !== b, "lineItemColor");
-		if (s.type !== "scatter") continue;
-		// Every point is written as a circle of 6 pt, which is 8 px
-		for (const p of [s, ...(Array.isArray(s.data) ? (s.data as unknown[]).filter(isObj) : [])]) {
-			chk(p.symbol && p.symbol !== "circle", "symbolShape");
-			chk(p.symbolSize !== undefined && p.symbolSize !== null && p.symbolSize !== 8, "symbolSize");
-		}
-	}
-	for (const code of lostLabelSettings(ss, (p) => own(LABEL_POS, p))) chk(true, code);
-	chk(op.visualMap, "visualMap");
-	chk(op.graphic, "graphic");
-	chk(op.dataZoom, "dataZoom");
-	chk(op.tooltip, "tooltip");
-	return drop;
 }
 
 const LABEL_POS: Readonly<Record<string, string>> = { top: "t", inside: "ctr", insideTop: "inEnd", insideBottom: "inBase", outside: "outEnd", center: "ctr" };
@@ -140,7 +110,7 @@ function commonOpts(op: Rec, ss: Rec[]): Opts {
 	};
 }
 
-function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: string[]): NativeMapResult {
+function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[]): NativeMapResult {
 	const s0 = rec(ss[0]);
 	const raw = Array.isArray(s0.data) ? (s0.data as unknown[]) : [];
 	if (!raw.length) return { ok: false, reason: "emptyData" };
@@ -165,15 +135,15 @@ function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: string[])
 }
 
 /** Puts a setting that is lost on the list, once. */
-const reporter = (drop: string[]) => (code: string): void => {
+const reporter = (drop: LossCode[]): Report => (code) => {
 	if (!drop.includes(code)) drop.push(code);
 };
 
 /** The extras of a value axis; what they cannot hold goes on the list of lost settings. */
-const valueAxis = (axis: unknown, step: unknown, drop: string[]): AxisExtras =>
+const valueAxis = (axis: unknown, step: unknown, drop: LossCode[]): AxisExtras =>
 	valueAxisExtras(axis, typeof step === "number" && step > 0 ? step : null, nvHex, reporter(drop));
 
-function scatterChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, drop: string[]): NativeMapResult {
+function scatterChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[]): NativeMapResult {
 	const { x, ys, spans } = scatterRows(ss);
 	if (ys.every((y) => y.every(isBlank))) return { ok: false, reason: "scatterData" };
 	const [xAx, yAx] = [rec(op.xAxis), rec(op.yAxis)];
@@ -236,14 +206,14 @@ export function nativeMap(op: unknown, labels: ExportLabels): NativeMapResult {
 	const bad = ss.find((s) => own(UNSUPPORTED, s.type));
 	if (bad) return { ok: false, reason: "unsupported", seriesType: String(bad.type) };
 	if (ss.some((s) => s.type !== s0.type)) return { ok: false, reason: "mixedTypes" };
-	const drop = droppedSettings(op, ss);
+	const drop = lostSettings(op, ss, nvHex, (p) => own(LABEL_POS, p));
 	const common = commonOpts(op, ss);
 	if (s0.type === "pie") return pieChart(ss, common, labels, drop);
 	if (s0.type === "scatter") return scatterChart(op, ss, common, labels, drop);
 	return categoryChart(op, ss, common, labels, drop);
 }
 
-function categoryChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, drop: string[]): NativeMapResult {
+function categoryChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[]): NativeMapResult {
 	const xCat = isCat(op.xAxis);
 	if (!xCat && !isCat(op.yAxis)) return { ok: false, reason: "noCategoryAxis" };
 	const catAx = rec(xCat ? op.xAxis : op.yAxis);

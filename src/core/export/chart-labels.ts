@@ -3,6 +3,7 @@
  * part. Fonts keep the mark of chart-fonts.ts and are settled there afterwards. */
 import { isObj, type Rec } from "../model/util";
 import { ownFace, pointFace } from "./chart-fonts";
+import type { LossCode } from "./chart-losses";
 
 export interface LabelStyle {
 	readonly show: boolean;
@@ -50,8 +51,8 @@ export function seriesLabels(s: Rec, hex: (c: unknown) => string | null): Series
 }
 
 /** What the labels lose: a text of their own, or a place other than the one written for the whole chart. */
-export function lostLabelSettings(ss: readonly Rec[], placeOf: (position: unknown) => string | undefined): string[] {
-	const lost = new Set<string>();
+export function lostLabelSettings(ss: readonly Rec[], placeOf: (position: unknown) => string | undefined): LossCode[] {
+	const lost = new Set<LossCode>();
 	const place = placeOf(rec(ss[0]?.label).position);
 	for (const s of ss) {
 		const base = rec(s.label);
