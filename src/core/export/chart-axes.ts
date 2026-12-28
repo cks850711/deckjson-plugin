@@ -7,6 +7,7 @@ import type { SeriesFill } from "./chart-fills";
 import type { SeriesLabels } from "./chart-labels";
 import type { ChartLayout } from "./chart-layout";
 import type { Report } from "./chart-losses";
+import type { SeriesPoints } from "./chart-points";
 import type { RowSpan } from "./chart-scatter";
 
 /** What a value axis of the native chart gets from the axis (or axes) of the option. */
@@ -87,6 +88,8 @@ export interface ChartExtras {
 	readonly layout?: ChartLayout;
 	/** Areas, bars and slices of each series; lines and points have none. */
 	readonly fills?: readonly SeriesFill[];
+	/** The data points of each series of a line chart, or the lines of an area chart. */
+	readonly points?: readonly SeriesPoints[];
 	/** Only for scatter charts: the rows of each series, null when all series share theirs. */
 	readonly rows?: readonly RowSpan[] | null;
 }

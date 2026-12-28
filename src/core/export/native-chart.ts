@@ -12,6 +12,7 @@ import { chartFontOpts } from "./chart-fonts";
 import { seriesLabels } from "./chart-labels";
 import { legendOf, legendSide } from "./chart-layout";
 import { lostSettings, type LossCode, type Report } from "./chart-losses";
+import { areaLine, linePoints } from "./chart-points";
 import { scatterRows } from "./chart-scatter";
 import { canvasStep, type Plotted } from "./chart-steps";
 import { blanksAs, isBlank } from "./chart-values";
@@ -252,7 +253,8 @@ function categoryChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, d
 	const lineSeries = type === "line" ? ss.map(lineStyle) : null;
 	const fills = type === "line" ? [] : ss.map((s) => (type === "bar" ? barFill : areaFill)(s, nvHex));
 	const val = valueAxis(op, xCat ? "yAxis" : "xAxis", drop, { values: data.map((d) => d.values), stacked: stacked && type !== "line", unstacked: stacked && type === "line", area: type === "area" });
-	const extras = { axes: [null, val], labels: ss.map((s) => seriesLabels(s, nvHex)), fills };
+	const points = type === "bar" ? undefined : ss.map((s) => (type === "area" ? areaLine(s, nvHex) : linePoints(s, cats.length, nvHex)));
+	const extras = { axes: [null, val], labels: ss.map((s) => seriesLabels(s, nvHex)), fills, points };
 	const axes = { ...axisOpts(type, stacked, isCat(op.yAxis), ss, catAx, valAx, lineSeries), valAxisMajorUnit: majorUnit(valAx, val) };
 	return { ok: true, drop, type, data, lineSeries, extras, opts: { ...common, ...axes, ...(displayBlanksAs ? { displayBlanksAs } : {}) } };
 }

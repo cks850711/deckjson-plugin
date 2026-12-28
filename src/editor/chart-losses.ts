@@ -31,7 +31,7 @@ const WORDS: Readonly<Record<LossCode, string>> = {
 	lineStack: "折線的堆疊",
 	lineType: "折線的虛線",
 	step: "階梯狀的線",
-	areaLine: "區域上緣的線",
+	areaLine: "區域上緣的線（會變成整圈）",
 	areaMixed: "只有部分系列填滿的區域",
 	areaGap: "區域圖空白資料的缺口",
 	connectNulls: "各系列不同的空白資料連法",

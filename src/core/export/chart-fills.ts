@@ -5,7 +5,7 @@ import { px2emu } from "../model/constants";
 import { lineWidth, settingNumber } from "../model/option-number";
 import { isObj, own, type Rec } from "../model/util";
 
-interface Border {
+export interface Border {
 	/** Six hex digits. */
 	readonly color: string;
 	readonly px: number;
@@ -23,10 +23,10 @@ export interface SeriesFill {
 
 type Hex = (c: unknown) => string | null;
 const rec = (v: unknown): Rec => (isObj(v) ? v : {});
-const DASH: Readonly<Record<string, string>> = { dashed: "dash", dotted: "dot" };
+export const DASH: Readonly<Record<string, string>> = { dashed: "dash", dotted: "dot" };
 
 /* The canvas draws a border only when it has a color; it is 1 px wide unless the option says otherwise. */
-function borderOf(style: Rec, hex: Hex): Border | null {
+export function borderOf(style: Rec, hex: Hex): Border | null {
 	const color = hex(style.borderColor);
 	const px = lineWidth(style.borderWidth, 1, 96 / 72);
 	return color && px > 0 ? { color, px, dash: own(DASH, style.borderType) ?? "solid" } : null;
@@ -47,8 +47,9 @@ export const pieFill = (s: Rec, items: readonly unknown[], hex: Hex): SeriesFill
 	slices: items.map((d) => borderOf({ ...rec(s.itemStyle), ...rec(rec(d).itemStyle) }, hex)),
 });
 
-/** In the form the library writes a border. */
-const lineXml = (b: Border): string => `<a:ln w="${px2emu(b.px)}" cap="flat"><a:solidFill><a:srgbClr val="${b.color}"/></a:solidFill><a:prstDash val="${b.dash}"/><a:round/></a:ln>`;
+/** In the form the library writes a border. `inColor` goes into the color, an alpha for example. */
+export const lineXml = (b: Border, inColor = ""): string =>
+	`<a:ln w="${px2emu(b.px)}" cap="flat"><a:solidFill><a:srgbClr val="${b.color}"${inColor ? `>${inColor}</a:srgbClr>` : "/>"}</a:solidFill><a:prstDash val="${b.dash}"/><a:round/></a:ln>`;
 
 /** The first shape in `xml` with a border right after its fill, where the format wants it. */
 const bordered = (xml: string, b: Border | null): string => (b ? xml.replace(/<c:spPr>[\s\S]*?<\/a:solidFill>/, (head) => head + lineXml(b)) : xml);

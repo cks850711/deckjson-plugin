@@ -25,7 +25,7 @@ export const EN_CHARTLOSS: LanguagePack = {
 	"折線的堆疊": "Stacked lines",
 	"折線的虛線": "Dashed lines",
 	"階梯狀的線": "Lines in steps",
-	"區域上緣的線": "The line along the top of an area",
+	"區域上緣的線（會變成整圈）": "The line along the top of an area (it goes all around)",
 	"只有部分系列填滿的區域": "Areas filled for only some of the series",
 	"區域圖空白資料的缺口": "Gaps for empty data in area charts",
 	"各系列不同的空白資料連法": "Empty data joined in some series only",

@@ -72,7 +72,7 @@ describe("X05 native line chart, per series", () => {
 
 	it("X05 treats showSymbol false as no data points, and a number above 0 as smooth", async () => {
 		const sers = readSeries(await chartXml({ ...axes, series: [line({ showSymbol: false, smooth: 0.5 }), line({ smooth: 0 }), line({ showSymbol: true, symbol: "rect" })] }));
-		expect(sers.map((s) => s.symbol)).toEqual(["none", "circle", "circle"]);
+		expect(sers.map((s) => s.symbol)).toEqual(["none", "circle", "square"]);
 		expect(sers.map((s) => s.smooth)).toEqual(["1", "0", "0"]);
 	});
 

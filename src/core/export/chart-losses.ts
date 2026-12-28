@@ -29,7 +29,8 @@ function lostColor(c: unknown, hex: Hex, lost: Report): void {
 	else if (typeof one === "string" && one && !hex(one) && !/^(inherit|auto|transparent|none)$/.test(one)) lost("colorForm");
 }
 
-/** Every point is written as a circle of 6 pt, which is 8 px. The hollow circle is what ECharts draws by default. */
+/** Every point of a scatter chart is written as a circle of 6 pt, which is 8 px. A line chart keeps the shapes the format
+ *  has and the sizes to the nearest point (chart-points.ts), so for lines this still names more than is lost. */
 function symbols(s: Rec, lost: Report): void {
 	const line = s.type === "line";
 	if (line && (s.showSymbol === false || s.symbol === "none")) return;
