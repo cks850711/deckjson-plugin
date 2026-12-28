@@ -110,16 +110,16 @@ describe("X12 minor grid lines in a native chart", () => {
 		expect((await axes(lying({ interval: 0.5, minorSplitLine: MINOR })))[1]).toMatchObject({ majorUnit: "0.5", minorUnit: "0.1" });
 	});
 
-	it("X12 without a step set PowerPoint picks both, also dividing by five", async () => {
-		expect((await axes(col({ minorSplitLine: MINOR })))[1]).toMatchObject({ majorUnit: null, minorUnit: null });
+	it("X12 without a step set both are those of the canvas, also dividing by five (X23)", async () => {
+		expect((await axes(col({ minorSplitLine: MINOR })))[1]).toMatchObject({ majorUnit: "5", minorUnit: "1" });
 	});
 
-	it("X12 another number of parts is kept with a step set, and reported without one", async () => {
+	it("X12 another number of parts is kept with a step set and without one", async () => {
 		const parts = (splitNumber: unknown, more: Rec = {}): Rec => col({ minorTick: { splitNumber }, minorSplitLine: MINOR, ...more });
 		expect((await axes(parts(4, { interval: 10 })))[1].minorUnit).toBe("2.5");
 		expect(dropped(parts(4, { interval: 10 }))).toEqual([]);
-		expect((await axes(parts(4)))[1].minorUnit).toBeNull();
-		expect(dropped(parts(4))).toEqual(["minorGridInterval"]);
+		expect((await axes(parts(4)))[1].minorUnit).toBe("1.25");
+		expect(dropped(parts(4))).toEqual([]);
 		// Out of range the canvas takes five
 		for (const n of [0, -2, 100, "x"]) {
 			expect((await axes(parts(n, { interval: 10 })))[1].minorUnit).toBe("2");
@@ -193,9 +193,9 @@ describe("X12 charts with two value axes", () => {
 		const m = { minorSplitLine: MINOR };
 		expect((await axes(col([m, {}])))[1].minor).toEqual(DRAWN);
 		expect((await axes(col([{}, m])))[1].minor).toEqual(DRAWN);
-		expect(dropped(col([{}, m]))).toEqual([]);
+		expect(dropped(col([{}, m]))).toEqual(["minorGridInterval"]);
 		expect((await axes(col([m, { minorSplitLine: { show: true } }])))[1].minor).toEqual(DRAWN);
-		expect(dropped(col([m, { minorSplitLine: { show: true } }]))).toEqual(["minorGrid"]);
+		expect(dropped(col([m, { minorSplitLine: { show: true } }]))).toEqual(["minorGridInterval", "minorGrid"]);
 	});
 });
 

@@ -13,6 +13,7 @@ import { seriesLabels } from "./chart-labels";
 import { legendOf, legendSide } from "./chart-layout";
 import { lostSettings, type LossCode, type Report } from "./chart-losses";
 import { scatterRows } from "./chart-scatter";
+import { canvasStep, type Plotted } from "./chart-steps";
 import { blanksAs, isBlank } from "./chart-values";
 import type { LineSeriesStyle } from "./chart-xml";
 import type { ExportLabels } from "./labels";
@@ -147,27 +148,35 @@ const reporter = (drop: LossCode[]): Report => (code) => {
 	if (!drop.includes(code)) drop.push(code);
 };
 
-/** The extras of a value axis; what they cannot hold goes on the list of lost settings. */
-const valueAxis = (axis: unknown, step: unknown, drop: LossCode[]): AxisExtras =>
-	valueAxisExtras(axis, axisStep(step) ?? null, nvHex, reporter(drop));
+/** The extras of a value axis; what they cannot hold goes on the list of lost settings. Minor grid lines need the step
+ *  of the axis: the one of the option, or else the one the canvas picks. */
+function valueAxis(op: Rec, key: "xAxis" | "yAxis", drop: LossCode[], plotted: Pick<Plotted, "values"> & Partial<Plotted>): AxisExtras {
+	const ax = rec(op[key]);
+	const there = { stacked: false, unstacked: false, area: false, min: settingNumber(ax.min), max: settingNumber(ax.max), ...plotted };
+	return valueAxisExtras(op[key], (parts) => axisStep(ax.interval) ?? canvasStep(op, key, parts, there), nvHex, reporter(drop));
+}
+
+/* Written only when the option has a step, or minor grid lines need one: a fixed unit no longer follows the numbers
+   when someone changes them in PowerPoint. */
+const majorUnit = (ax: Rec, x: AxisExtras): number | undefined => axisStep(ax.interval) ?? x.step ?? undefined;
 
 function scatterChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[]): NativeMapResult {
 	const { x, ys, spans } = scatterRows(ss);
 	if (ys.every((y) => y.every(isBlank))) return { ok: false, reason: "scatterData" };
-	const [xAx, yAx] = [rec(op.xAxis), rec(op.yAxis)];
+	const axes = [valueAxis(op, "xAxis", drop, { values: [x] }), valueAxis(op, "yAxis", drop, { values: ys })] as const;
 	return {
 		ok: true,
 		drop,
 		lineSeries: null,
-		extras: { axes: [valueAxis(op.xAxis, xAx.interval, drop), valueAxis(op.yAxis, yAx.interval, drop)], labels: ss.map((s) => seriesLabels(s, nvHex)), rows: spans },
+		extras: { axes, labels: ss.map((s) => seriesLabels(s, nvHex)), rows: spans },
 		type: "scatter",
 		data: [{ name: "X", values: x }, ...ss.map((s, i) => ({ name: s.name || labels.series(i + 1), values: ys[i] ?? [] }))],
-		opts: { ...common, ...scatterAxisOpts(xAx, yAx) },
+		opts: { ...common, ...scatterAxisOpts(rec(op.xAxis), rec(op.yAxis), axes) },
 	};
 }
 
 /** Both axes of a scatter chart are value axes; the library calls the x axis the category axis here too. */
-function scatterAxisOpts(x: Rec, y: Rec): Opts {
+function scatterAxisOpts(x: Rec, y: Rec, [xExtra, yExtra]: readonly [AxisExtras, AxisExtras]): Opts {
 	return {
 		// No line from point to point
 		lineSize: 0,
@@ -179,8 +188,8 @@ function scatterAxisOpts(x: Rec, y: Rec): Opts {
 		valAxisMinVal: settingNumber(y.min),
 		catAxisMaxVal: settingNumber(x.max),
 		valAxisMaxVal: settingNumber(y.max),
-		catAxisMajorUnit: axisStep(x.interval),
-		valAxisMajorUnit: axisStep(y.interval),
+		catAxisMajorUnit: majorUnit(x, xExtra),
+		valAxisMajorUnit: majorUnit(y, yExtra),
 		catAxisOrientation: x.inverse ? "maxMin" : undefined,
 		valAxisOrientation: y.inverse ? "maxMin" : undefined,
 	};
@@ -242,8 +251,9 @@ function categoryChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, d
 	const displayBlanksAs = blanksAs(type, ss, data.map((d) => d.values), reporter(drop));
 	const lineSeries = type === "line" ? ss.map(lineStyle) : null;
 	const fills = type === "line" ? [] : ss.map((s) => (type === "bar" ? barFill : areaFill)(s, nvHex));
-	const extras = { axes: [null, valueAxis(xCat ? op.yAxis : op.xAxis, valAx.interval, drop)], labels: ss.map((s) => seriesLabels(s, nvHex)), fills };
-	const axes = axisOpts(type, stacked, isCat(op.yAxis), ss, catAx, valAx, lineSeries);
+	const val = valueAxis(op, xCat ? "yAxis" : "xAxis", drop, { values: data.map((d) => d.values), stacked: stacked && type !== "line", unstacked: stacked && type === "line", area: type === "area" });
+	const extras = { axes: [null, val], labels: ss.map((s) => seriesLabels(s, nvHex)), fills };
+	const axes = { ...axisOpts(type, stacked, isCat(op.yAxis), ss, catAx, valAx, lineSeries), valAxisMajorUnit: majorUnit(valAx, val) };
 	return { ok: true, drop, type, data, lineSeries, extras, opts: { ...common, ...axes, ...(displayBlanksAs ? { displayBlanksAs } : {}) } };
 }
 
@@ -296,7 +306,6 @@ function axisOpts(type: string, stacked: boolean, yCat: boolean, ss: Rec[], catA
 		barGapWidthPct: type === "bar" && s0.barWidth ? Math.max(0, Math.min(500, Math.round(100 / (parseFloat(str(s0.barWidth)) / 100) - 100))) : undefined,
 		...axisNameOpts(catAx, valAx),
 		...axisStyleOpts(catAx, valAx),
-		valAxisMajorUnit: axisStep(valAx.interval),
 		valAxisOrientation: valAx.inverse ? "maxMin" : undefined,
 		...(lines
 			? // Chart-wide values for a line chart: the first visible width, so the library writes a normal

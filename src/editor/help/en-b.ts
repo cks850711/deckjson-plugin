@@ -89,6 +89,7 @@ export const HELP_EN_B = String.raw`      <h4 data-tab="Custom geometry">Custom 
       <ul>
         <li>A chart can export as a <b>native PowerPoint chart</b> (data editable in PowerPoint, follows the destination master) or stay a <b>PNG</b> (looks exactly like the canvas).</li>
         <li>Rounded bar corners have no native PowerPoint equivalent and are marked “<b>PNG only</b>”. With “Export as native chart” ticked they are <b>disabled outright</b>, so you can't set a value that would vanish on export.</li>
+        <li>In a native chart with minor gridlines on, the gridline interval is fixed to the one on the canvas. If you later make the numbers much larger in PowerPoint, adjust the axis interval yourself, or the lines will be too close together.</li>
       </ul>
       <h4 data-tab="Slides">Per-slide settings</h4>
       <p class="hWhere">In the right panel — when <b>nothing on the canvas is selected</b>, the right panel shows the slide's properties (slide style, section, speaker notes, templates &amp; merge).</p>

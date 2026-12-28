@@ -13,6 +13,8 @@ import type { RowSpan } from "./chart-scatter";
 export interface AxisExtras {
 	readonly hideLabels: boolean;
 	readonly minor: MinorGrid | null;
+	/** The major unit the minor grid belongs to; null without one, and when it is left to PowerPoint. */
+	readonly step: number | null;
 }
 
 export interface MinorGrid {
@@ -32,8 +34,11 @@ const EMU_PER_PT = 12700;
 const MINOR_COLOR = "F4F7FD";
 const PARTS = 5;
 
-/** The minor grid of one axis, or null. `step` is the distance of the major lines when the option sets it. */
-function minorGrid(ax: Rec, step: number | null, hex: (c: unknown) => string | null, lost: Report): MinorGrid | null {
+/** The distance of the major lines, given into how many parts the minor ones divide it; null when it is not known. */
+export type StepOf = (parts: number) => number | null;
+
+/** The minor grid of one axis with the step it belongs to, or null. */
+function minorGrid(ax: Rec, stepOf: StepOf, hex: (c: unknown) => string | null, lost: Report): { grid: MinorGrid; step: number | null } | null {
 	const minor = rec(ax.minorSplitLine);
 	const st = rec(minor.lineStyle);
 	const width = lineWidth(st.width, 1);
@@ -42,24 +47,22 @@ function minorGrid(ax: Rec, step: number | null, hex: (c: unknown) => string | n
 	const parts = n !== undefined && n < 100 ? n : PARTS;
 	/* Without a step PowerPoint picks the major unit, and a fifth of it for the minor one: a distance written
 	   here for a unit that is not known would put the minor lines out of step with the major ones. */
-	if (step === null && parts !== PARTS) lost("minorGridInterval");
-	return {
-		color: hex(st.color) ?? MINOR_COLOR,
-		width,
-		dash: own(DASH, st.type) ?? "solid",
-		unit: step === null ? null : (axisStep(Number((step / parts).toPrecision(12))) ?? null),
-	};
+	const step = stepOf(parts);
+	const unit = step === null ? null : (axisStep(Number((step / parts).toPrecision(12))) ?? null);
+	if (unit === null) lost("minorGridInterval");
+	return { grid: { color: hex(st.color) ?? MINOR_COLOR, width, dash: own(DASH, st.type) ?? "solid", unit }, step: unit === null ? null : step };
 }
 
 /** What the value axis of the native chart gets. `axis` is a key of the option: an axis, or a list of them when the
- *  chart has two; those share one axis in the native chart, so its labels go only when all of them hide theirs. */
-export function valueAxisExtras(axis: unknown, step: number | null, hex: (c: unknown) => string | null, lost: Report): AxisExtras {
+ *  chart has two; those share one axis in the native chart, so its labels go only when all of them hide theirs.
+ *  `stepOf` is called only for minor grid lines that are drawn: it may have to ask ECharts. */
+export function valueAxisExtras(axis: unknown, stepOf: StepOf, hex: (c: unknown) => string | null, lost: Report): AxisExtras {
 	const all = (Array.isArray(axis) ? (axis as unknown[]) : [axis]).filter(isObj);
 	const hidden = all.filter((ax) => rec(ax.axisLabel).show === false).length;
 	if (hidden > 0 && hidden < all.length) lost("hiddenValueLabels");
-	const minors = all.map((ax) => minorGrid(ax, step, hex, lost)).filter((m) => m !== null);
+	const minors = all.map((ax) => minorGrid(ax, stepOf, hex, lost)).filter((m) => m !== null);
 	if (minors.length > 1) lost("minorGrid");
-	return { hideLabels: hidden > 0 && hidden === all.length, minor: minors[0] ?? null };
+	return { hideLabels: hidden > 0 && hidden === all.length, minor: minors[0]?.grid ?? null, step: minors[0]?.step ?? null };
 }
 
 function patchAxis(xml: string, x: AxisExtras): string {

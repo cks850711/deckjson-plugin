@@ -1,0 +1,118 @@
+/* The interval ECharts picks for a value axis that has none of its own (X23). PowerPoint would pick another one, and
+ * the minor grid lines with it. The answer comes from ECharts: a chart in its server mode, which has no element on
+ * the page and draws nothing on screen, is given the parts of the option that can move the scale, asked, and disposed.
+ * Working it out here would mean copying the rules for stacks, splitNumber, minInterval, scale, boundaryGap and more. */
+import { init } from "echarts/dist/echarts.esm.min.mjs";
+import { axisStep } from "../model/option-number";
+import { cloneJson, isObj, type Rec } from "../model/util";
+import { chartSafeOption } from "../render/chart";
+
+/** What PowerPoint will have on the axis. */
+export interface Plotted {
+	/** The exported values of each series. */
+	readonly values: readonly (readonly unknown[])[];
+	/** Whether PowerPoint puts the series on top of each other. */
+	readonly stacked: boolean;
+	/** Whether the canvas does so and PowerPoint does not: stacked lines. */
+	readonly unstacked: boolean;
+	/** An area always starts at 0 there, other charts only when their values are not close together. */
+	readonly area: boolean;
+	readonly min: number | undefined;
+	readonly max: number | undefined;
+}
+
+type Key = "xAxis" | "yAxis";
+type Range = readonly [number, number];
+
+interface Scale {
+	readonly type: string;
+	getInterval(): number;
+	getExtent(): [number, number];
+}
+interface Model {
+	getComponent(key: string, index: number): { axis?: { scale: Scale } } | undefined;
+}
+
+/* Everything else of an option leaves the scale of an axis alone: titles, tooltips, colors, pictures. */
+const KEYS = ["xAxis", "yAxis", "grid", "legend", "series", "dataset", "dataZoom"];
+/* Options that hold several versions of the chart: which one is drawn depends on the size, or changes. */
+const VERSIONS = ["baseOption", "options", "media", "timeline"];
+
+/** The interval and the range of the axis on the canvas, or null when it has no fixed interval there (a logarithmic
+ *  or time axis) or ECharts rejects the option. The interval of a value axis does not depend on the size. */
+function ask(op: Rec, key: Key): { step: number; range: Range } | null {
+	if (VERSIONS.some((k) => op[k] !== undefined && op[k] !== null)) return null;
+	const part: Rec = { animation: false };
+	for (const k of KEYS) if (op[k] !== undefined) part[k] = op[k];
+	// Undisposed, a chart in this mode keeps a timer
+	let inst: ReturnType<typeof init> | undefined;
+	try {
+		inst = init(null, null, { renderer: "svg", ssr: true, width: 480, height: 320 });
+		inst.setOption(chartSafeOption(cloneJson(part)) as Parameters<typeof inst.setOption>[0]);
+		const scale = (inst as unknown as { getModel(): Model }).getModel().getComponent(key, 0)?.axis?.scale;
+		const step = scale?.type === "interval" ? axisStep(Number(scale.getInterval().toPrecision(12))) : undefined;
+		return scale && step !== undefined ? { step, range: scale.getExtent() } : null;
+	} catch {
+		return null;
+	} finally {
+		inst?.dispose();
+	}
+}
+
+const numbers = (list: readonly unknown[]): number[] => list.filter((v) => typeof v === "number");
+
+/** Lowest and highest value; of a stack, the totals above and below 0. */
+function rangeOf(values: Plotted["values"], stacked: boolean): Range {
+	let [lo, hi] = [Infinity, -Infinity];
+	const add = (v: number): void => {
+		lo = Math.min(lo, v);
+		hi = Math.max(hi, v);
+	};
+	if (!stacked) for (const row of values) numbers(row).forEach(add);
+	else {
+		for (let i = 0; i < Math.max(...values.map((row) => row.length)); i++) {
+			const here = numbers(values.map((row) => row[i]));
+			add(here.reduce((sum, v) => sum + Math.max(0, v), 0));
+			add(here.reduce((sum, v) => sum + Math.min(0, v), 0));
+		}
+	}
+	return lo <= hi ? [lo, hi] : [0, 0];
+}
+
+const from0 = ([lo, hi]: Range): number => Math.max(hi, 0) - Math.min(lo, 0);
+
+/** The length of the axis in PowerPoint. Ends that are not set are its own choice: 0 is on the axis, unless the
+ *  values differ by less than a sixth of the largest one. Microsoft documents that rule for all but area charts. */
+function spanThere(p: Plotted): number {
+	const [lo, hi] = rangeOf(p.values, p.stacked);
+	const close = !p.area && lo * hi > 0 && hi - lo <= Math.max(Math.abs(lo), Math.abs(hi)) / 6;
+	return (p.max ?? (close ? hi : Math.max(hi, 0))) - (p.min ?? (close ? lo : Math.min(lo, 0)));
+}
+
+/* PowerPoint may have more on the axis than the canvas: series the legend hides, 0 where scale leaves it out. An
+   interval made for the canvas can then be far too small. It is kept up to this many minor lines, sixteen steps of
+   five parts, or twice as many as on the canvas; above MOST there is less than a pixel or two for each. */
+const FINE = 80;
+const MOST = 300;
+
+function readable(line: number, range: Range, p: Plotted): boolean {
+	const there = spanThere(p);
+	if (!isFinite(there) || there < 0 || (there === 0 && (p.min !== undefined || p.max !== undefined))) return false;
+	// Stacked lines lie flat there: with the interval of the stack they would have hardly a line left
+	if (p.unstacked && from0(rangeOf(p.values, true)) > 2 * from0(rangeOf(p.values, false))) return false;
+	const here = (range[1] - range[0]) / line;
+	return Math.max(here, there / line) <= MOST && there / line <= Math.max(FINE, 2 * here);
+}
+
+/** The interval of the canvas for the native chart, or null to leave it to PowerPoint. `parts` is into how many the
+ *  minor lines divide it. With two value axes there is no one answer: they share one axis in the native chart. */
+export function canvasStep(op: Rec, key: Key, parts: number, p: Plotted): number | null {
+	const axis = op[key];
+	if (Array.isArray(axis) && axis.filter(isObj).length !== 1) return null;
+	// Of a part that is no whole number the canvas starts anew at every major line, PowerPoint does not
+	if (!Number.isInteger(parts)) return null;
+	const got = ask(op, key);
+	// A step longer than the axis is nowhere on the canvas; in PowerPoint it would take the numbers off the axis
+	if (!got || got.step > (got.range[1] - got.range[0]) * (1 + 1e-9)) return null;
+	return readable(got.step / parts, got.range, p) ? got.step : null;
+}
