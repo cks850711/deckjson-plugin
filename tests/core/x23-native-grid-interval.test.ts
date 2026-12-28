@@ -182,6 +182,7 @@ describe("X23 random charts", () => {
 		return kind === "lying" ? { option: { ...rest, xAxis: v, yAxis: c, series }, keys: ["xAxis"] } : { option: { ...rest, xAxis: c, yAxis: v, series }, keys: ["yAxis"] };
 	}
 
+	// Takes 3 to 6 s, too close to the usual limit of 5 s
 	it("X23 in 1,000 charts of all kinds the units are those of the canvas, or the list says they are not", () => {
 		let [kept, left] = [0, 0];
 		const wrong: string[] = [];
@@ -205,7 +206,7 @@ describe("X23 random charts", () => {
 		expect(kept).toBeGreaterThan(1000);
 		// Left to PowerPoint only where it would draw a great many lines
 		expect(left / (kept + left)).toBeLessThan(0.05);
-	});
+	}, 30_000);
 });
 
 describe("X23 left to PowerPoint, and on the list", () => {
