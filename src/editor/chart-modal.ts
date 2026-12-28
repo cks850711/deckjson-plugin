@@ -8,7 +8,7 @@
  * (undo) the page that is open is drawn again; when the chart or its page is gone the window closes. */
 import { h, setSign } from "./dom";
 import type { EditorInstance } from "./instance";
-import { attachPanelDrag, dockBelow, keepPanelInFrame } from "./panel-drag";
+import { attachPanelDrag, dockPanel, keepPanelInFrame } from "./panel-drag";
 import { fieldChanged, pageClicked } from "./chart-actions";
 import { buildDataPage, drawData } from "./chart-data";
 import { attachData, cellChanged, leaveCell, toolPressed } from "./chart-data-actions";
@@ -152,7 +152,7 @@ function build(ed: EditorInstance): ChartUi {
 	const ui: ChartUi = { modal, tag, tabs, vis, data, json, area, maps, apply, target: null, tab: "vis", key: "", palette: null, fields: new Map() };
 	ed.root.appendChild(modal);
 	attachPanelDrag(ed, head, modal, MOVED);
-	followToolbar(ed, ui);
+	followTab(ed, ui);
 	ed.listen(modal, "click", (e) => {
 		const node = isElement(e.target) ? e.target.closest<HTMLElement>("[data-role]") : null;
 		if (node?.dataset.role) pressed(ed, ui, node, node.dataset.role);
@@ -178,18 +178,21 @@ export function openChart(ed: EditorInstance, el: { id: string }): void {
 	ui.tag.textContent = ed.t("圖表：{0}", el.id);
 	ui.modal.hidden = false;
 	setTab(ed, ui, "vis");
-	/* After the page is drawn: the window has its height then. */
+	/* After the page is drawn: the window has its height then. The first line does not need the toolbar. */
 	keepPanelInFrame(ed, ui.modal);
 	dock(ed, ui);
 }
 
-/** A window never dragged sits under the toolbar (K81). */
+/** Under the toolbar as long as it was not dragged (K81), and inside the tab in any case (K87). */
 function dock(ed: EditorInstance, ui: ChartUi): void {
-	if (!ui.modal.hidden && !ui.modal.classList.contains(MOVED)) dockBelow(ed, ui.modal, ed.layout.toolbar);
+	if (!ui.modal.hidden) dockPanel(ed, ui.modal, ed.layout.toolbar, ui.modal.classList.contains(MOVED));
 }
 
-/** The toolbar takes a second row when the tab narrows: the window follows it. */
-function followToolbar(ed: EditorInstance, ui: ChartUi): void {
+/** The toolbar takes a second row when the tab narrows, and the tab can get lower too: the window follows both. */
+function followTab(ed: EditorInstance, ui: ChartUi): void {
 	const Observer = ed.win.ResizeObserver as typeof ResizeObserver | undefined;
-	if (typeof Observer === "function") new Observer(() => dock(ed, ui)).observe(ed.layout.toolbar);
+	if (typeof Observer !== "function") return;
+	const watch = new Observer(() => dock(ed, ui));
+	watch.observe(ed.layout.toolbar);
+	watch.observe(ed.root);
 }

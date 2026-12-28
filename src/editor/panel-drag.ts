@@ -36,15 +36,31 @@ export function keepPanelInFrame(ed: EditorInstance, panel: HTMLElement): void {
 	placeAt(ed, panel, r, { w: r.width, h: r.height });
 }
 
-/** Puts the top of a panel that was never dragged just under `bar`, however many rows the bar takes, and
- *  ends it inside its frame (K81). Nothing is done when there is no layout to measure. */
-export function dockBelow(ed: EditorInstance, panel: HTMLElement, bar: HTMLElement): void {
+/** Room left between a docked panel and what is next to it: the toolbar, an edge of its frame. */
+const GAP = 8;
+
+/** Fits a panel into its frame. One that was never dragged gets its top just under `bar`, however many rows the
+ *  bar takes, and ends inside the frame (K81); when it does not fit where the stylesheet puts it from the right, it
+ *  goes to the left edge (K87). One that was `moved` stays where it is, pulled back as far as it has to be.
+ *  Nothing is done when there is no layout to measure. */
+export function dockPanel(ed: EditorInstance, panel: HTMLElement, bar: HTMLElement, moved: boolean): void {
 	const frame = frameOf(ed, panel.parentElement ?? ed.root);
 	const r = bar.getBoundingClientRect();
 	if (r.height <= 0) return;
-	const top = Math.round(r.bottom - frame.top) + 8;
-	panel.style.top = `${String(top)}px`;
-	panel.style.maxHeight = `${String(Math.max(0, frame.h - top - 8))}px`;
+	const top = Math.round(r.bottom - frame.top) + GAP;
+	const s = panel.style;
+	/* The frame is the tab, not the window that vw and vh in the stylesheet count from. */
+	s.maxHeight = `${String(Math.max(0, frame.h - top - GAP))}px`;
+	s.maxWidth = `${String(Math.max(0, frame.w - 2 * GAP))}px`;
+	if (moved) {
+		keepPanelInFrame(ed, panel);
+		return;
+	}
+	s.top = `${String(top)}px`;
+	s.left = s.right = "";
+	if (panel.getBoundingClientRect().left - frame.left >= GAP) return;
+	s.left = `${String(GAP)}px`;
+	s.right = "auto";
 }
 
 /** Lets `head` drag `panel`. A press on a button in the title bar is not a drag. */
