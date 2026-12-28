@@ -6,6 +6,7 @@
 import { seriesList } from "../model/chart";
 import { isObj, own, str, type Rec } from "../model/util";
 import { valueAxisExtras, type AxisExtras, type ChartExtras } from "./chart-axes";
+import { areaFill, barFill, pieFill } from "./chart-fills";
 import { chartFontOpts } from "./chart-fonts";
 import { lostLabelSettings, seriesLabels } from "./chart-labels";
 import { legendOf, legendSide, TEXT_PT } from "./chart-layout";
@@ -53,14 +54,19 @@ const pointValue = (v: unknown): unknown => (isBlank(nvNum(v)) ? null : nvNum(v)
    only sets a line color does not silently fall back to the default palette. */
 const serColor = (s: Rec): string | null => nvHex(rec(s.itemStyle).color) || nvHex(rec(s.lineStyle).color);
 
-function gridLine(ax: unknown): Opts | undefined {
-	const ls = rec(rec(rec(ax).splitLine).lineStyle);
-	const o: Opts = {};
-	if (nvHex(ls.color)) o.color = nvHex(ls.color);
-	if (typeof ls.width === "number") o.size = ls.width;
-	if (ls.type === "dashed") o.style = "dash";
-	else if (ls.type === "dotted") o.style = "dot";
-	return Object.keys(o).length ? o : undefined;
+/* What ECharts draws when the option says nothing. A width on the canvas is a length in px, 96 of which are 72 pt. */
+const [GRID_COLOR, AXIS_COLOR] = ["E0E6F1", "6E7079"];
+const linePt = (width: unknown): number => (typeof width === "number" ? width : 1) * 0.75;
+
+/** The major grid lines of an axis; those of a category axis are off unless they are switched on. */
+function gridLine(ax: Rec, on: boolean): Opts {
+	const sl = rec(ax.splitLine);
+	const ls = rec(sl.lineStyle);
+	const size = linePt(ls.width);
+	if (!(typeof sl.show === "boolean" ? sl.show : on) || !(size > 0)) return { style: "none" };
+	// With several colors the canvas takes them in turn, a native chart has one
+	const color = Array.isArray(ls.color) ? (ls.color as unknown[])[0] : ls.color;
+	return { color: nvHex(color) ?? GRID_COLOR, size, style: ls.type === "dashed" ? "dash" : ls.type === "dotted" ? "dot" : "solid" };
 }
 
 /** Settings the native chart cannot keep, as codes. */
@@ -116,8 +122,6 @@ function commonOpts(op: Rec, ss: Rec[]): Opts {
 	const lg = legendOf(op);
 	const legendOn = isObj(op.legend) && lg.show !== false;
 	const lb0 = rec(ss[0]?.label);
-	const it0 = rec(ss[0]?.itemStyle);
-	const bw = it0.borderWidth;
 	const lts = rec(lg.textStyle);
 	return {
 		showLegend: legendOn,
@@ -130,7 +134,6 @@ function commonOpts(op: Rec, ss: Rec[]): Opts {
 		// Written even when it is not set: the room for the legend and the axis names is computed from their size
 		legendFontSize: lts.fontSize || TEXT_PT,
 		legendColor: nvHex(lts.color) || undefined,
-		...(Number(bw) > 0 ? { dataBorder: { pct: bw, color: nvHex(it0.borderColor) || "FFFFFF" } } : {}),
 		...(typeof op.backgroundColor === "string" && nvHex(op.backgroundColor) ? { chartArea: { fill: { color: nvHex(op.backgroundColor) } } } : {}),
 		...titleOpts(op),
 		...chartFontOpts(op, ss, rec(flat ? op.yAxis : op.xAxis), rec(flat ? op.xAxis : op.yAxis)),
@@ -148,7 +151,7 @@ function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: string[])
 		ok: true,
 		drop,
 		lineSeries: null,
-		extras: { axes: [], labels: [seriesLabels(s0, nvHex)] },
+		extras: { axes: [], labels: [seriesLabels(s0, nvHex)], fills: [pieFill(s0, raw, nvHex)] },
 		type: inner > 0 ? "doughnut" : "pie",
 		data: [{ name: s0.name || labels.series(1), labels: d.map((x) => x.name), values: d.map((x) => x.value) }],
 		opts: {
@@ -188,12 +191,11 @@ function scatterChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, dr
 /** Both axes of a scatter chart are value axes; the library calls the x axis the category axis here too. */
 function scatterAxisOpts(x: Rec, y: Rec): Opts {
 	const numeric = (v: unknown): number | undefined => (typeof v === "number" ? v : undefined);
-	const grid = (ax: Rec): Opts | undefined => (rec(ax.splitLine).show === false ? { style: "none" } : gridLine(ax));
 	return {
 		// No line from point to point
 		lineSize: 0,
-		catGridLine: grid(x),
-		valGridLine: grid(y),
+		catGridLine: gridLine(x, true),
+		valGridLine: gridLine(y, true),
 		...axisNameOpts(x, y),
 		...axisStyleOpts(x, y),
 		catAxisMinVal: numeric(x.min),
@@ -260,7 +262,8 @@ function categoryChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, d
 	}));
 	const displayBlanksAs = blanksAs(type, ss, data.map((d) => d.values), reporter(drop));
 	const lineSeries = type === "line" ? ss.map(lineStyle) : null;
-	const extras = { axes: [null, valueAxis(xCat ? op.yAxis : op.xAxis, valAx.interval, drop)], labels: ss.map((s) => seriesLabels(s, nvHex)) };
+	const fills = type === "line" ? [] : ss.map((s) => (type === "bar" ? barFill : areaFill)(s, nvHex));
+	const extras = { axes: [null, valueAxis(xCat ? op.yAxis : op.xAxis, valAx.interval, drop)], labels: ss.map((s) => seriesLabels(s, nvHex)), fills };
 	const axes = axisOpts(type, stacked, isCat(op.yAxis), ss, catAx, valAx, lineSeries);
 	return { ok: true, drop, type, data, lineSeries, extras, opts: { ...common, ...axes, ...(displayBlanksAs ? { displayBlanksAs } : {}) } };
 }
@@ -283,8 +286,8 @@ function axisStyleOpts(catAx: Rec, valAx: Rec): Opts {
 	const cls = rec(rec(catAx.axisLine).lineStyle);
 	const vls = rec(rec(valAx.axisLine).lineStyle);
 	return {
-		catAxisLineShow: !(isObj(catAx.axisLine) && catAx.axisLine.show === false),
-		valAxisLineShow: !(isObj(valAx.axisLine) && valAx.axisLine.show === false),
+		catAxisLineShow: rec(catAx.axisLine).show !== false && linePt(cls.width) > 0,
+		valAxisLineShow: rec(valAx.axisLine).show !== false && linePt(vls.width) > 0,
 		catAxisMajorTickMark: isObj(catAx.axisTick) && catAx.axisTick.show === false ? "none" : "out",
 		valAxisMajorTickMark: isObj(valAx.axisTick) && valAx.axisTick.show === false ? "none" : "out",
 		catAxisLabelPos: cl.show === false && isObj(catAx.axisLabel) ? "none" : undefined,
@@ -293,10 +296,10 @@ function axisStyleOpts(catAx: Rec, valAx: Rec): Opts {
 		catAxisLabelColor: nvHex(cl.color) || undefined,
 		valAxisLabelColor: nvHex(vl.color) || undefined,
 		catAxisLabelRotate: cl.rotate,
-		catAxisLineColor: nvHex(cls.color) || undefined,
-		valAxisLineColor: nvHex(vls.color) || undefined,
-		catAxisLineSize: cls.width,
-		valAxisLineSize: vls.width,
+		catAxisLineColor: nvHex(cls.color) ?? AXIS_COLOR,
+		valAxisLineColor: nvHex(vls.color) ?? AXIS_COLOR,
+		catAxisLineSize: linePt(cls.width),
+		valAxisLineSize: linePt(vls.width),
 	};
 }
 
@@ -310,8 +313,8 @@ function axisOpts(type: string, stacked: boolean, yCat: boolean, ss: Rec[], catA
 		barGrouping: type === "bar" ? (stacked ? "stacked" : "clustered") : type === "area" ? (stacked ? "stacked" : "standard") : undefined,
 		lineSmooth: lines ? lines.some((l) => l.smooth) : type !== "bar" && ss.some((s) => s.smooth),
 		// splitLine belongs to the axis being split: valGridLine and catGridLine follow that
-		valGridLine: isObj(valAx.splitLine) && valAx.splitLine.show === false ? { style: "none" } : gridLine(valAx),
-		catGridLine: rec(catAx.splitLine).show === true ? gridLine(catAx) : { style: "none" },
+		valGridLine: gridLine(valAx, true),
+		catGridLine: gridLine(catAx, false),
 		// barWidth is the bar's share of the category; barGapWidthPct is the gap as a share of the bar
 		barGapWidthPct: type === "bar" && s0.barWidth ? Math.max(0, Math.min(500, Math.round(100 / (parseFloat(str(s0.barWidth)) / 100) - 100))) : undefined,
 		...axisNameOpts(catAx, valAx),

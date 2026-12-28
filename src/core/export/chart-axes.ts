@@ -2,6 +2,7 @@
  * option for the first, and none for the labels of a scatter chart, so both are read from the ECharts
  * option here and written into the axes of the finished chart part. */
 import { isObj, own, type Rec } from "../model/util";
+import type { SeriesFill } from "./chart-fills";
 import type { SeriesLabels } from "./chart-labels";
 import type { ChartLayout } from "./chart-layout";
 import type { RowSpan } from "./chart-scatter";
@@ -79,6 +80,8 @@ export interface ChartExtras {
 	readonly labels: readonly SeriesLabels[];
 	/** Where the parts stand; known once the size of the element is. */
 	readonly layout?: ChartLayout;
+	/** Areas, bars and slices of each series; lines and points have none. */
+	readonly fills?: readonly SeriesFill[];
 	/** Only for scatter charts: the rows of each series, null when all series share theirs. */
 	readonly rows?: readonly RowSpan[] | null;
 }
