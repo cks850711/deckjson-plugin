@@ -60,6 +60,23 @@ const pointValue = (v: unknown): number | null => dataNumber(nvNum(v));
    only sets a line color does not silently fall back to the default palette. */
 const serColor = (s: Rec): string | null => nvHex(rec(s.itemStyle).color) || nvHex(rec(s.lineStyle).color);
 
+/** The color of each series. An area is filled, and has its key in the legend, with this one unless areaStyle has a color
+ *  of its own (chart-fills.ts); its line gets the color of lineStyle from chart-points.ts. */
+function seriesColors(ss: readonly Rec[]): string[] {
+	const palette = (i: number): string => CHART_PAL[i % CHART_PAL.length] ?? "";
+	if (ss[0]?.type !== "line" || !ss.some((s) => s.areaStyle)) return ss.map((s, i) => serColor(s) || palette(i));
+	let taken = 0;
+	return ss.map((s) => {
+		const item = rec(s.itemStyle).color;
+		// ECharts gives a color of the palette only to series without an item color
+		const auto = palette(item ? taken : taken++);
+		if (!s.areaStyle) return serColor(s) || auto;
+		// The canvas never fills with the color of the line. It is only the best guess for a fill that cannot be written
+		const fill = rec(s.areaStyle).color;
+		return nvHex(item) || (item || (fill && !nvHex(fill)) ? nvHex(rec(s.lineStyle).color) : null) || auto;
+	});
+}
+
 /* What ECharts draws when the option says nothing. */
 const [GRID_COLOR, AXIS_COLOR] = ["E0E6F1", "6E7079"];
 const linePt = (width: unknown): number => lineWidth(width, 1, 1 / PT_PER_PX) * PT_PER_PX;
@@ -107,7 +124,7 @@ function commonOpts(op: Rec, ss: Rec[], placeOf: PlaceOf): Opts {
 	return {
 		showLegend: legendOn,
 		legendPos: legendSide(lg),
-		chartColors: ss.map((s, i) => serColor(s) || CHART_PAL[i % CHART_PAL.length]),
+		chartColors: seriesColors(ss),
 		showValue: ss.some((s) => isObj(s.label) && s.label.show),
 		dataLabelFontSize: fontPoints(lb0.fontSize) ?? TEXT_PT,
 		dataLabelColor: nvHex(lb0.color) || undefined,

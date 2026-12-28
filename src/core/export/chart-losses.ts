@@ -128,7 +128,9 @@ export function lostSettings(op: Rec, ss: readonly Rec[], hex: Hex, placeOf: (po
 	for (const s of ss) series(s, area, hex, lost);
 	if (area && ss.some((s) => !s.areaStyle)) lost("areaMixed");
 	const parts = pie ? ss.flatMap(items) : ss;
-	if (op.color && parts.some((p) => !rec(p.itemStyle).color && !rec(p.lineStyle).color)) lost("palette");
+	// The color of its line does not fill an area
+	const fromPalette = (p: Rec): boolean => !rec(p.itemStyle).color && (!rec(p.lineStyle).color || (!!p.areaStyle && !rec(p.areaStyle).color));
+	if (op.color && parts.some(fromPalette)) lost("palette");
 	for (const code of lostLabelSettings(ss, placeOf)) lost(code);
 	if (!pie) {
 		axes(op.xAxis, "top", hex, lost);
