@@ -4,7 +4,7 @@
  * axis has room for. An axis with an empty list of names is another matter: the canvas gives it a place for every
  * entry of the longest series, without a name. */
 import { dataNumber, lineWidth } from "../model/option-number";
-import { isObj, isRec, type Rec } from "../model/util";
+import { isObj, isRec, str, type Rec } from "../model/util";
 import { valueRanges } from "./chart-steps";
 
 export interface Fitted {
@@ -55,7 +55,8 @@ function plainSeries(s: Rec): boolean {
 /** Whether the bars of a category can be wider than its place, and those beyond the last one reach into the grid. */
 function wideBars(ss: readonly Rec[], n: number): boolean {
 	const bars = ss.filter((s) => s.type === "bar");
-	const columns = new Set(bars.map((s, i) => s.stack || i)).size;
+	// The name of a stack can be a number: as a text it is not taken for the place of another series
+	const columns = new Set(bars.map((s, i) => (s.stack ? str(s.stack) : i))).size;
 	const share = (w: unknown): boolean => typeof w === "string" && /^\s*[\d.]+%\s*$/.test(w) && parseFloat(w) < 100;
 	if (bars.some((s) => s.barWidth !== undefined && s.barWidth !== null && !(columns === 1 && share(s.barWidth)))) return true;
 	// No bar is narrower than 1 px, so on a small chart many of them need more than their place
@@ -64,7 +65,8 @@ function wideBars(ss: readonly Rec[], n: number): boolean {
 
 /** Whether the line or the area of a series changes with the data after the first `n` entries. */
 function lineBeyond(s: Rec, all: readonly unknown[], n: number, room: boolean, palette: unknown): boolean {
-	const width = lineWidth(isObj(s.lineStyle) ? s.lineStyle.width : undefined, 2);
+	const given = isObj(s.lineStyle) ? s.lineStyle.width : undefined;
+	const width = lineWidth(given, 2);
 	if (!s.areaStyle && width === 0) return false;
 	// The next point bends the last stretch of a smooth line, and a line across a gap goes to it from further back
 	if (s.smooth || s.connectNulls) return true;
@@ -72,7 +74,8 @@ function lineBeyond(s: Rec, all: readonly unknown[], n: number, room: boolean, p
 	const colors = [s.color, ...[s.itemStyle, s.lineStyle, s.areaStyle].map((x) => (isObj(x) ? x.color : undefined)), ...(Array.isArray(palette) ? (palette as unknown[]) : [palette])];
 	if (colors.some((c) => c !== undefined && c !== null && typeof c !== "string")) return true;
 	// The canvas cuts a line off half its width after the edge: of a line of normal width that is 1 px
-	if (width > 2) return true;
+	// ECharts puts a width that is a text together with other numbers, and cuts the line off far too late
+	if (width > 2 || typeof given === "string") return true;
 	// The line to the next point is drawn up to the edge
 	return room && drawable(all[n - 1]) && drawable(all[n]);
 }
@@ -83,8 +86,9 @@ function drawnBeyond(s: Rec, n: number, room: boolean, palette: unknown): boolea
 	const all = dataOf(s);
 	if (!all.slice(n).some(drawable)) return false;
 	if (s.clip !== undefined && !s.clip) return true;
-	// On an axis with a single place all data stand in it. A pair names its category itself, whatever its number is
-	if (n === 1 || all.slice(n).some((d) => Array.isArray(valueOf(d)))) return true;
+	// On an axis with a single place all data stand in it. A pair names its category itself, whatever its number is,
+	// and after pairs a single number can stand at a category too
+	if (n === 1 || all.some((d) => Array.isArray(valueOf(d)))) return true;
 	// Without that room the canvas lets bars reach over the edge, so half of the next one can be seen
 	return s.type === "bar" ? !room : lineBeyond(s, all, n, room, palette);
 }

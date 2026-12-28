@@ -203,6 +203,7 @@ describe("the list of lost settings names data beyond the axis when the canvas s
 		["steps run on to an empty point", flat([line([1, 2, 3, null], { step: "end" })])],
 		["a line across a gap at the end, without room", flat([line([1, 3, null, 2], { connectNulls: true })], { boundaryGap: false })],
 		["a gradient spans the whole line", flat([area([1, 2, 2, 3], { areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: "#ff0000" }, { offset: 1, color: "#0000ff" }] } } })], { boundaryGap: false }, { min: 0, max: 5 })],
+		["a line width written as a text", flat([line([1, 2, 5, 1], { lineStyle: { width: "2" } })], { boundaryGap: false }, { min: 0, max: 5 })],
 		["the ends of the axis stay, its ticks do not", flat([bar([-7, 1, 27, 29])])],
 		["the only value of the chart", flat([bar([null, null, null, true])])],
 		["bars that need 1 px each on a crowded axis", { ...flat(Array.from({ length: 9 }, () => bar(new Array<number>(81).fill(2)))), xAxis: { type: "category", data: Array.from({ length: 80 }, (_x, i) => `n${i}`) } }],
@@ -239,6 +240,9 @@ it.each<[string, Rec]>([
 	["a line, max 5, no room at the ends", { xAxis: threeNames({ max: 5, boundaryGap: false }), yAxis: {}, series: [{ type: "line", showAllSymbol: true, data: [1, 2, 3, 2, 1, 2] }] }],
 	["sorted bars", { xAxis: threeNames(), yAxis: {}, series: [{ type: "bar", realtimeSort: true, data: [1, 2, 3, 2] }] }],
 	["bars moved apart reach over the edge", { xAxis: threeNames(), yAxis: {}, series: [{ type: "bar", barGap: "200%", barWidth: "50%", data: [1, 2, 3, 2] }, { type: "bar", barWidth: "50%", data: [2, 2, 3, 2] }] }],
+	["a stack named like the number of another series", { xAxis: threeNames(), yAxis: {}, series: [{ type: "bar", stack: 1, barWidth: "90%", data: [1, 2, 3, 2] }, { type: "bar", barWidth: "90%", data: [1, 2, 3, 2] }] }],
+	["pairs, then a single number: columns", { xAxis: threeNames(), yAxis: {}, series: [{ type: "bar", data: [["a", 3], ["c", 2], ["c", 2], 1] }] }],
+	["pairs, then a single number: bars lying down", { yAxis: threeNames(), xAxis: {}, series: [{ type: "bar", data: [[3, "a"], [2, "c"], [2, "c"], 1] }] }],
 ])("O1 what the canvas draws is in the chart or on the list: %s", async (_what, option) => {
 	expect(beyond(option).length).toBeGreaterThan(0);
 	const m = nativeMap(option, exportLabelsFor("en"));
