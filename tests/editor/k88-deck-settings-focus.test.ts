@@ -195,6 +195,22 @@ describe("K88 a list or a checkbox keeps the focus after it was changed", () => 
 		expect(undoKey(o)).toBe(false);
 	});
 
+	it("K88 the tick of a checkbox follows undo and redo when no rows come or go", async () => {
+		const o = await dialog();
+		const n = o.get(STRIKE);
+		const was = n.checked;
+		flip(n);
+		await o.settle();
+		const shown: boolean[] = [n.checked];
+		for (const shiftKey of [false, true, false]) {
+			expect(o.ed.handleKey(new KeyboardEvent("keydown", { key: "z", metaKey: true, shiftKey, cancelable: true }))).toBe(true);
+			shown.push(n.checked);
+		}
+		expect(shown).toEqual([!was, was, !was, was]);
+		// The control itself stayed: a new one would have the right tick anyway
+		expect(o.get(STRIKE)).toBe(n);
+	});
+
 	it("K88 a colour chosen in the palette leaves the focus on its button", async () => {
 		const o = await dialog();
 		o.find("deck-md-highlight").focus();
