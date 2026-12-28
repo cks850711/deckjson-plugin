@@ -51,6 +51,7 @@ const WORDS: Readonly<Record<LossCode, string>> = {
 	textSize: "整張圖的文字大小",
 	graphic: "另外加上的圖形與文字",
 	dataset: "用 dataset 寫的資料",
+	extraData: "比類別多出來的資料",
 	dataZoom: "縮放資料範圍的控制列",
 	emphasis: "滑鼠移到圖上時的提示與變化",
 	tooltip: "滑鼠移到圖上時的提示與變化",

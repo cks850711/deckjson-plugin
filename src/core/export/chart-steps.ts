@@ -50,9 +50,9 @@ function discard(inst: ReturnType<typeof init>): void {
 	}
 }
 
-/** The interval and the range of the axis on the canvas, or null when it has no fixed interval there (a logarithmic
- *  or time axis) or ECharts rejects the option. The interval of a value axis does not depend on the size. */
-function ask(op: Rec, key: Key): { step: number; range: Range } | null {
+/** Reads something from the canvas: a chart with the parts of the option that can move its scales, or null when it is
+ *  not known which version of the option is drawn, or when ECharts rejects it. Nothing here depends on the size. */
+function onCanvas<T>(op: Rec, read: (model: Model) => T): T | null {
 	if (VERSIONS.some((k) => op[k] !== undefined && op[k] !== null)) return null;
 	const part: Rec = { animation: false };
 	for (const k of KEYS) if (op[k] !== undefined) part[k] = op[k];
@@ -61,15 +61,26 @@ function ask(op: Rec, key: Key): { step: number; range: Range } | null {
 	try {
 		inst = init(null, null, { renderer: "svg", ssr: true, width: 480, height: 320 });
 		inst.setOption(chartSafeOption(cloneJson(part)) as Parameters<typeof inst.setOption>[0]);
-		const scale = (inst as unknown as { getModel(): Model }).getModel().getComponent(key, 0)?.axis?.scale;
-		const step = scale?.type === "interval" ? axisStep(Number(scale.getInterval().toPrecision(12))) : undefined;
-		return scale && step !== undefined ? { step, range: scale.getExtent() } : null;
+		return read((inst as unknown as { getModel(): Model }).getModel());
 	} catch {
 		return null;
 	} finally {
 		if (inst) discard(inst);
 	}
 }
+
+/** The interval and the range of the axis on the canvas, or null when it has no fixed interval there (a logarithmic
+ *  or time axis). */
+const ask = (op: Rec, key: Key): { step: number; range: Range } | null =>
+	onCanvas(op, (model) => {
+		const scale = model.getComponent(key, 0)?.axis?.scale;
+		const step = scale?.type === "interval" ? axisStep(Number(scale.getInterval().toPrecision(12))) : undefined;
+		return scale && step !== undefined ? { step, range: scale.getExtent() } : null;
+	});
+
+/** The ends of all axes of this kind on the canvas, to be compared with those of another option. */
+export const valueRanges = (op: Rec, key: Key): string | null =>
+	onCanvas(op, (model) => JSON.stringify((Array.isArray(op[key]) ? (op[key] as unknown[]) : [0]).map((_ax, i) => model.getComponent(key, i)?.axis?.scale.getExtent())));
 
 const numbers = (list: readonly unknown[]): number[] => list.filter((v) => typeof v === "number");
 

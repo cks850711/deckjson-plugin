@@ -7,6 +7,7 @@ import { seriesList } from "../model/chart";
 import { axisStep, dataNumber, degrees, fontPoints, lineWidth, PT_PER_PX, settingNumber, TEXT_PT, TITLE_PT } from "../model/option-number";
 import { isObj, own, str, type Rec } from "../model/util";
 import { valueAxisExtras, type AxisExtras, type ChartExtras } from "./chart-axes";
+import { fitCategories, isCat } from "./chart-beyond";
 import { areaFill, barFill, pieFill } from "./chart-fills";
 import { chartFontOpts } from "./chart-fonts";
 import { seriesLabels } from "./chart-labels";
@@ -212,19 +213,19 @@ function axisNameOpts(catAx: Rec, valAx: Rec): Opts {
 	};
 }
 
-const isCat = (ax: unknown): boolean => isObj(ax) && ax.type === "category" && Array.isArray(ax.data);
-
 /** Whether the option maps to a native chart, and the mapping: `{ ok, type, data, opts, drop }`. */
-export function nativeMap(op: unknown, labels: ExportLabels): NativeMapResult {
-	if (!isObj(op)) return { ok: false, reason: "notObject" };
-	const ss = seriesList(op.series).filter(isObj);
-	const s0 = ss[0];
+export function nativeMap(option: unknown, labels: ExportLabels): NativeMapResult {
+	if (!isObj(option)) return { ok: false, reason: "notObject" };
+	const all = seriesList(option.series).filter(isObj);
+	const s0 = all[0];
 	if (!s0) return { ok: false, reason: "noSeries" };
-	const bad = ss.find((s) => own(UNSUPPORTED, s.type));
+	const bad = all.find((s) => own(UNSUPPORTED, s.type));
 	if (bad) return { ok: false, reason: "unsupported", seriesType: String(bad.type) };
-	if (ss.some((s) => s.type !== s0.type)) return { ok: false, reason: "mixedTypes" };
+	if (all.some((s) => s.type !== s0.type)) return { ok: false, reason: "mixedTypes" };
+	const { op, ss, lost } = s0.type === "bar" || s0.type === "line" ? fitCategories(option, all) : { op: option, ss: all, lost: false };
 	const placeOf = placeIn(s0.type === "bar" && ss.some((s) => s.stack));
 	const drop = lostSettings(op, ss, nvHex, placeOf);
+	if (lost) drop.push("extraData");
 	const common = commonOpts(op, ss, placeOf);
 	if (s0.type === "pie") return pieChart(ss, common, labels, drop);
 	if (s0.type === "scatter") return scatterChart(op, ss, common, labels, drop);

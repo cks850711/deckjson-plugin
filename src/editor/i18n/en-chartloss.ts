@@ -45,6 +45,7 @@ export const EN_CHARTLOSS: LanguagePack = {
 	"整張圖的文字大小": "Text size of the whole chart",
 	"另外加上的圖形與文字": "Extra shapes and texts",
 	"用 dataset 寫的資料": "Data given as a dataset",
+	"比類別多出來的資料": "Data beyond the last category",
 	"縮放資料範圍的控制列": "Zoom control for the data",
 	"滑鼠移到圖上時的提示與變化": "What shows when the pointer is over the chart",
 };
