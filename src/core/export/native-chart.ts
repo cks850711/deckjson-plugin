@@ -8,6 +8,7 @@ import { isObj, own, str, type Rec } from "../model/util";
 import { valueAxisExtras, type AxisExtras, type ChartExtras } from "./chart-axes";
 import { chartFontOpts } from "./chart-fonts";
 import { lostLabelSettings, seriesLabels } from "./chart-labels";
+import { legendOf, legendSide, TEXT_PT } from "./chart-layout";
 import { blanksAs, isBlank } from "./chart-values";
 import type { LineSeriesStyle } from "./chart-xml";
 import type { ExportLabels } from "./labels";
@@ -86,7 +87,6 @@ function droppedSettings(op: Rec, ss: Rec[]): string[] {
 	return drop;
 }
 
-const LEGEND_POS: Readonly<Record<string, string>> = { top: "t", bottom: "b", left: "l", right: "r" };
 const LABEL_POS: Readonly<Record<string, string>> = { top: "t", inside: "ctr", insideTop: "inEnd", insideBottom: "inBase", outside: "outEnd", center: "ctr" };
 const TITLE_ALIGN: Readonly<Record<string, string>> = { left: "left", center: "center", right: "right" };
 
@@ -106,21 +106,22 @@ function titleOpts(op: Rec): Opts {
 /* Everything that can be fixed is fixed: fonts and colors are not left to the target theme. */
 function commonOpts(op: Rec, ss: Rec[]): Opts {
 	const flat = !isCat(op.xAxis) && isCat(op.yAxis);
-	const legendOn = isObj(op.legend) && op.legend.show !== false;
-	const lg = rec(op.legend);
+	const lg = legendOf(op);
+	const legendOn = isObj(op.legend) && lg.show !== false;
 	const lb0 = rec(ss[0]?.label);
 	const it0 = rec(ss[0]?.itemStyle);
 	const bw = it0.borderWidth;
 	const lts = rec(lg.textStyle);
 	return {
 		showLegend: legendOn,
-		legendPos: legendOn ? own(LEGEND_POS, ["top", "bottom", "left", "right"].find((k) => lg[k] !== null && lg[k] !== undefined && lg[k] !== "auto")) || "b" : "b",
+		legendPos: legendSide(lg),
 		chartColors: ss.map((s, i) => serColor(s) || CHART_PAL[i % CHART_PAL.length]),
 		showValue: ss.some((s) => isObj(s.label) && s.label.show),
 		dataLabelFontSize: lb0.fontSize,
 		dataLabelColor: nvHex(lb0.color) || undefined,
 		dataLabelPosition: own(LABEL_POS, lb0.position) || undefined,
-		legendFontSize: lts.fontSize,
+		// Written even when it is not set: the room for the legend and the axis names is computed from their size
+		legendFontSize: lts.fontSize || TEXT_PT,
 		legendColor: nvHex(lts.color) || undefined,
 		...(Number(bw) > 0 ? { dataBorder: { pct: bw, color: nvHex(it0.borderColor) || "FFFFFF" } } : {}),
 		...(typeof op.backgroundColor === "string" && nvHex(op.backgroundColor) ? { chartArea: { fill: { color: nvHex(op.backgroundColor) } } } : {}),
@@ -176,7 +177,23 @@ function scatterChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, dr
 		extras: { axes: [valueAxis(op.xAxis, null, drop), valueAxis(op.yAxis, null, drop)], labels: ss.map((s) => seriesLabels(s, nvHex)) },
 		type: "scatter",
 		data: [{ name: "X", values: pts.map((p) => (isBlank(p[0]) ? null : p[0])) }, ...ss.map((s, i) => ({ name: s.name || labels.series(i + 1), values: pairs(s).map(y) }))],
-		opts: common,
+		opts: { ...common, ...axisNameOpts(rec(op.xAxis), rec(op.yAxis)) },
+	};
+}
+
+/** The names of the axes, for the library: category (or x) axis first. Their places are those of chart-layout.ts. */
+function axisNameOpts(catAx: Rec, valAx: Rec): Opts {
+	const cn = rec(catAx.nameTextStyle);
+	const vn = rec(valAx.nameTextStyle);
+	return {
+		catAxisTitle: catAx.name || undefined,
+		showCatAxisTitle: !!catAx.name,
+		valAxisTitle: valAx.name || undefined,
+		showValAxisTitle: !!valAx.name,
+		catAxisTitleFontSize: cn.fontSize || TEXT_PT,
+		valAxisTitleFontSize: vn.fontSize || TEXT_PT,
+		catAxisTitleColor: nvHex(cn.color) || undefined,
+		valAxisTitleColor: nvHex(vn.color) || undefined,
 	};
 }
 
@@ -239,8 +256,6 @@ function axisStyleOpts(catAx: Rec, valAx: Rec): Opts {
 	const vl = rec(valAx.axisLabel);
 	const cls = rec(rec(catAx.axisLine).lineStyle);
 	const vls = rec(rec(valAx.axisLine).lineStyle);
-	const cn = rec(catAx.nameTextStyle);
-	const vn = rec(valAx.nameTextStyle);
 	return {
 		catAxisLineShow: !(isObj(catAx.axisLine) && catAx.axisLine.show === false),
 		valAxisLineShow: !(isObj(valAx.axisLine) && valAx.axisLine.show === false),
@@ -256,10 +271,6 @@ function axisStyleOpts(catAx: Rec, valAx: Rec): Opts {
 		valAxisLineColor: nvHex(vls.color) || undefined,
 		catAxisLineSize: cls.width,
 		valAxisLineSize: vls.width,
-		catAxisTitleFontSize: cn.fontSize,
-		valAxisTitleFontSize: vn.fontSize,
-		catAxisTitleColor: nvHex(cn.color) || undefined,
-		valAxisTitleColor: nvHex(vn.color) || undefined,
 	};
 }
 
@@ -277,8 +288,7 @@ function axisOpts(type: string, stacked: boolean, yCat: boolean, ss: Rec[], catA
 		catGridLine: rec(catAx.splitLine).show === true ? gridLine(catAx) : { style: "none" },
 		// barWidth is the bar's share of the category; barGapWidthPct is the gap as a share of the bar
 		barGapWidthPct: type === "bar" && s0.barWidth ? Math.max(0, Math.min(500, Math.round(100 / (parseFloat(str(s0.barWidth)) / 100) - 100))) : undefined,
-		catAxisTitle: catAx.name || undefined,
-		showCatAxisTitle: !!catAx.name,
+		...axisNameOpts(catAx, valAx),
 		...axisStyleOpts(catAx, valAx),
 		valAxisMajorUnit: typeof valAx.interval === "number" ? valAx.interval : undefined,
 		valAxisOrientation: valAx.inverse ? "maxMin" : undefined,
@@ -289,8 +299,6 @@ function axisOpts(type: string, stacked: boolean, yCat: boolean, ss: Rec[], catA
 			: type !== "bar"
 				? { lineSize: lw !== null && lw !== undefined ? lw : 2, lineDataSymbol: s0.symbol === "none" ? "none" : "circle" }
 				: {}),
-		valAxisTitle: valAx.name || undefined,
-		showValAxisTitle: !!valAx.name,
 		// Axis range: locked only when the option sets it, otherwise PowerPoint scales it
 		valAxisMinVal: typeof valAx.min === "number" ? valAx.min : undefined,
 		valAxisMaxVal: typeof valAx.max === "number" ? valAx.max : undefined,

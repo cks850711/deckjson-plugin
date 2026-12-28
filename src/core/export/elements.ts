@@ -1,6 +1,6 @@
 /* One deck element -> one export-library call on the slide. */
 import { assetHash, dataUrlDecode, MIME2EXT } from "../io/asset";
-import { SHADOW_DEF, VERT_MODES, dashKind, pt2px, px2in } from "../model/constants";
+import { SHADOW_DEF, VERT_MODES, dashKind, px2in } from "../model/constants";
 import { normAng, OOX_DEG } from "../model/geom-types";
 import { custScale } from "../model/geom";
 import { LINE_KINDS, SHAPES, lineArrows } from "../model/shapes";
@@ -10,6 +10,7 @@ import { own } from "../model/util";
 import { errorText } from "../render/context";
 import { cropIsEmpty, cropOf, durText, isDataImage } from "../render/media";
 import type { ExportContext, SlideSink } from "./context";
+import { chartLayout } from "./chart-layout";
 import { libraryValues } from "./chart-values";
 import { nativeMap } from "./native-chart";
 import { CHART_PLACEHOLDER } from "./placeholder";
@@ -154,11 +155,13 @@ function addNativeChart(ctx: ExportContext, slide: SlideSink, el: ChartElement):
 		if (ctx.noNative) return note("writeFailed");
 		const o: Opts = { ...frame(el), ...m.opts };
 		if (el.alt) o.altText = el.alt;
-		if (!o.layout) o.layout = plotArea(el, o);
+		const layout = chartLayout({ w: el.w, h: el.h, option: el.option, type: m.type, data: m.data, opts: m.opts });
+		// A copy: the library deletes what it does not accept from the object it is given
+		o.layout = { ...layout.plot };
 		slide.addChart(m.type, m.data.map((d) => ({ ...d, values: libraryValues(d.values) })), o);
 		ctx.native.count++;
 		if (m.lineSeries) ctx.lineSeries.set(`${ctx.page}:${el.id}`, m.lineSeries);
-		ctx.chartExtras.set(`${ctx.page}:${el.id}`, m.extras);
+		ctx.chartExtras.set(`${ctx.page}:${el.id}`, { ...m.extras, layout });
 		return true;
 	} catch {
 		return note("error");
@@ -188,22 +191,6 @@ async function addChart(ctx: ExportContext, slide: SlideSink, el: ChartElement):
 	const lk = pictureLinkOpt(el.link);
 	if (lk) o.hyperlink = lk;
 	slide.addImage(o);
-}
-
-/* The plot area is fixed: left free, PowerPoint resizes it with the legend and axis labels, the
-   largest difference from the canvas. The chart's grid is used when set. The top edge leaves room
-   for the title, which PowerPoint lays out itself (pie and doughnut charts filling the plot area
-   overlapped it); how much follows the title size, at least 0.14 for the title box's own padding. */
-function plotArea(el: ChartElement, o: Opts): Opts {
-	const op = el.option as { grid?: Record<string, unknown> } | null;
-	const g = op && typeof op === "object" ? op.grid : undefined;
-	const fr = (v: unknown, tot: number, d: number): number => (typeof v === "number" ? Math.max(0, Math.min(0.4, v / tot)) : d);
-	const L = fr(g?.left, el.w, 0.06);
-	const R = fr(g?.right, el.w, 0.04);
-	const tTop = o.showTitle ? Math.min(0.35, Math.max(0.14, (pt2px(Number(o.titleFontSize) || 14) * 2.4) / el.h)) : 0.08;
-	const T = fr(g?.top, el.h, tTop);
-	const B = fr(g?.bottom, el.h, o.showLegend ? 0.16 : 0.08);
-	return { x: L, y: T, w: Math.max(0.2, 1 - L - R), h: Math.max(0.2, 1 - T - B) };
 }
 
 function addLine(slide: SlideSink, el: ShapeElement): void {
