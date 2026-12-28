@@ -6,7 +6,7 @@ export const EN_CHARTLOSS: LanguagePack = {
 	"PowerPoint 不會保留 {0} 項設定": "PowerPoint won't keep {0} settings",
 	"標示線、標示區域與標示點": "Marker lines, areas and points",
 	"資料標籤的自訂文字": "Custom text of data labels",
-	"各系列、各點不同的標籤位置": "Label positions that differ by series or point",
+	"部分資料標籤的位置": "Positions of some data labels",
 	"放在堆疊長條外側的標籤（會移到長條內）": "Labels outside stacked bars (they move inside)",
 	"扇形標籤的自訂文字": "Custom text on the slices",
 	"單一長條或資料點自己的顏色": "Colors of single bars or points",

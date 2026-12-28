@@ -129,7 +129,7 @@ export function lostSettings(op: Rec, ss: readonly Rec[], hex: Hex, placeOf: (po
 	if (area && ss.some((s) => !s.areaStyle)) lost("areaMixed");
 	const parts = pie ? ss.flatMap(items) : ss;
 	if (op.color && parts.some((p) => !rec(p.itemStyle).color && !rec(p.lineStyle).color)) lost("palette");
-	for (const code of lostLabelSettings(ss, placeOf)) if (!pie || code !== "labelFormatter") lost(code);
+	for (const code of lostLabelSettings(ss, placeOf)) lost(code);
 	if (!pie) {
 		axes(op.xAxis, "top", hex, lost);
 		axes(op.yAxis, "right", hex, lost);

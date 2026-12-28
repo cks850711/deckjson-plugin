@@ -10,7 +10,7 @@ import type { EditorInstance } from "./instance";
 const WORDS: Readonly<Record<LossCode, string>> = {
 	markLine: "標示線、標示區域與標示點",
 	labelFormatter: "資料標籤的自訂文字",
-	labelPosition: "各系列、各點不同的標籤位置",
+	labelPosition: "部分資料標籤的位置",
 	labelOutside: "放在堆疊長條外側的標籤（會移到長條內）",
 	pieLabel: "扇形標籤的自訂文字",
 	pointColor: "單一長條或資料點自己的顏色",

@@ -1,4 +1,4 @@
-/* What the labels of native pies and doughnuts say (X19). The canvas shows the name of a slice unless the option
+/* What the labels of native pies and doughnuts say, and where those of a pie stand (X19). The canvas shows the name of a slice unless the option
  * has a text of its own; the export library shows the value. A native label can hold the name of the series, that
  * of the slice, the value and the percentage, always in this order, with one separator between them. Of a text that
  * is made of more than that, the parts are kept and the rest is lost. */
@@ -13,7 +13,11 @@ export interface PieText {
 	readonly separator: string | null;
 	/** Decimals of the percentage. */
 	readonly digits: number;
+	readonly place: SlicePlace;
 }
+
+/** Outside the slice or in the middle of it, as c:dLblPos has it. */
+export type SlicePlace = "outEnd" | "ctr";
 
 const rec = (v: unknown): Rec => (isObj(v) ? v : {});
 const items = (s: Rec): unknown[] => (Array.isArray(s.data) ? (s.data as unknown[]) : []);
@@ -24,6 +28,29 @@ const valueOf = (d: unknown): unknown => (isObj(d) && !Array.isArray(d) ? d.valu
 export const sliceLabel = (s: Rec, d: unknown): Rec => ({ ...rec(s.label), ...rec(own(d).label) });
 /** Unlike any other series a pie has labels unless they are switched off; null and 0 do that as well as false. */
 export const sliceLabelShown = (label: Rec): boolean => label.show === undefined || !!label.show;
+
+/** The first number of a radius with two, the hole of a ring; 0 for a pie. */
+export const holeOf = (s: Rec): number => (Array.isArray(s.radius) ? parseFloat(String((s.radius as unknown[])[0])) : 0) || 0;
+
+/** The position the option has for a label, that of the series where the slice has none. */
+const positionOf = (s: Rec, d: unknown): unknown => rec(own(d).label).position ?? rec(s.label).position;
+/** The canvas knows three words for a place that is not outside the slices, and takes any other for outside. */
+const placeAt = (position: unknown): SlicePlace => (position === "inside" || position === "inner" || position === "center" ? "ctr" : "outEnd");
+export const slicePlace = (s: Rec, d: unknown): SlicePlace => placeAt(positionOf(s, d));
+
+/** Whether a label that is drawn stands somewhere else in a native chart. With "center" all of them are in the middle
+ *  of the pie on the canvas. Those of a doughnut are on its ring in PowerPoint, whatever the option says. */
+export function piePlaceLost(s: Rec): boolean {
+	const ring = holeOf(s) > 0;
+	const list = items(s);
+	return pieTexts(s).some((t, i) => {
+		const position = positionOf(s, list[i]);
+		return t !== null && (position === "center" || (ring && !!position && t.place === "outEnd"));
+	});
+}
+
+/** The values as the slices show them: below 0 there is none. */
+export const sliceValues = (s: Rec): number[] => items(s).map((d) => Math.max(0, Number(valueOf(d)) || 0));
 
 /** The parts of a text and what goes between them. In its own order a text keeps what it has there, if that is the
  *  same everywhere and opens no bracket; a native percentage always has its sign. */
@@ -46,7 +73,7 @@ function read(formatter: unknown): { parts: Set<string>; separator: string | nul
 /** The label of each slice, with as many decimals of a percentage as the canvas shows: up to two, none that are 0. */
 export function pieTexts(s: Rec): (PieText | null)[] {
 	const list = items(s);
-	const values = list.map((d) => Math.max(0, Number(valueOf(d)) || 0));
+	const values = sliceValues(s);
 	const sum = values.reduce((a, b) => a + b, 0) || 1;
 	const most = typeof s.percentPrecision === "number" ? Math.max(0, Math.min(6, Math.round(s.percentPrecision))) : 2;
 	return list.map((d, i) => {
@@ -54,7 +81,7 @@ export function pieTexts(s: Rec): (PieText | null)[] {
 		if (!sliceLabelShown(label) || label.formatter === "" || isBlank(valueOf(d))) return null;
 		const percent = String(Number((((values[i] ?? 0) / sum) * 100).toFixed(most)));
 		const { parts, separator } = read(label.formatter);
-		return { parts, separator, digits: (percent.split(".")[1] ?? "").length };
+		return { parts, separator, digits: (percent.split(".")[1] ?? "").length, place: slicePlace(s, d) };
 	});
 }
 
@@ -74,8 +101,11 @@ export const pieLabelTexts = (s: Rec, names: readonly unknown[]): string[] =>
 
 const FLAGS = [["showVal", "c"], ["showCatName", "b"], ["showSerName", "a"], ["showPercent", "d"]] as const;
 
-function patchLabel(xml: string, t: PieText | null): string {
-	let out = xml;
+/** A label, or the settings behind all labels, with its place. */
+const placed = (xml: string, place: SlicePlace): string => xml.replace(/(?:<c:dLblPos val="\w+"\/>)?(\s*<c:showLegendKey\b)/, `<c:dLblPos val="${place}"/>$1`);
+
+function patchLabel(xml: string, t: PieText | null, ring: boolean): string {
+	let out = t && !ring ? placed(xml, t.place) : xml;
 	for (const [tag, part] of FLAGS) out = out.replace(new RegExp(`(<c:${tag} val=")\\d`), `$1${t?.parts.has(part) ? 1 : 0}`);
 	if (!t) return out;
 	// The number format goes for the value and the percentage alike: beside a value a percentage has no decimals
@@ -84,6 +114,13 @@ function patchLabel(xml: string, t: PieText | null): string {
 	return separator === null ? out : out.replace(/<c:showBubbleSize val="\d"\/>/, (end) => `${end}<c:separator>${xmlAttr(separator)}</c:separator>`);
 }
 
-/** The chart part with the labels of a pie saying what they say on the canvas. A label that is deleted stays so. */
-export const patchPieTexts = (xml: string, texts: readonly (PieText | null)[]): string =>
-	xml.replace(/<c:dLbl>\s*<c:idx val="(\d+)"\/>[\s\S]*?<\/c:dLbl>/g, (m, idx: string) => (m.includes("<c:delete") ? m : patchLabel(m, texts[Number(idx)] ?? null)));
+/** The chart part with the labels of a pie saying what they say on the canvas, in their places; those of a doughnut
+ *  have none in the format. A label that is deleted stays so. */
+export function patchPieTexts(xml: string, texts: readonly (PieText | null)[]): string {
+	const ring = xml.includes("<c:doughnutChart>");
+	const out = xml.replace(/<c:dLbl>\s*<c:idx val="(\d+)"\/>[\s\S]*?<\/c:dLbl>/g, (m, idx: string) => (m.includes("<c:delete") ? m : patchLabel(m, texts[Number(idx)] ?? null, ring)));
+	// The settings after the labels are for slices that are added later
+	const first = texts.find((t) => t !== null);
+	const most = first && texts.some((t) => t?.place === "outEnd") ? "outEnd" : first?.place;
+	return ring || !most ? out : out.replace(/(<\/c:dLbl>)((?:(?!<c:dLbl>)[\s\S])*?<\/c:dLbls>)/, (_m, end: string, rest: string) => end + placed(rest, most));
+}

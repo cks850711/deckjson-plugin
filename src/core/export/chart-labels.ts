@@ -5,7 +5,7 @@ import { fontPoints, TEXT_PT } from "../model/option-number";
 import { isObj, type Rec } from "../model/util";
 import { ownFace, pointFace } from "./chart-fonts";
 import type { LossCode } from "./chart-losses";
-import { sliceLabelShown } from "./chart-pie";
+import { piePlaceLost, sliceLabelShown } from "./chart-pie";
 
 export interface LabelStyle {
 	readonly show: boolean;
@@ -57,13 +57,13 @@ export function seriesLabels(s: Rec, hex: (c: unknown) => string | null): Series
 }
 
 /** What the labels lose: a text of their own, a place other than the one written for the whole chart, or the one
- *  outside, where the chart cannot have it (`placeOf` then names another). */
+ *  outside, where the chart cannot have it (`placeOf` then names another). The slices of a pie each have their own. */
 export function lostLabelSettings(ss: readonly Rec[], placeOf: (position: unknown) => string | undefined): LossCode[] {
+	if (ss[0]?.type === "pie") return piePlaceLost(ss[0]) ? ["labelPosition"] : [];
 	const lost = new Set<LossCode>();
 	const place = placeOf(rec(ss[0]?.label).position);
-	const shown = shownIn(ss[0]);
 	const check = (label: Rec): void => {
-		if (!shown(label)) return;
+		if (!label.show) return;
 		if (placeOf(label.position) !== place) lost.add("labelPosition");
 		if (label.position === "outside" && placeOf("outside") !== "outEnd") lost.add("labelOutside");
 	};

@@ -8,11 +8,12 @@
  * off the chart one after the other, and what is left is the most the plot area can have, with layoutTarget "outer",
  * so that its labels are in there too, turned or wrapped as PowerPoint likes. Text widths are estimates on the wide
  * side; they decide how much room a part gets, never whether two parts overlap. */
-import { pt2px } from "../model/constants";
 import { seriesList } from "../model/chart";
 import { degrees, fontPoints, settingNumber, TEXT_PT } from "../model/option-number";
 import { isObj, text, type Rec } from "../model/util";
-import { pieLabelTexts, sliceLabel } from "./chart-pie";
+import { pieLabelTexts, sliceLabel, slicePlace } from "./chart-pie";
+import { pieRoom } from "./chart-pie-room";
+import { LINE, linesOf, px, widthOf } from "./chart-text-room";
 import type { Opts } from "./runs";
 
 /** In shares of the chart, as in c:manualLayout. */
@@ -49,7 +50,6 @@ export interface LayoutInput {
 	readonly opts: Opts;
 }
 
-const LINE = 1.2;
 /* The insets DrawingML gives a text body that sets none: 0.1 inch at the sides, 0.05 above and below. */
 const INSET_X = 9.6;
 const INSET_Y = 4.8;
@@ -62,18 +62,7 @@ const gap = (total: number): number => Math.min(4, total * 0.02);
 const MOST = { title: 0.3, legend: 0.25, legendWide: 0.4, name: 0.12, nameWide: 0.25, sliceLabel: 0.2, edge: 0.05 };
 
 const rec = (v: unknown): Rec => (isObj(v) ? v : {});
-/** A text size of the native chart in px, as everything is counted here; nativeMap() always gives one. */
-const px = (pt: unknown): number => pt2px(Number(pt));
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(Math.max(lo, hi), v));
-
-/** Width of one line of text in ems, on the wide side. */
-function ems(line: string): number {
-	let w = 0;
-	for (const c of line) w += c >= "\u2e80" ? 1 : /[A-Z@%&mwMW]/.test(c) ? 0.9 : 0.6;
-	return w;
-}
-const widthOf = (s: string, size: number): number => Math.max(...s.split(/\r?\n/).map(ems)) * size;
-const linesOf = (s: string): number => s.split(/\r?\n/).length;
 
 type Side = "t" | "b" | "l" | "r";
 
@@ -286,33 +275,26 @@ function takeNames(f: Free, names: readonly AxisName[], axisX: number, wantTop: 
 	return at;
 }
 
-/** The largest label outside the slices of a pie. PowerPoint puts the labels of a doughnut on its ring. */
-function sliceLabels(input: LayoutInput): { w: number; h: number } {
+/** Room for the labels of a doughnut that reach over its ring, where PowerPoint puts them. */
+function ringLabel(input: LayoutInput): number {
+	if (input.type !== "doughnut") return 0;
 	const s = rec(seriesList(rec(input.option).series)[0]);
 	const raw = Array.isArray(s.data) ? (s.data as unknown[]) : [];
-	const most = { w: 0, h: 0 };
-	pieLabelTexts(s, input.data[0]?.labels ?? []).forEach((said, i) => {
-		const label = sliceLabel(s, raw[i]);
-		if (!said || /^(?:inside|inner|center)/.test(text(label.position))) return;
-		const size = px(fontPoints(label.fontSize) ?? TEXT_PT);
-		const h = size * LINE;
-		most.h = Math.max(most.h, input.type === "pie" ? linesOf(said) * h : h);
-		most.w = Math.max(most.w, input.type === "pie" ? widthOf(said, size) : h);
-	});
-	return most;
+	const sizes = pieLabelTexts(s, input.data[0]?.labels ?? []).map((said, i) => (said && slicePlace(s, raw[i]) === "outEnd" ? px(fontPoints(sliceLabel(s, raw[i]).fontSize) ?? TEXT_PT) : 0));
+	return Math.max(0, ...sizes) * LINE;
 }
 
-/** A pie has no axis labels; the labels outside its slices get room beside the legend. The circle is as large as the
+/** A doughnut, or a pie without labels outside: it has no axis labels to keep room for. The circle is as large as the
  *  shorter side of the plot area and in its middle, so at the sides there is often some already. */
 function clearOfLegend(f: Free, input: LayoutInput, g: Place): Place {
 	const { W, H } = f;
-	const label = sliceLabels(input);
+	const label = ringLabel(input);
 	const l = Math.max(g.x, f.l / W);
 	const t = Math.max(g.y, f.t / H);
 	const r = Math.min(g.x + g.w, f.r / W);
-	const b = Math.min(g.y + g.h, f.b < H ? (f.b - Math.min(label.h, H * MOST.sliceLabel)) / H : 1);
+	const b = Math.min(g.y + g.h, f.b < H ? (f.b - Math.min(label, H * MOST.sliceLabel)) / H : 1);
 	const h = Math.max(0.05, b - t);
-	const want = Math.min(label.w, W * MOST.sliceLabel);
+	const want = Math.min(label, W * MOST.sliceLabel);
 	const ends = (from: number, to: number): Place => ({ x: from, y: t, w: Math.max(0.05, to - from), h });
 	if (!want || (!f.l && f.r === W)) return ends(l, r);
 	// What is missing between the circle and the legend. Moving one end by d moves a circle bound by the height by d / 2
@@ -321,6 +303,14 @@ function clearOfLegend(f: Free, input: LayoutInput, g: Place): Place {
 	const spare = Math.max(0, (r - l) * W - h * H);
 	const d = (missing * 2 <= spare ? missing * 2 : spare + (missing - spare / 2)) / W;
 	return f.l ? ends(l + d, r) : ends(l, r - d);
+}
+
+function piePlot(f: Free, input: LayoutInput, g: Place): Place {
+	const { W, H } = f;
+	const series = rec(seriesList(rec(input.option).series)[0]);
+	const box = input.type === "pie" ? pieRoom({ W, H, series, names: input.data[0]?.labels ?? [], start: Number(input.opts.firstSliceAng) || 0 }, f) : null;
+	if (box) return { x: box.x / W, y: box.y / H, w: box.w / W, h: box.h / H };
+	return input.opts.showLegend ? clearOfLegend(f, input, g) : g;
 }
 
 /** Where everything stands in a native chart. */
@@ -338,12 +328,12 @@ export function chartLayout(input: LayoutInput): ChartLayout {
 	const names = pie
 		? []
 		: [axisName(f, catAx, 0, flat, px(opts.catAxisTitleFontSize)), axisName(f, valAx, 1, !flat, px(opts.valAxisTitleFontSize))].filter((n) => n !== null);
-	if (!opts.showLegend && !names.length) return { plot: g, outer: false, legend: null, names: [null, null] };
+	if (type !== "pie" && !opts.showLegend && !names.length) return { plot: g, outer: false, legend: null, names: [null, null] };
 	takeTitle(f, opts);
 	const box = takeLegend(f, input);
 	const share = (b: Box): Place => ({ x: b.x / W, y: b.y / H, w: b.w / W, h: b.h / H });
 	const legend = box && share(box);
-	if (pie) return { plot: clearOfLegend(f, input, g), outer: false, legend, names: [null, null] };
+	if (pie) return { plot: piePlot(f, input, g), outer: false, legend, names: [null, null] };
 
 	const room = labelRoom(input, below, beside, flat);
 	const at = takeNames(f, names, g.x * W, g.y * H - room.t);

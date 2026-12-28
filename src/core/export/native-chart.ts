@@ -12,7 +12,7 @@ import { chartFontOpts } from "./chart-fonts";
 import { seriesLabels } from "./chart-labels";
 import { legendOf, legendSide } from "./chart-layout";
 import { lostSettings, type LossCode, type Report } from "./chart-losses";
-import { pieTexts } from "./chart-pie";
+import { holeOf, pieTexts } from "./chart-pie";
 import { areaLine, linePoints } from "./chart-points";
 import { scatterRows } from "./chart-scatter";
 import { canvasStep, type Plotted } from "./chart-steps";
@@ -124,8 +124,7 @@ function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[
 	const raw = Array.isArray(s0.data) ? (s0.data as unknown[]) : [];
 	if (!raw.length) return { ok: false, reason: "emptyData" };
 	const d = raw.map((v, i) => ({ name: (isObj(v) && v.name) || labels.item(i + 1), value: pointValue(v) }));
-	const r = s0.radius;
-	const inner = Array.isArray(r) ? parseFloat(String(r[0])) : 0;
+	const inner = holeOf(s0);
 	const start = settingNumber(s0.startAngle);
 	return {
 		ok: true,
