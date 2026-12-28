@@ -88,6 +88,7 @@ describe("X13 the data labels of each series", () => {
 		const s = (label: unknown): Rec => ({ type: "scatter", data: [[1, 2], [3, 4]], label });
 		const op: Rec = { xAxis: {}, yAxis: {}, series: [s({ ...RED, fontFamily: "Georgia" }), s(BLUE), s(undefined)] };
 		expect(await labels(op)).toMatchObject([{ show: true, size: 20, color: "C00000", font: "Georgia" }, { show: true, size: 10, color: "0055AA", font: "Arial" }, { show: false }]);
+		expect(await labels({ ...op, series: [s(undefined), s(BLUE)] })).toMatchObject([{ show: false }, { show: true, size: 10 }]);
 		const ser = (await exported(op)).chart.getElementsByTagName("c:ser")[0];
 		expect(Array.from(ser?.children ?? []).map((k) => k.tagName)).toEqual(["c:idx", "c:order", "c:tx", "c:spPr", "c:marker", "c:dLbls", "c:xVal", "c:yVal", "c:smooth"]);
 	});
@@ -107,6 +108,11 @@ describe("X13 the label of a single point", () => {
 	it("X13 a font of one point does not reach the others", async () => {
 		const [a, b] = await labels({ xAxis: cat, yAxis: {}, series: [{ type: "bar", data: [{ value: 1, label: { fontFamily: "Menlo" } }, 2], label: RED }, { type: "bar", data: [1, 2], label: BLUE }] });
 		expect([(a?.points[0] as Label).font, a?.font, b?.font]).toEqual(["Menlo", "Arial", "Arial"]);
+	});
+
+	it("X13 a point set to a generic family has the fonts of the deck, not the one of its series", async () => {
+		const [l] = await labels(one("bar", [1, { value: 2, label: { fontFamily: "sans-serif" } }], { label: { ...RED, fontFamily: "Georgia" } }));
+		expect([l?.font, (l?.points[1] as Label).font]).toEqual(["Georgia", "Arial"]);
 	});
 
 	it("X13 the only label of a series can be one of its points", async () => {
@@ -140,6 +146,8 @@ describe("X13 the label of a single point", () => {
 		expect(dropped(two("bar", { ...RED, position: "top" }, { ...BLUE, position: "inside" }))).toEqual(["labelPosition"]);
 		expect(dropped(two("bar", { ...RED, position: "top" }, { ...BLUE, position: "inside", show: false }))).toEqual([]);
 		expect(dropped(one("bar", [1, { value: 2, label: { position: "inside" } }], { label: RED }))).toEqual(["labelPosition"]);
+		expect(dropped(one("bar", [1, { value: 2, label: { show: true, position: "inside" } }]))).toEqual(["labelPosition"]);
+		expect(dropped(one("bar", [1, { value: 2, label: { show: false, position: "inside" } }], { label: RED }))).toEqual([]);
 	});
 });
 
