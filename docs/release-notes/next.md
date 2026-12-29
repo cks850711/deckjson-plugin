@@ -9,6 +9,10 @@ Draft of the next version.
 
 - In the Edit chart window every label stays on one line with its box, colour and unit, however narrow the tab is, and the boxes line up in columns.
 
+**Fixed**
+
+- Editable PowerPoint charts with a reversed axis now match the slide: the direction of both axes, the side the labels stand on, the axis names, and the order of bars that stand side by side.
+
 ---
 
 下一版的草稿。
@@ -21,3 +25,7 @@ Draft of the next version.
 **改進**
 
 - 「編輯圖表」視窗裡，標籤和它的輸入框、顏色格、單位一定在同一行，分頁再窄也不會拆開；各欄上下對齊。
+
+**修正**
+
+- 可編輯的 PowerPoint 圖表設了反向的座標軸時，匯出後和投影片一致：兩條軸的方向、文字在哪一側、軸的名稱，以及並排長條的順序。

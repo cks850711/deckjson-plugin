@@ -90,6 +90,17 @@ export const valueRanges = (op: Rec, key: Key): string | null =>
 		})),
 	);
 
+/** The ends of the first x and the first y axis on the canvas, each null when it has none; null when the canvas is not
+ *  known. */
+export const axisRanges = (op: Rec): Readonly<Record<Key, Range | null>> | null =>
+	onCanvas(op, (model) => {
+		const ends = (key: Key): Range | null => {
+			const range = model.getComponent(key, 0)?.axis?.scale.getExtent();
+			return range?.every(isFinite) ? range : null;
+		};
+		return { xAxis: ends("xAxis"), yAxis: ends("yAxis") };
+	});
+
 const numbers = (list: readonly unknown[]): number[] => list.filter((v) => typeof v === "number");
 
 /** Lowest and highest value; of a stack, the totals above and below 0. */

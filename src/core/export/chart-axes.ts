@@ -10,6 +10,7 @@ import type { Report } from "./chart-losses";
 import type { PieText } from "./chart-pie";
 import type { SeriesPoints } from "./chart-points";
 import type { RowSpan } from "./chart-scatter";
+import { patchTurned, type TurnedAxes } from "./chart-turned";
 
 /** What a value axis of the native chart gets from the axis (or axes) of the option. */
 export interface AxisExtras {
@@ -83,6 +84,8 @@ function patchAxis(xml: string, x: AxisExtras): string {
 export interface ChartExtras {
 	/** In the order of the part: category (or x) axis first. */
 	readonly axes: readonly (AxisExtras | null)[];
+	/** The places of both axes when one of them runs the other way. */
+	readonly turned?: TurnedAxes | null;
 	/** The data labels of each series, in the order of the part. */
 	readonly labels: readonly SeriesLabels[];
 	/** Where the parts stand; known once the size of the element is. */
@@ -98,9 +101,9 @@ export interface ChartExtras {
 }
 
 /** The chart part with the extras written into its axes. */
-export function patchChartAxes(xml: string, axes: ChartExtras["axes"]): string {
+export function patchChartAxes(xml: string, axes: ChartExtras["axes"], turned?: TurnedAxes | null): string {
 	let i = 0;
-	return xml.replace(/<c:(catAx|valAx)>[\s\S]*?<\/c:\1>/g, (ax) => {
+	return (turned ? patchTurned(xml, turned) : xml).replace(/<c:(catAx|valAx)>[\s\S]*?<\/c:\1>/g, (ax) => {
 		const x = axes[i++];
 		return x ? patchAxis(ax, x) : ax;
 	});

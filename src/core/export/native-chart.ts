@@ -18,6 +18,7 @@ import { holeSize } from "./chart-pie-room";
 import { areaLine, linePoints } from "./chart-points";
 import { scatterRows } from "./chart-scatter";
 import { canvasStep, type Plotted } from "./chart-steps";
+import { barsTurned, lineMoved, orientation, turnedAxes, type TurnedAxes } from "./chart-turned";
 import { blanksAs, isBlank } from "./chart-values";
 import type { LineSeriesStyle } from "./chart-xml";
 import type { ExportLabels } from "./labels";
@@ -101,9 +102,11 @@ function gridLine(ax: Rec, on: boolean): Opts {
 
 const LABEL_POS: Readonly<Record<string, string>> = { top: "t", inside: "ctr", insideTop: "inEnd", insideBottom: "inBase", outside: "outEnd", center: "ctr" };
 type PlaceOf = (position: unknown) => string | undefined;
+const SWAPPED: Readonly<Record<string, string>> = { insideTop: "insideBottom", insideBottom: "insideTop" };
 /** The place of a label for a position of the option. Stacked bars may not have theirs outside: [MS-OI29500] on
- *  dLblPos allows ctr, inEnd and inBase there, and the library lets outEnd through. */
-const placeIn = (stackedBars: boolean): PlaceOf => (p) => (stackedBars && p === "outside" ? "inEnd" : own(LABEL_POS, p));
+ *  dLblPos allows ctr, inEnd and inBase there, and the library lets outEnd through. Bars that hang down have their end
+ *  at the bottom. */
+const placeIn = (stackedBars: boolean, hanging: boolean): PlaceOf => (p) => (stackedBars && p === "outside" ? "inEnd" : own(LABEL_POS, hanging ? (own(SWAPPED, p) ?? p) : p));
 const TITLE_ALIGN: Readonly<Record<string, string>> = { left: "left", center: "center", right: "right" };
 
 function titleOpts(op: Rec): Opts {
@@ -190,11 +193,12 @@ function scatterChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, dr
 	const { x, ys, spans } = scatterRows(ss);
 	if (ys.every((y) => y.every(isBlank))) return { ok: false, reason: "scatterData" };
 	const axes = [valueAxis(op, "xAxis", drop, { values: [x] }), valueAxis(op, "yAxis", drop, { values: ys })] as const;
+	const turned = turnedAxes(op, "xAxis", "scatter");
 	return {
 		ok: true,
 		drop,
 		lineSeries: null,
-		extras: { axes, labels: ss.map((s) => seriesLabels(s, nvHex)), rows: spans },
+		extras: { axes, turned, labels: ss.map((s) => seriesLabels(s, nvHex)), rows: spans },
 		type: "scatter",
 		data: [{ name: "X", values: x }, ...ss.map((s, i) => ({ name: s.name || labels.series(i + 1), values: ys[i] ?? [] }))],
 		opts: { ...common, ...scatterAxisOpts(rec(op.xAxis), rec(op.yAxis), axes) },
@@ -216,8 +220,8 @@ function scatterAxisOpts(x: Rec, y: Rec, [xExtra, yExtra]: readonly [AxisExtras,
 		valAxisMaxVal: settingNumber(y.max),
 		catAxisMajorUnit: majorUnit(x, xExtra),
 		valAxisMajorUnit: majorUnit(y, yExtra),
-		catAxisOrientation: x.inverse ? "maxMin" : undefined,
-		valAxisOrientation: y.inverse ? "maxMin" : undefined,
+		catAxisOrientation: orientation(x),
+		valAxisOrientation: orientation(y),
 	};
 }
 
@@ -248,7 +252,7 @@ export function nativeMap(option: unknown, labels: ExportLabels, size?: ChartSiz
 	if (bad) return { ok: false, reason: "unsupported", seriesType: String(bad.type) };
 	if (all.some((s) => s.type !== s0.type)) return { ok: false, reason: "mixedTypes" };
 	const { op, ss, lost } = s0.type === "bar" || s0.type === "line" ? fitCategories(option, all) : { op: option, ss: all, lost: false };
-	const placeOf = placeIn(s0.type === "bar" && ss.some((s) => s.stack));
+	const placeOf = placeIn(s0.type === "bar" && ss.some((s) => s.stack), isCat(op.xAxis) && barsTurned(op, s0.type, false));
 	const drop = lostSettings(op, ss, nvHex, placeOf);
 	if (lost) drop.push("extraData");
 	const common = commonOpts(op, ss, placeOf);
@@ -280,9 +284,16 @@ function categoryChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, d
 	const fills = type === "line" ? [] : ss.map((s) => (type === "bar" ? barFill : areaFill)(s, nvHex));
 	const val = valueAxis(op, xCat ? "yAxis" : "xAxis", drop, { values: data.map((d) => d.values), stacked: stacked && type !== "line", unstacked: stacked && type === "line", area: type === "area" });
 	const points = type === "bar" ? undefined : ss.map((s) => (type === "area" ? areaLine(s, nvHex) : linePoints(s, cats.length, nvHex)));
-	const extras = { axes: [null, val], labels: ss.map((s) => seriesLabels(s, nvHex)), fills, points };
+	const turned = categoryTurned(op, xCat, type, catAx, drop);
+	const extras = { axes: [null, val], turned, labels: ss.map((s) => seriesLabels(s, nvHex)), fills, points };
 	const axes = { ...axisOpts(type, stacked, isCat(op.yAxis), ss, catAx, valAx, lineSeries), valAxisMajorUnit: majorUnit(valAx, val) };
 	return { ok: true, drop, type, data, lineSeries, extras, opts: { ...common, ...axes, ...(displayBlanksAs ? { displayBlanksAs } : {}) } };
+}
+
+function categoryTurned(op: Rec, xCat: boolean, type: string, catAx: Rec, drop: LossCode[]): TurnedAxes | null {
+	const turned = turnedAxes(op, xCat ? "xAxis" : "yAxis", type);
+	if (lineMoved(catAx, turned)) reporter(drop)("axisLineEdge");
+	return turned;
 }
 
 /* A line series keeps its own smoothing, markers and width (the library only has chart-wide options
@@ -334,7 +345,8 @@ function axisOpts(type: string, stacked: boolean, yCat: boolean, ss: Rec[], catA
 		barGapWidthPct: type === "bar" && s0.barWidth ? Math.max(0, Math.min(500, Math.round(100 / (parseFloat(str(s0.barWidth)) / 100) - 100))) : undefined,
 		...axisNameOpts(catAx, valAx),
 		...axisStyleOpts(catAx, valAx),
-		valAxisOrientation: valAx.inverse ? "maxMin" : undefined,
+		catAxisOrientation: orientation(catAx),
+		valAxisOrientation: orientation(valAx),
 		...(lines
 			? // Chart-wide values for a line chart: the first visible width, so the library writes a normal
 				// line element that the per-series patch can adjust (it writes "no line" for a chart-wide 0)

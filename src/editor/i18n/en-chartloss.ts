@@ -33,6 +33,7 @@ export const EN_CHARTLOSS: LanguagePack = {
 	"寫成清單的座標軸裡的設定": "Settings of axes written as a list",
 	"隱藏的座標軸": "Hidden axes",
 	"放在上方或右側的座標軸": "Axes at the top or on the right",
+	"類別軸線的位置（會移到數值小的那一端）": "Where the category axis line is (it moves to the end with the small values)",
 	"對數與時間座標軸": "Logarithmic and time axes",
 	"座標軸標籤的自訂文字": "Custom text of axis labels",
 	"次刻度": "Minor ticks",

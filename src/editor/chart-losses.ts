@@ -39,6 +39,7 @@ const WORDS: Readonly<Record<LossCode, string>> = {
 	axisList: "寫成清單的座標軸裡的設定",
 	axisHidden: "隱藏的座標軸",
 	axisPosition: "放在上方或右側的座標軸",
+	axisLineEdge: "類別軸線的位置（會移到數值小的那一端）",
 	axisType: "對數與時間座標軸",
 	axisFormatter: "座標軸標籤的自訂文字",
 	minorTick: "次刻度",

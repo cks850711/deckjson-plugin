@@ -157,7 +157,7 @@ function addNativeChart(ctx: ExportContext, slide: SlideSink, el: ChartElement):
 		const m = inWrittenOrder(map);
 		const o: Opts = { ...frame(el), ...m.opts };
 		if (el.alt) o.altText = el.alt;
-		const layout = chartLayout({ w: el.w, h: el.h, option: el.option, type: m.type, data: m.data, opts: m.opts });
+		const layout = chartLayout({ w: el.w, h: el.h, option: el.option, type: m.type, data: m.data, opts: m.opts, turned: m.extras.turned });
 		// A copy: the library deletes what it does not accept from the object it is given
 		o.layout = { ...layout.plot };
 		slide.addChart(m.type, m.data.map((d) => ({ ...d, values: libraryValues(d.values) })), o);

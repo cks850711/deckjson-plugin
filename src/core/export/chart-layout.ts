@@ -9,11 +9,13 @@
  * so that its labels are in there too, turned or wrapped as PowerPoint likes. Text widths are estimates on the wide
  * side; they decide how much room a part gets, never whether two parts overlap. */
 import { seriesList } from "../model/chart";
-import { degrees, fontPoints, settingNumber, TEXT_PT } from "../model/option-number";
+import { fontPoints, settingNumber, TEXT_PT } from "../model/option-number";
 import { isObj, text, type Rec } from "../model/util";
+import { axisName, labelRoom, NEAR, takeNames, type AxisSide } from "./chart-names";
 import { pieLabelTexts, sliceLabel, slicePlace } from "./chart-pie";
 import { pieRoom } from "./chart-pie-room";
-import { LINE, linesOf, px, widthOf } from "./chart-text-room";
+import { clamp, INSET_X, INSET_Y, LINE, linesOf, meetsAcross, middle, MOST, px, widthOf, type Box, type Free } from "./chart-text-room";
+import type { TurnedAxes } from "./chart-turned";
 import type { Opts } from "./runs";
 
 /** In shares of the chart, as in c:manualLayout. */
@@ -48,21 +50,13 @@ export interface LayoutInput {
 	readonly type: string;
 	readonly data: readonly { name: unknown; labels?: unknown[]; values: unknown[] }[];
 	readonly opts: Opts;
+	/** The places of the axes when one of them runs the other way. */
+	readonly turned?: TurnedAxes | null;
 }
 
-/* The insets DrawingML gives a text body that sets none: 0.1 inch at the sides, 0.05 above and below. */
-const INSET_X = 9.6;
-const INSET_Y = 4.8;
-/** Between an axis and its labels: the tick marks and the distance after them. */
-const LABEL_GAP = 8;
 /** Between the legend and what is next to it, in a chart that is not tiny. */
 const gap = (total: number): number => Math.min(4, total * 0.02);
-/* No part takes more than this share: the most they can take together leaves something for the plot area in a chart
-   of any size (title, legend and two names one above the other, or the legend and two names side by side). */
-const MOST = { title: 0.3, legend: 0.25, legendWide: 0.4, name: 0.12, nameWide: 0.25, sliceLabel: 0.2, edge: 0.05 };
-
 const rec = (v: unknown): Rec => (isObj(v) ? v : {});
-const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(Math.max(lo, hi), v));
 
 type Side = "t" | "b" | "l" | "r";
 
@@ -74,7 +68,6 @@ function offset(v: unknown, total: number): number | null {
 }
 
 const given = (v: unknown): boolean => v !== undefined && v !== null && v !== "auto";
-const middle = (v: unknown): boolean => v === "middle" || v === "center";
 
 /** The legend of the option; a native chart has one, so of several it is the first. */
 export const legendOf = (op: Rec): Rec => rec(Array.isArray(op.legend) ? (op.legend as unknown[])[0] : op.legend);
@@ -87,28 +80,6 @@ export function legendSide(lg: Rec): Side {
 	const down = typeof top === "string" && top.endsWith("%") && parseFloat(top) > 50;
 	return top === "bottom" || down || (given(bottom) && !given(top)) ? "b" : "t";
 }
-
-/** In pixels. */
-interface Box {
-	x: number;
-	y: number;
-	w: number;
-	h: number;
-}
-
-/** What is still free of the chart while its parts are placed. */
-interface Free {
-	readonly W: number;
-	readonly H: number;
-	l: number;
-	t: number;
-	r: number;
-	b: number;
-	/** Boxes at the top a name over the axis may stand beside. */
-	readonly top: Box[];
-}
-
-const meetsAcross = (a: Box, x: number, w: number): boolean => a.x < x + w && x < a.x + a.w;
 
 /** The title is placed by PowerPoint: centered at the top, wrapped when it is long. */
 function takeTitle(f: Free, o: Opts): void {
@@ -173,61 +144,6 @@ function takeLegend(f: Free, input: LayoutInput): Box | null {
 	return box;
 }
 
-interface AxisName {
-	/** 0 for the category (or x) axis, 1 for the value axis. */
-	readonly index: 0 | 1;
-	readonly upright: boolean;
-	readonly at: "low" | "middle" | "high";
-	readonly turn: number;
-	readonly w: number;
-	readonly h: number;
-}
-
-/** The name of an axis as the canvas has it; `upright` is an axis that runs up. */
-function axisName(f: Free, ax: Rec, index: 0 | 1, upright: boolean, size: number): AxisName | null {
-	const name = text(ax.name);
-	if (!name) return null;
-	const loc = ax.nameLocation;
-	const at = middle(loc) ? "middle" : (loc === "start") === (ax.inverse === true) ? "high" : "low";
-	const set = degrees(ax.nameRotate);
-	// Degrees run the other way in the file. A name in the middle runs along its axis, one at an end does not
-	const turn = -(set ?? (at === "middle" && upright ? 90 : 0)) || 0;
-	const a = (Math.abs(turn) * Math.PI) / 180;
-	const [sin, cos] = [Math.abs(Math.sin(a)), Math.abs(Math.cos(a))];
-	const w = widthOf(name, size) + 2 * INSET_X;
-	const h = linesOf(name) * size * LINE + 2 * INSET_Y;
-	// Across the plot area a name takes room from it; along it only the chart is the limit
-	const sides = upright === (at === "middle");
-	const mostW = f.W * (sides ? (upright ? MOST.name : MOST.nameWide) : 1);
-	return { index, upright, at, turn, w: Math.min(mostW, w * cos + h * sin), h: Math.min(sides ? f.H : f.H * MOST.name, w * sin + h * cos) };
-}
-
-/** Room the labels of the axes need outside the inner plot area. */
-interface LabelRoom {
-	readonly l: number;
-	readonly t: number;
-	readonly b: number;
-	/** The value axis runs down, so the labels of the category axis are at the top. */
-	readonly crossTop: boolean;
-}
-
-function labelRoom(input: LayoutInput, xAx: Rec, yAx: Rec, flat: boolean): LabelRoom {
-	const { opts, data } = input;
-	const shown = (ax: Rec): boolean => rec(ax.axisLabel).show !== false;
-	const numbers = data.flatMap((d) => d.values).filter((v): v is number => typeof v === "number" && isFinite(v));
-	const cats = (data[0]?.labels ?? []).map(text);
-	const numeric = numbers.length ? [text(Math.round(Math.max(...numbers.map(Math.abs))))] : ["0"];
-	const catSize = px(opts.catAxisLabelFontSize);
-	const valSize = px(opts.valAxisLabelFontSize);
-	const [below, belowSize, beside, besideSize] = flat ? [numeric, valSize, cats, catSize] : [cats, catSize, numeric, valSize];
-	const wide = (list: string[], size: number): number => Math.max(0, ...list.map((s) => widthOf(s, size)));
-	const turn = flat ? 0 : (Math.abs(Number(opts.catAxisLabelRotate) || 0) * Math.PI) / 180;
-	const row = shown(xAx) ? wide(below, belowSize) * Math.sin(turn) + belowSize * LINE * Math.cos(turn) + LABEL_GAP : LABEL_GAP / 2;
-	const half = shown(yAx) && !flat ? (besideSize * LINE) / 2 : 0;
-	const crossTop = !flat && yAx.inverse === true;
-	return { l: shown(yAx) ? wide(beside, besideSize) + LABEL_GAP : LABEL_GAP / 2, t: crossTop ? row : half, b: crossTop ? half : row, crossTop };
-}
-
 /** The plot area as the grid has it, in shares of the chart, without a thought for what else is there. ⚠ Fixed on
  *  purpose: left free, PowerPoint sizes it by the legend and the labels, the largest difference from the canvas.
  *  Without a grid the top leaves room for the title, which PowerPoint lays out itself; how much follows the title
@@ -243,36 +159,6 @@ function gridArea({ w, h, option, opts }: LayoutInput): Place {
 	const T = fr(g.top, h, opts.showTitle ? Math.min(0.35, Math.max(0.14, (px(opts.titleFontSize) * 2.4) / h)) : 0.08);
 	const B = fr(g.bottom, h, opts.showLegend ? 0.16 : 0.08);
 	return { x: L, y: T, w: Math.max(0.2, 1 - L - R), h: Math.max(0.2, 1 - T - B) };
-}
-
-/** Names that stand beside, above or below the plot area take that room; the places along it are filled in later. */
-function takeNames(f: Free, names: readonly AxisName[], axisX: number, wantTop: number): Map<AxisName, { x: number; y: number }> {
-	const at = new Map<AxisName, { x: number; y: number }>();
-	const over = (n: AxisName): number => clamp(axisX - n.w / 2, f.l, f.r - n.w);
-	// First what is left and right: how far a name over an axis may go depends on it
-	for (const n of names) {
-		if (n.upright !== (n.at === "middle")) continue;
-		if (n.upright || n.at === "low") {
-			at.set(n, { x: f.l, y: 0 });
-			f.l += n.w;
-		} else {
-			f.r -= n.w;
-			at.set(n, { x: f.r, y: 0 });
-		}
-	}
-	for (const n of names) {
-		if (at.has(n)) continue;
-		if (n.upright && n.at === "high") {
-			const x = over(n);
-			const under = f.top.filter((k) => meetsAcross(k, x, n.w)).map((k) => k.y + k.h);
-			f.t = Math.max(f.t, wantTop, n.h + Math.max(0, ...under));
-			at.set(n, { x, y: f.t - n.h });
-		} else {
-			f.b -= n.h;
-			at.set(n, { x: n.upright ? over(n) : 0, y: f.b });
-		}
-	}
-	return at;
 }
 
 /** Room for the labels of a doughnut that reach over its ring, where PowerPoint puts them. */
@@ -324,10 +210,13 @@ export function chartLayout(input: LayoutInput): ChartLayout {
 	// Only bars can lie down in a native chart: a line over a category axis on the left comes out upright
 	const [catAx, valAx] = type !== "scatter" && yAx.type === "category" && xAx.type !== "category" ? [yAx, xAx] : [xAx, yAx];
 	const [below, beside] = flat ? [valAx, catAx] : [catAx, valAx];
+	const [catSide, valSide]: readonly AxisSide[] = input.turned ?? [];
+	const sides = [catSide ?? NEAR, valSide ?? NEAR] as const;
+	const [low, upright] = flat ? [sides[1], sides[0]] : sides;
 	const f: Free = { W, H, l: 0, t: 0, r: W, b: H, top: [] };
 	const names = pie
 		? []
-		: [axisName(f, catAx, 0, flat, px(opts.catAxisTitleFontSize)), axisName(f, valAx, 1, !flat, px(opts.valAxisTitleFontSize))].filter((n) => n !== null);
+		: [axisName(f, catAx, 0, flat, sides[0], px(opts.catAxisTitleFontSize)), axisName(f, valAx, 1, !flat, sides[1], px(opts.valAxisTitleFontSize))].filter((n) => n !== null);
 	if (type !== "pie" && !opts.showLegend && !names.length) return { plot: g, outer: false, legend: null, names: [null, null] };
 	takeTitle(f, opts);
 	const box = takeLegend(f, input);
@@ -335,15 +224,15 @@ export function chartLayout(input: LayoutInput): ChartLayout {
 	const legend = box && share(box);
 	if (pie) return { plot: piePlot(f, input, g), outer: false, legend, names: [null, null] };
 
-	const room = labelRoom(input, below, beside, flat);
-	const at = takeNames(f, names, g.x * W, g.y * H - room.t);
+	const room = labelRoom(input, below, beside, flat, low, upright);
+	const at = takeNames(f, names, g.x * W, g.w * W, g.y * H - room.t);
 	const l = Math.max(f.l, g.x * W - room.l);
 	const t = Math.max(f.t, g.y * H - room.t);
-	const plot = { x: l, y: t, w: Math.min(f.r, (g.x + g.w) * W) - l, h: Math.min(f.b, (g.y + g.h) * H + room.b) - t };
+	const plot = { x: l, y: t, w: Math.min(f.r, (g.x + g.w) * W + room.r) - l, h: Math.min(f.b, (g.y + g.h) * H + room.b) - t };
 	// A grid that ends before the free space starts: what is free is all there is
 	if (plot.w < W * 0.05) Object.assign(plot, { x: f.l, w: f.r - f.l });
 	if (plot.h < H * 0.05) Object.assign(plot, { y: f.t, h: f.b - f.t });
-	const lineY = room.crossTop ? plot.y + room.t : plot.y + plot.h - room.b;
+	const lineY = plot.y + plot.h - room.b - low.line * (plot.h - room.t - room.b);
 	const placed: [NamePlace | null, NamePlace | null] = [null, null];
 	for (const n of names) {
 		const p = at.get(n) ?? { x: 0, y: 0 };

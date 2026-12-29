@@ -3,16 +3,18 @@
  * chart (the exact places PowerPoint picks, say) is no setting. A setting that starts to be written has to go. */
 import { settingNumber } from "../model/option-number";
 import { isObj, type Rec } from "../model/util";
+import { isCat } from "./chart-beyond";
 import { lostLabelSettings } from "./chart-labels";
 import { legendOf } from "./chart-layout";
 import { pieTextLost } from "./chart-pie";
 import { pointLost } from "./chart-points";
+import { barsTurned, isTurned } from "./chart-turned";
 
 export type LossCode =
 	| "markLine" | "labelFormatter" | "labelPosition" | "labelOutside" | "pieLabel" | "pointColor" | "lineItemColor" | "gradient" | "colorForm" | "palette"
 	| "barRadius" | "barWidth" | "barGap" | "barBackground" | "opacity" | "shadow" | "roseType" | "visualMap" | "symbolShape" | "symbolSize"
 	| "lineStack" | "lineType" | "step" | "areaLine" | "areaMixed" | "areaGap" | "connectNulls" | "secondAxis" | "axisList" | "axisHidden"
-	| "axisPosition" | "axisType" | "axisFormatter" | "minorTick" | "minorGrid" | "minorGridInterval" | "hiddenValueLabels" | "titlePosition"
+	| "axisPosition" | "axisLineEdge" | "axisType" | "axisFormatter" | "minorTick" | "minorGrid" | "minorGridInterval" | "hiddenValueLabels" | "titlePosition"
 	| "subtitle" | "legendPosition" | "textSize" | "graphic" | "dataset" | "extraData" | "dataZoom" | "emphasis" | "tooltip";
 
 export type Report = (code: LossCode) => void;
@@ -96,16 +98,26 @@ function series(s: Rec, area: boolean, hex: Hex, lost: Report): void {
 
 const AXIS_KEYS = ["name", "min", "max", "interval", "inverse", "splitLine", "axisLine", "axisTick"];
 
-function axes(axis: unknown, far: string, hex: Hex, lost: Report): void {
+/** `far` is a side the native chart puts no axis at; null when it has one there (chart-turned.ts). */
+function axes(axis: unknown, far: string | null, hex: Hex, lost: Report): void {
 	for (const ax of list(axis)) {
 		if (Array.isArray(axis) && AXIS_KEYS.some((k) => given(ax[k]))) lost("axisList");
 		if (ax.show === false) lost("axisHidden");
-		if (ax.position === far) lost("axisPosition");
+		if (far && ax.position === far) lost("axisPosition");
 		if (ax.type === "log" || ax.type === "time") lost("axisType");
 		if (typeof rec(ax.axisLabel).formatter === "string") lost("axisFormatter");
 		if (rec(ax.minorTick).show === true) lost("minorTick");
 		for (const c of [rec(rec(ax.axisLine).lineStyle).color, rec(rec(ax.splitLine).lineStyle).color, rec(ax.axisLabel).color]) lostColor(c, hex, lost);
 	}
+}
+
+/** Whether labels stand beyond the axis the bars start from: that is above bars that hang down, or right of those that
+ *  grow to the left. The format has no such place. */
+function beyondAxis(op: Rec, ss: readonly Rec[]): boolean {
+	const flat = !isCat(op.xAxis) && isCat(op.yAxis);
+	const start = flat ? "right" : "top";
+	if (!barsTurned(op, ss[0]?.type, flat)) return false;
+	return ss.some((s) => [rec(s.label), ...items(s).map((d) => ({ ...rec(s.label), ...rec(d.label) }))].some((l) => l.show && l.position === start));
 }
 
 function frame(op: Rec, hex: Hex, lost: Report): void {
@@ -133,8 +145,10 @@ export function lostSettings(op: Rec, ss: readonly Rec[], hex: Hex, placeOf: (po
 	if (op.color && parts.some(fromPalette)) lost("palette");
 	for (const code of lostLabelSettings(ss, placeOf)) lost(code);
 	if (!pie) {
-		axes(op.xAxis, "top", hex, lost);
-		axes(op.yAxis, "right", hex, lost);
+		const placed = isTurned(op);
+		axes(op.xAxis, placed ? null : "top", hex, lost);
+		axes(op.yAxis, placed ? null : "right", hex, lost);
+		if (beyondAxis(op, ss)) lost("labelPosition");
 	}
 	frame(op, hex, lost);
 	for (const key of ["visualMap", "graphic", "dataset", "dataZoom"] as const) if (op[key]) lost(key);

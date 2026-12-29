@@ -70,11 +70,10 @@ describe("X18 the order of bars that lie side by side", () => {
 		}
 	});
 
-	it("X18 a category axis that runs down does not change that: the canvas turns the categories, not the bars of one", async () => {
-		// The native chart does not turn the axis. One that did (maxMin) would turn the bars of a category with it
+	it("X18 on a category axis that runs down they are written as they come: the format turns the bars of a category with it", async () => {
 		const { xml } = await exported(lying([A, B, C], { inverse: true }));
-		expect(first(xml, /<c:catAx>[\s\S]*?<c:orientation val="(\w+)"/)).toBe("minMax");
-		expect(names(xml)).toEqual(["Series 3", "B", "A"]);
+		expect(first(xml, /<c:catAx>[\s\S]*?<c:orientation val="(\w+)"/)).toBe("maxMin");
+		expect(names(xml)).toEqual(["A", "B", "Series 3"]);
 	});
 
 	it("X18 nor does a value axis that runs to the left", async () => {

@@ -133,7 +133,7 @@ async function patchCharts(zip: JSZip, name: string, part: SlidePart, s: string,
 		if (!lines && !extras) continue;
 		patches.set(el.id, (xml) => {
 			const placed = extras?.rows === undefined ? xml : patchScatter(xml, extras.rows);
-			const out = patchChartAxes(patchChartFills(patchChartPoints(patchChartSeries(placed, lines ?? []), extras?.points ?? []), extras?.fills ?? []), extras?.axes ?? []);
+			const out = patchChartAxes(patchChartFills(patchChartPoints(patchChartSeries(placed, lines ?? []), extras?.points ?? []), extras?.fills ?? []), extras?.axes ?? [], extras?.turned);
 			const labelled = patchChartLabels(extras?.layout ? patchChartLayout(out, extras.layout) : out, extras?.labels ?? []);
 			return dropBlankPoints(extras?.pieTexts ? patchPieTexts(labelled, extras.pieTexts) : labelled);
 		});

@@ -198,7 +198,7 @@ describe("X14 the legend of a native chart", () => {
 		expect(mid(await at({ bottom: 0 }))).toBeCloseTo(0.5, 6);
 	});
 
-	it("X14 a value axis that runs down has its category labels at the top: the legend there keeps clear too", async () => {
+	it("X14 a legend at the top keeps clear of a chart whose value axis runs down", async () => {
 		const got = await layout(KINDS.column?.({ top: 0 }, { val: { inverse: true } }) ?? {});
 		expect(got.target).toBe("outer");
 		expect(got.legend?.b).toBeLessThanOrEqual(got.plot.t + 1e-6);
