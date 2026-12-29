@@ -144,7 +144,7 @@ export function gridSection({ op, sh }: Part): Section | null {
 		[
 			checkF("橫向格線", get(op, `${hAx}.splitLine.show`) !== false, (o, v) => cvSet(o, `${hAx}.splitLine.show`, v ? undefined : false), { tip: "數值軸的分隔線" }),
 			checkF("縱向格線", get(op, `${vAx}.splitLine.show`) === true, (o, v) => cvSet(o, `${vAx}.splitLine.show`, v ? true : undefined), { tip: "類別軸的分隔線（ECharts 預設關閉）" }),
-			colorF("格線顏色", hexOf(ls("color"), "E0E0E0"), (o, h) => cvSet(o, `${hAx}.splitLine.lineStyle.color`, `#${h}`)),
+			colorF("格線顏色", hexOf(ls("color"), "E0E0E0"), (o, h) => cvSet(o, `${hAx}.splitLine.lineStyle.color`, `#${h}`), { labelled: true }),
 			numberF("線寬", ls("width"), (o, v) => cvSet(o, `${hAx}.splitLine.lineStyle.width`, v), { min: 0.5, max: 6, step: 0.5, placeholder: "1", unit: "px" }),
 			selectF(text(ls("type")) || "solid", LINE_TYPES, (o, v) => cvSet(o, `${hAx}.splitLine.lineStyle.type`, v === "solid" ? undefined : v)),
 		],

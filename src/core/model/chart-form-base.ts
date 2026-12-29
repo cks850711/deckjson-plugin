@@ -73,6 +73,8 @@ export interface ColorField extends Common {
 	type: "color";
 	/** Six upper-case hex digits. */
 	value: string;
+	/** Its name is shown beside it. Without this it is about the field or the name just before it. */
+	labelled?: boolean;
 	write(op: Rec, hex: string): void;
 }
 export type Field = CheckField | NumberField | TextField | SelectField | ColorField;
@@ -158,7 +160,7 @@ export const selectF = (value: string, options: readonly (readonly [string, Text
 	...(o.ask ? { ask: o.ask } : {}),
 });
 
-export const colorF = (title: Text, value: string, write: (op: Rec, hex: string) => void): ColorField => ({ ...common(title, true, {}), type: "color", value, write });
+export const colorF = (title: Text, value: string, write: (op: Rec, hex: string) => void, o: { labelled?: boolean } = {}): ColorField => ({ ...common(title, true, {}), type: "color", value, write, ...(o.labelled ? { labelled: true } : {}) });
 
 export const textF = (name: Text, value: string, write: (op: Rec, v: string) => void, width = 120): TextField => ({ ...common(name, false, {}), type: "text", value, width, write });
 

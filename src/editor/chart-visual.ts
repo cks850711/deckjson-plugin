@@ -65,7 +65,7 @@ function fieldNodes(ed: EditorInstance, sec: string, row: string, key: string, f
 		node.style.background = `#${f.value}`;
 		/* a swatch has no face to read: its title names the field first */
 		node.title = [fillText(f.name), title ?? ""].filter(Boolean).map((s) => tr(ed, s)).join("\n");
-		return [node];
+		return f.labelled ? [h(d, "span", { cls: "dje-chart-field" }, [h(d, "label", { text: tr(ed, f.name) }), node])] : [node];
 	}
 	const text = f.name === "" ? [] : [d.createTextNode(tr(ed, f.name))];
 	if (f.type === "check") {
@@ -93,14 +93,39 @@ function noteNode(ed: EditorInstance, sec: string, n: Note): HTMLElement {
 	return h(d, "div", { cls: `dje-chart-${n.cls}`, role: "chart-note", attrs: { "data-sec": sec } }, kids);
 }
 
+/** Whether an item can be told from its own text. One that cannot (a colour, a list, a size after a title) is about what is before it. */
+const namesItself = (it: Item): boolean => it.type === "rowname" || (it.type === "color" ? !!it.labelled : it.type !== "hint" && fillText(it.name) !== "");
+
+/** Whether a group needs the whole width of the row: a text box, a sentence, or a list after a number. */
+const isWide = (g: readonly Item[]): boolean => g.some((it, i) => it.type === "text" || it.type === "hint" || (it.type === "select" && g[i - 1]?.type === "number"));
+
+/** The items of a row in the groups that stay on one line; the row wraps between them only (K91). */
+function groupsOf(items: readonly Item[]): Item[][] {
+	const out: Item[][] = [];
+	for (const it of items) {
+		const last = out[out.length - 1];
+		if (!last || namesItself(it)) out.push([it]);
+		else last.push(it);
+	}
+	return out;
+}
+
 function rowNode(ed: EditorInstance, ui: ChartUi, sec: string, items: Item[], seen: Map<string, number>): HTMLElement {
+	let row = "";
+	const groups = groupsOf(items).map((g) => {
+		if (g[0]?.type === "rowname") row = fillText(g[0].name);
+		return h(ed.doc, "div", { cls: `dje-chart-group${isWide(g) ? " dje-chart-wide" : ""}` }, groupNodes(ed, ui, sec, row, g, seen));
+	});
+	return h(ed.doc, "div", { cls: "dje-chart-row" }, groups);
+}
+
+function groupNodes(ed: EditorInstance, ui: ChartUi, sec: string, row: string, items: readonly Item[], seen: Map<string, number>): HTMLElement[] {
 	const d = ed.doc;
 	const kids: HTMLElement[] = [];
-	let row = "";
 	for (const it of items) {
 		if (it.type === "rowname") {
-			row = fillText(it.name);
-			kids.push(h(d, "span", { cls: "dje-chart-rowname", text: tr(ed, it.name) }));
+			const name = tr(ed, it.name);
+			kids.push(h(d, "span", { cls: "dje-chart-rowname", text: name, attrs: { title: name } }));
 		} else if (it.type === "hint") {
 			kids.push(h(d, "span", { cls: "dje-prop-unit", role: "chart-hint", text: tr(ed, it.text), attrs: { "data-sec": sec } }));
 		} else {
@@ -112,7 +137,7 @@ function rowNode(ed: EditorInstance, ui: ChartUi, sec: string, items: Item[], se
 			kids.push(...fieldNodes(ed, sec, row, key, it));
 		}
 	}
-	return h(d, "div", { cls: "dje-chart-row" }, kids);
+	return kids;
 }
 
 function sectionNodes(ed: EditorInstance, ui: ChartUi, s: Section, seen: Map<string, number>): HTMLElement[] {
@@ -125,13 +150,14 @@ function placePalette(ed: EditorInstance, ui: ChartUi): void {
 	if (ui.palette === null) return;
 	const field = ui.fields.get(ui.palette);
 	const swatch = Array.from(ui.vis.querySelectorAll<HTMLElement>('[data-role="chart-field"]')).find((n) => n.dataset.key === ui.palette);
-	if (!field || field.type !== "color" || !swatch?.parentElement) {
+	const line = swatch?.closest(".dje-chart-row");
+	if (!field || field.type !== "color" || !line) {
 		ui.palette = null;
 		return;
 	}
 	const pal = buildPalette(ed.doc, { tab: ed.propsState.paletteTab, t: ed.t });
 	seedPalette(pal, field.value);
-	swatch.parentElement.after(pal);
+	line.after(pal);
 }
 
 /** Draws the visual page for the chart the window is for. */

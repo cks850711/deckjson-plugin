@@ -2191,33 +2191,68 @@
   letter-spacing: 0.5px;
   opacity: 0.65;
 }
+/* A row is groups in columns: two in the window's full width, one in a narrow tab. A group is a label with what belongs
+   to it, and never wraps (K91). The labels, the ticks and the names of the series share one width, so the boxes line up. */
 .deckjson-editor .dje-chart-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 158px), 1fr));
   align-items: center;
-  gap: 8px;
-  margin: 5px 0;
+  gap: 6px 10px;
+  margin: 6px 0;
+}
+.deckjson-editor .dje-chart-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.deckjson-editor .dje-chart-wide {
+  grid-column: 1 / -1;
 }
 .deckjson-editor .dje-chart-field {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  min-width: 0;
   white-space: nowrap;
 }
+/* A long label goes onto a second line in its own column, beside its box. */
 .deckjson-editor .dje-chart-field > label {
+  flex: 0 0 62px;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: break-word;
   opacity: 0.75;
+}
+.deckjson-editor .dje-chart-row .dje-prop-size {
+  box-sizing: border-box;
+  flex: 0 1 auto;
+  min-width: 44px;
+}
+.deckjson-editor .dje-chart-row .dje-prop-unit {
+  line-height: 1.3;
+}
+/* A sentence beside a tick or a list takes what they leave: it wraps, they do not get shorter. */
+.deckjson-editor .dje-chart-wide > .dje-prop-unit {
+  flex: 1 1 0;
+  min-width: 80px;
 }
 .deckjson-editor .dje-chart-check {
   display: flex;
   align-items: center;
   gap: 4px;
+  min-width: 62px;
   cursor: pointer;
 }
 .deckjson-editor .dje-chart-rowname {
-  min-width: 56px;
+  min-width: 62px;
+  overflow: hidden;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .deckjson-editor .dje-chart-select {
+  min-width: 48px;
   padding: 2px 4px;
   color: var(--dje-fg);
   background: var(--dje-bg-sunken);
@@ -2225,6 +2260,7 @@
   border-radius: 4px;
 }
 .deckjson-editor .dje-chart-swatch {
+  flex: none;
   width: 24px;
   height: 20px;
   padding: 0;
