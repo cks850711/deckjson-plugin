@@ -2,23 +2,33 @@
  * so a plain press is still a click. While dragging, a line shows where the row would land (the rows
  * themselves stay put, so the drop position never shifts under the pointer); letting go moves the
  * page as one undo step. Listeners are on the list node; pointer capture keeps the moves coming when
- * the pointer leaves it. */
-import { dropSlot, movePage } from "../core/model/pages";
+ * the pointer leaves it.
+ *
+ * Near the top or bottom edge of a list that does not show all its pages, the list scrolls by itself for as
+ * long as the pointer is there, moving or not (K92). */
+import { dropSlot, edgeScroll, movePage } from "../core/model/pages";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { isElement } from "./realm";
+import { drop, later, type Timer } from "./timers";
 
 /** How far the pointer must travel before a press becomes a drag. */
 const DRAG_START_PX = 4;
+/** Time between two steps of the list scrolling by itself. */
+const STEP_MS = 16;
 
 export interface PageDrag {
 	id: string;
 	pointerId: number;
 	y0: number;
+	/** Where the pointer is now. */
+	y: number;
 	started: boolean;
 	/** Where the row would land: the number of other pages before it. */
 	slot: number;
 	line: HTMLElement | null;
+	/** The next step of the list scrolling by itself; null while it stands still. */
+	step: Timer | null;
 }
 
 /** The other rows' middles and boxes, top to bottom (the dragged row is left out). */
@@ -29,18 +39,73 @@ function others(ed: EditorInstance, id: string): { mids: number[]; rects: DOMRec
 	return { mids: rects.map((r) => r.top + r.height / 2), rects };
 }
 
+/** Where the line for a drop into `slot` is, in the window. */
+const lineAt = (rects: readonly DOMRect[], slot: number): number => (slot < rects.length ? (rects[slot]?.top ?? 0) - 4 : (rects.at(-1)?.bottom ?? 0) + 4);
+
+/** `slot`, or the nearest one whose line can be seen: a page must not land where the list does not show it. A list
+ *  that shows all its pages takes every slot. */
+function slotInSight(list: HTMLElement, rects: readonly DOMRect[], slot: number): number {
+	if (list.scrollHeight <= list.clientHeight) return slot;
+	const { top, bottom } = list.getBoundingClientRect();
+	let at = slot;
+	while (at < rects.length && lineAt(rects, at) < top) at++;
+	while (at > 0 && lineAt(rects, at) > bottom) at--;
+	return at;
+}
+
 function placeLine(ed: EditorInstance, drag: PageDrag, rects: readonly DOMRect[]): void {
 	const list = ed.layout.pages;
 	drag.line ??= h(ed.doc, "div", { cls: "dje-drop-line", role: "page-drop-line" });
 	if (!drag.line.isConnected) list.appendChild(drag.line);
-	const edge = drag.slot < rects.length ? (rects[drag.slot]?.top ?? 0) - 4 : (rects.at(-1)?.bottom ?? 0) + 4;
-	drag.line.style.top = `${String(edge - list.getBoundingClientRect().top + list.scrollTop)}px`;
+	drag.line.style.top = `${String(lineAt(rects, drag.slot) - list.getBoundingClientRect().top + list.scrollTop)}px`;
+}
+
+/** Works out where the row would land now, and shows it. */
+function aim(ed: EditorInstance, drag: PageDrag): void {
+	const { mids, rects } = others(ed, drag.id);
+	drag.slot = slotInSight(ed.layout.pages, rects, dropSlot(mids, drag.y));
+	placeLine(ed, drag, rects);
+}
+
+/** How far the list has to go now; 0 when the pointer is not near an edge or there is nothing more that way. */
+function due(ed: EditorInstance, drag: PageDrag): number {
+	const list = ed.layout.pages;
+	const most = list.scrollHeight - list.clientHeight;
+	if (most <= 0) return 0;
+	const { top, bottom } = list.getBoundingClientRect();
+	const by = edgeScroll(top, bottom, drag.y);
+	return (by < 0 && list.scrollTop <= 0) || (by > 0 && list.scrollTop >= most) ? 0 : by;
+}
+
+/** Keeps the list scrolling while the pointer is near an edge, and stops it as soon as it is not. A step that is
+ *  already waited for is left alone, so moving the pointer does not make the list go faster. */
+function scrollOn(ed: EditorInstance, drag: PageDrag): void {
+	if (due(ed, drag) === 0) {
+		drop(drag.step);
+		drag.step = null;
+		return;
+	}
+	drag.step ??= later(ed.win, () => {
+		drag.step = null;
+		if (ed.pagesState.drag !== drag) return;
+		/* The tab has gone to another window, and the pointer with its button is not there. */
+		if (ed.viewDoc !== ed.doc) {
+			endPageDrag(ed);
+			return;
+		}
+		const list = ed.layout.pages;
+		const was = list.scrollTop;
+		list.scrollTop = was + due(ed, drag);
+		aim(ed, drag);
+		if (list.scrollTop !== was) scrollOn(ed, drag);
+	}, STEP_MS);
 }
 
 /** Ends the drag in progress without moving anything. */
 export function endPageDrag(ed: EditorInstance): void {
 	const drag = ed.pagesState.drag;
 	if (!drag) return;
+	drop(drag.step);
 	drag.line?.remove();
 	ed.layout.pages.querySelector(".dje-dragging")?.classList.remove("dje-dragging");
 	try {
@@ -54,6 +119,7 @@ export function endPageDrag(ed: EditorInstance): void {
 function dragMove(ed: EditorInstance, e: PointerEvent): void {
 	const drag = ed.pagesState.drag;
 	if (!drag || e.pointerId !== drag.pointerId) return;
+	drag.y = e.clientY;
 	if (!drag.started) {
 		if (Math.abs(e.clientY - drag.y0) < DRAG_START_PX) return;
 		drag.started = true;
@@ -64,9 +130,8 @@ function dragMove(ed: EditorInstance, e: PointerEvent): void {
 			/* Without capture the drag still works while the pointer stays over the list. */
 		}
 	}
-	const { mids, rects } = others(ed, drag.id);
-	drag.slot = dropSlot(mids, e.clientY);
-	placeLine(ed, drag, rects);
+	aim(ed, drag);
+	scrollOn(ed, drag);
 }
 
 function dragEnd(ed: EditorInstance, e: PointerEvent, cancelled: boolean): void {
@@ -94,7 +159,7 @@ export function attachPageDrag(ed: EditorInstance): void {
 		if (target?.closest(".dje-page-btn")) return;
 		const id = target?.closest<HTMLElement>('[data-role="page-item"]')?.dataset.pageId;
 		if (id === undefined) return;
-		ed.pagesState.drag = { id, pointerId: e.pointerId, y0: e.clientY, started: false, slot: 0, line: null };
+		ed.pagesState.drag = { id, pointerId: e.pointerId, y0: e.clientY, y: e.clientY, started: false, slot: 0, line: null, step: null };
 	});
 	ed.listen(list, "pointermove", (e) => {
 		dragMove(ed, e);
@@ -104,5 +169,14 @@ export function attachPageDrag(ed: EditorInstance): void {
 	});
 	ed.listen(list, "pointercancel", (e) => {
 		dragEnd(ed, e, true);
+	});
+	/* After a release there is no drag any more. Without one, nothing would tell the list to stand still. */
+	ed.listen(list, "lostpointercapture", (e) => {
+		dragEnd(ed, e, true);
+	});
+	/* The wheel, during a drag: the rows go by under a pointer that rests. */
+	ed.listen(list, "scroll", () => {
+		const drag = ed.pagesState.drag;
+		if (drag?.started) aim(ed, drag);
 	});
 }

@@ -7,6 +7,7 @@ import { adoptSlideStyles } from "../core/render/styles";
 import { flushBreakHint } from "./break-hint";
 import type { EditorInstance } from "./instance";
 import { closeMenu } from "./menu-box";
+import { endPageDrag } from "./page-drag";
 import { runThumbs } from "./page-thumbs";
 import { watchArea } from "./view";
 
@@ -16,6 +17,7 @@ export function followWindow(ed: EditorInstance): void {
 	const win = doc.defaultView;
 	if (!win || win === ed.win || ed.isDestroyed()) return;
 	closeMenu(ed);
+	endPageDrag(ed);
 	/* What waits on a timer of the window being left is done now: that window may be closing. */
 	if (ed.pagesState.queue.timer !== null) runThumbs(ed);
 	flushBreakHint(ed);

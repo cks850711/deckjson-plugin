@@ -68,6 +68,22 @@ export function dropSlot(mids: readonly number[], y: number): number {
 	return mids.filter((m) => m < y).length;
 }
 
+/** How near to the edge of the list a dragged page makes it scroll, and the least and most it moves at a time. */
+const EDGE_PX = 40;
+const SLOWEST_PX = 2;
+const FASTEST_PX = 18;
+
+/** How far a list seen from `top` to `bottom` scrolls in one go with the pointer at `y`: more the nearer to an
+ *  edge, the most outside; negative is up, 0 not near one. */
+export function edgeScroll(top: number, bottom: number, y: number): number {
+	const zone = Math.min(EDGE_PX, (bottom - top) / 3);
+	const up = top + zone - y;
+	const depth = Math.max(up, y - (bottom - zone));
+	if (zone <= 0 || depth <= 0) return 0;
+	const px = Math.round(SLOWEST_PX + (FASTEST_PX - SLOWEST_PX) * Math.min(1, depth / zone));
+	return up > 0 ? -px : px;
+}
+
 /** The list as it is drawn: each page, with a section bar before the page a section starts on. */
 export function pageRows(pages: readonly Page[]): PageRow[] {
 	const rows: PageRow[] = [];

@@ -8,6 +8,7 @@ Draft of the next version.
 **Improved**
 
 - In the Edit chart window every label stays on one line with its box, colour and unit, however narrow the tab is, and the boxes line up in columns.
+- Drag a slide to the top or bottom edge of the slide list and the list scrolls by itself, so the slide can go to a place that was out of sight.
 
 **Fixed**
 
@@ -26,6 +27,7 @@ Draft of the next version.
 **改進**
 
 - 「編輯圖表」視窗裡，標籤和它的輸入框、顏色格、單位一定在同一行，分頁再窄也不會拆開；各欄上下對齊。
+- 在縮圖欄把頁面拖到上下邊緣，清單會自動捲動，可以放到原本看不到的位置。
 
 **修正**
 
