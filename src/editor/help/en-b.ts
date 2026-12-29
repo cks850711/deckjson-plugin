@@ -14,7 +14,6 @@ export const HELP_EN_B = String.raw`      <h4 data-tab="Custom geometry">Custom 
         <li><b>Edit points</b>: drag anchors to move them, drag control handles to adjust curves (hold <kbd>Alt</kbd> to split both sides into a corner), click a segment to insert a node at its middle, double-click an anchor to toggle straight/curved, <kbd>Delete</kbd> removes a point.</li>
         <li><b>Points can be dragged out of the dashed frame</b>, for example to pull one tip of a star higher: when you press OK the shape's frame grows, and the points you didn't drag stay in place. Just outside the frame a point stays on its edge; drag a little farther and it goes out.</li>
         <li>There's also grid snapping (with selectable spacing) and an editor-only <kbd>Cmd/Ctrl+Z</kbd> — undoing in the editor doesn't touch anything else on the canvas.</li>
-        <li>The editor <b>doesn't block the canvas and can be dragged by its title bar</b>, so you can compare the shape's size and position against the whole slide.</li>
         <li><b>Holes</b>: draw another subpath inside the outer one and it becomes hollow. <b>Clockwise or anticlockwise makes no difference</b>: where the two overlap it is cut out, as in PowerPoint.</li>
         <li><b>Custom geometry scales with the shape</b>: coordinates live in the shape's own path coordinate space, so resizing scales the drawing proportionally, just like built-in shapes.</li>
       </ul>
@@ -152,7 +151,7 @@ export const HELP_EN_B = String.raw`      <h4 data-tab="Custom geometry">Custom 
             <li><b>Drawn on every slide</b>: on export the master content is actually drawn onto each slide, so <b>slides travel intact</b>. The cost: image bytes are stored once per slide and the file gets bigger.</li>
           </ul>
         </li>
-        <li>Master element ids must not clash with slide element ids; on a clash the slide's id is changed automatically.</li>
+        <li>Master element ids (the name each element has in the JSON) must not clash with slide element ids; on a clash the slide's id is changed automatically.</li>
       </ul>
       <h4>Style mode</h4>
       <div data-fig="set-stylemode"></div>
@@ -198,7 +197,7 @@ export const HELP_EN_B = String.raw`      <h4 data-tab="Custom geometry">Custom 
         <li><b>How to export</b>: the download button at the top right of the deck tab, or “Export to PowerPoint” in the command palette. It exports what the tab holds <b>right now</b> (saved or not), and it <b>does not save and does not change the <code>.deck</code> file</b>.</li>
         <li><b>Where the file goes</b>: the place chosen under Obsidian settings → DeckJSON → “Export location” (by default the same as new attachments; or the deck's own folder, or a folder you specify); snapshots go there too. The file name is the deck's name plus <code>.pptx</code>; if that name is taken, nothing is overwritten and a number is added. The notice when it finishes says where the file went, and counts any charts that became pictures or equations that became text.</li>
         <li><b>How to use it</b>: the simplest way is to send the exported .pptx file to a colleague, who opens it in PowerPoint to view and edit it.</li>
-        <li><b>Putting slides into a presentation you have</b>: the other way is to open the exported .pptx and copy whole slides into your target presentation. The target presentation <b>must have the same slide size as set here</b>, or the slides get scaled.</li>
+        <li><b>Putting slides into a presentation you have</b>: you only need to copy slides when they have to go into another presentation: open the exported .pptx and copy whole slides into it. That presentation <b>must have the same slide size as set here</b>, or the slides get scaled.</li>
         <li>After export, each element is listed in PowerPoint's Selection Pane under its number in the JSON (<code>id</code>). Morph (a PowerPoint transition that moves and reshapes an object smoothly between two slides) pairs the objects of two slides by that name.</li>
       </ul>
       <h4 data-tab="Known limits">What isn't done yet</h4>

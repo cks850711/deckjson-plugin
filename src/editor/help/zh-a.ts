@@ -1,7 +1,7 @@
 /* Help panel text, Chinese, part 1 (K41). Same tabs and pictures, in the same order, as the other language. HTML in the
  * shapes the sanitizer allows; no backtick and no dollar-brace inside. */
 export const HELP_ZH_A = String.raw`      <h4 data-tab="入門">這是什麼</h4>
-      <p>人與 AI 協作設計簡報的<b>簡報編輯器</b>：簡報是 vault 裡的 <code>.deck</code> 檔，在 Obsidian 的檔案列表點開它，就在分頁裡編輯。在畫布上擺文字、表格、圖片、形狀、ECharts 圖表與影片，匯出<b>原生 PPTX</b>，位置、大小與格式如實呈現。字體用的是你電腦上已經安裝的，不下載網路字體。</p>
+      <p>人與 AI 協作設計簡報的<b>簡報編輯器</b>：簡報是 vault（Obsidian 放筆記的資料夾）裡的 <code>.deck</code> 檔，在 Obsidian 的檔案列表點開它，就在分頁裡編輯。在畫布上擺文字、表格、圖片、形狀、ECharts（一套開源的圖表工具）圖表與影片，匯出<b>原生 PPTX</b>，位置、大小與格式如實呈現。字體用的是你電腦上已經安裝的，不下載網路字體。</p>
       <h4>新增一份簡報</h4>
       <ul>
         <li>在 Obsidian 的檔案列表對資料夾按右鍵，選<b>「新增簡報」</b>；或在指令面板執行「新增簡報」，會放在 Obsidian 放新筆記的地方。新簡報是一頁空白，直接打開。撞名時加號碼，不會覆蓋。</li>
@@ -11,7 +11,7 @@ export const HELP_ZH_A = String.raw`      <h4 data-tab="入門">這是什麼</h4
       <h4>畫面上有什麼</h4>
       <div data-fig="ui-layout"></div>
       <ul>
-        <li><b>上方工具列</b>：最左邊是復原、重做、存檔，和 <kbd>Cmd/Ctrl+Z</kbd>、<kbd>Cmd/Ctrl+Shift+Z</kbd>、<kbd>Cmd/Ctrl+S</kbd> 做同一件事，沒事可做時變灰；接著是插入（文字、表格、圖片、形狀、圖表、影片）、全簡報設定、圖層、JSON、快照與說明。匯出不在這條工具列上，見下面〈匯出行為〉。</li>
+        <li><b>上方工具列</b>：最左邊是復原、重做、存檔，和 <kbd>Cmd/Ctrl+Z</kbd>、<kbd>Cmd/Ctrl+Shift+Z</kbd>、<kbd>Cmd/Ctrl+S</kbd> 做同一件事，沒事可做時變灰；接著是插入（文字、表格、圖片、形狀、圖表、影片）、全簡報設定、圖層、JSON（記錄簡報內容的文字格式）、快照與說明。匯出不在這條工具列上，見下面〈匯出行為〉。</li>
         <li><b>左側頁面欄</b>：頁面縮圖，可拖曳重排，拖到上下邊緣時清單會自動捲動；底部有「新頁」、「母版」與「光桌」。點了縮圖之後，按上下鍵換到上一頁、下一頁，這時目前頁的外框會換成強調色；點投影片或面板後，上下鍵恢復原本的用途。</li>
         <li><b>光桌</b>：按左下的「光桌」，全部頁面用大縮圖攤開。單擊選一頁，拖曳改順序，放開後落在線標示的地方；方向鍵換頁，雙擊或按 <kbd>Enter</kbd> 打開那一頁，按 <kbd>Esc</kbd> 或「回到投影片」離開。光桌裡只能換頁、改順序、復原、重做與存檔，貼上、刪除和插入要先回到投影片。</li>
         <li><b>中間畫布</b>：投影片本身。拖出邊界的東西會半透明留著，不會消失。</li>

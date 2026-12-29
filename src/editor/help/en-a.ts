@@ -1,7 +1,7 @@
 /* Help panel text, English, part 1 (K41). Same tabs and pictures, in the same order, as the other language. HTML in the
  * shapes the sanitizer allows; no backtick and no dollar-brace inside. */
 export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4>
-      <p>A <b>slide editor</b> for designing decks together with an AI: a deck is a <code>.deck</code> file in your vault, and opening it from Obsidian's file list edits it in a tab. Place text, tables, images, shapes, ECharts charts and videos on a canvas and export a <b>native PPTX</b>, with positions, sizes and formatting carried over faithfully. Fonts come from what is installed on your machine; no web fonts are downloaded.</p>
+      <p>A <b>slide editor</b> for designing decks together with an AI: a deck is a <code>.deck</code> file in your vault (the folder where Obsidian keeps your notes), and opening it from Obsidian's file list edits it in a tab. Place text, tables, images, shapes, ECharts (an open-source chart library) charts and videos on a canvas and export a <b>native PPTX</b>, with positions, sizes and formatting carried over faithfully. Fonts come from what is installed on your machine; no web fonts are downloaded.</p>
       <h4>Making a new deck</h4>
       <ul>
         <li>In Obsidian's file list, right-click a folder and choose <b>New deck</b>; or choose “New deck” in the command palette, which puts it where Obsidian puts new notes. You get one blank slide, already open. A name that is taken gets a number; nothing is overwritten.</li>
@@ -11,7 +11,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
       <h4>What's on screen</h4>
       <div data-fig="ui-layout"></div>
       <ul>
-        <li><b>Toolbar at the top</b>: undo, redo and save come first, doing what <kbd>Cmd/Ctrl+Z</kbd>, <kbd>Cmd/Ctrl+Shift+Z</kbd> and <kbd>Cmd/Ctrl+S</kbd> do, and are greyed when there is nothing to do; then insert (text, table, image, shape, chart, video), deck settings, layers, JSON, snapshot and help. Exporting is not on this toolbar, see “Export behavior” below.</li>
+        <li><b>Toolbar at the top</b>: undo, redo and save come first, doing what <kbd>Cmd/Ctrl+Z</kbd>, <kbd>Cmd/Ctrl+Shift+Z</kbd> and <kbd>Cmd/Ctrl+S</kbd> do, and are greyed when there is nothing to do; then insert (text, table, image, shape, chart, video), deck settings, layers, JSON (a text format that spells out what is in the deck), snapshot and help. Exporting is not on this toolbar, see “Export behavior” below.</li>
         <li><b>Slide list on the left</b>: slide thumbnails you can drag to reorder; near the top or bottom edge the list scrolls by itself. “New slide”, “Master” and “Slide sorter” are at the bottom. After you click a thumbnail, the up and down arrow keys go to the previous and next slide, and the frame of the current one takes the accent color; click the slide or a panel and those keys do what they did before.</li>
         <li><b>Slide sorter</b>: “Slide sorter” at the bottom left spreads all slides out as larger thumbnails. Click one to select it, drag it to change the order: it lands where the line is. The arrow keys go from slide to slide; double-click or <kbd>Enter</kbd> opens the slide, and <kbd>Esc</kbd> or “Back to slide” leaves. In the sorter you can select and move slides, undo, redo and save; to paste, delete or insert, go back to the slide first.</li>
         <li><b>Canvas in the middle</b>: the slide itself. Things dragged past the edge stay there, semi-transparent; they don't disappear.</li>
