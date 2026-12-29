@@ -14,7 +14,7 @@ installFakeCanvas();
 
 // K90: what the shell says about a drag out of Obsidian's file list. Obsidian keeps what is being dragged in
 // app.dragManager.draggable, {type: "file", file} or {type: "files", files}, and puts one obsidian:// address per
-// file into the drag (read in 1.13.7's code and in the running program, 2026-12-30). The file read is always the
+// file into the drag (read in 1.13.7's code, 2026-12-30). The file read is always the
 // vault's own object that is being dragged; an address is only compared, never followed.
 
 interface FakeFile { path: string; extension: string; stat: { size: number } }

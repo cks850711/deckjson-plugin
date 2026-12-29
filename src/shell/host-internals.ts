@@ -12,7 +12,8 @@
  * app.dragManager: what is being dragged inside Obsidian (K90). The published API has nothing for a
  * drag onto a view of one's own, and the drag itself carries only text. Obsidian's file list puts
  * {type: "file", file} or {type: "files", files} into its `draggable` when a drag starts and clears it
- * when the drag has ended (read in 1.13.7's code and seen in the running program, 2026-12-30). */
+ * when the drag has ended (read in 1.13.7's code, 2026-12-30; in the running program only the
+ * property itself was looked at, not a drag). */
 import type { App, Component, Plugin, TFile } from "obsidian";
 
 export interface EmbedContext {
