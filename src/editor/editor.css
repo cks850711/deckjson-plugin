@@ -534,6 +534,9 @@
   font-size: 12px;
   transform: none;
 }
+.deckjson-editor .dje-drop-line.dje-drop-in-grid {
+  right: auto;
+}
 /* Shape gallery: a panel under the toolbar, scrolling inside itself. */
 /* Inside the area under the toolbar, so it never covers the buttons, however many rows they take. */
 .deckjson-editor .dje-gallery {

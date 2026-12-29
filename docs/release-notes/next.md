@@ -5,6 +5,7 @@ Draft of the next version.
 - The bar under the canvas names every note in a few words, not only the first one. Point at one to read all of it, or click it to go to the spot or open the details.
 - Drag a PNG or JPEG from Obsidian's file list onto a slide. It goes where you let go, as when you drag it from Finder.
 - Click a slide in the slide list, then press the up or down arrow to go to the previous or next slide; the list scrolls along. After a click on the slide the arrows move the selected element, as before.
+- “Slide sorter”, under the slide list, shows all slides at once as larger thumbnails. Drag a slide to change the order; double-click one or press Enter to open it, press Esc to go back.
 
 **Improved**
 
@@ -29,6 +30,7 @@ Draft of the next version.
 - 畫布下方那一行用短句列出每一則提醒，不再只露出第一則。滑鼠停上去看全文，按一下就跳到那一處或展開說明。
 - 可以從 Obsidian 的檔案列表把 PNG、JPEG 圖片拖進投影片，放在放開的位置，和從 Finder 拖一樣。
 - 點了縮圖後按上下鍵，換到上一頁、下一頁，清單跟著捲動。點了投影片後，上下鍵仍是移動選取的元素。
+- 縮圖欄下方的「光桌」把全部頁面用大縮圖攤開。拖曳就能改順序，雙擊或按 Enter 打開那一頁，按 Esc 離開。
 
 **改進**
 
