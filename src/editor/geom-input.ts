@@ -6,13 +6,15 @@
  * tool: a press on an anchor selects it and drags it with its handles, a press on a handle bends the
  * curve (the other side mirrors, Alt splits them), a press on a segment cuts it in half.
  *
+ * Points can be put in the room around the frame (K97); what a drag leaves there is remembered for OK.
+ *
  * Double-click: the reference redraws the anchor on the first press, so a real double-click never reaches
  * it and its toggle and its "end the path" never work with a mouse. Here the second press within 450 ms
  * and 8 px of the first is taken as the double-click, and a `dblclick` event is honoured too (the
  * comparison harness sends one). A `dblclick` that follows a double press already handled is ignored. */
 import { moveHandle, moveNode, penHandle, snapPoint, splitSegment, toggleNode } from "../core/model/geom-ops";
 import type { Pt } from "../core/model/geom-nodes";
-import { pushStep, type GeomDrag, type GeomSession, type GeomUi } from "./geom-state";
+import { noteOut, pushStep, type GeomDrag, type GeomSession, type GeomUi } from "./geom-state";
 import { PAD, drawGeom, gridStepOf } from "./geom-view";
 import type { EditorInstance } from "./instance";
 import { isElement } from "./realm";
@@ -27,7 +29,9 @@ function local(ui: GeomUi, g: GeomSession, e: { clientX: number; clientY: number
 	return [(e.clientX - r.left - PAD) / g.S, (e.clientY - r.top - PAD) / g.S];
 }
 
-const snapped = (ui: GeomUi, g: GeomSession, p: Pt): Pt => snapPoint(p, ui.snap.checked, gridStepOf(ui), g.W, g.H);
+/** Where a point lands: on the grid, in the frame or the room around it. An anchor let go just outside the frame stays on its
+ *  edge; a handle does not. */
+const snapped = (ui: GeomUi, g: GeomSession, p: Pt, edge = true): Pt => snapPoint(p, ui.snap.checked, gridStepOf(ui), g.W, g.H, { x: g.room[0], y: g.room[1], edge });
 
 /** Whether this press is the second of a double-click on the same thing; remembers the press either way. */
 function doublePress(ui: GeomUi, e: PointerEvent, target: string): boolean {
@@ -133,7 +137,7 @@ function onDown(ed: EditorInstance, ui: GeomUi, e: PointerEvent): void {
 
 function dragMove(ui: GeomUi, g: GeomSession, d: GeomDrag, e: PointerEvent): void {
 	const raw = local(ui, g, e);
-	const p = snapped(ui, g, raw);
+	const p = snapped(ui, g, raw, d.mode === "node");
 	const n = d.node;
 	if (d.mode === "pen") {
 		if (!d.moved && Math.hypot((raw[0] - n.x) * g.S, (raw[1] - n.y) * g.S) < DRAG_PX) return;
@@ -164,6 +168,7 @@ function onMove(ed: EditorInstance, ui: GeomUi, e: PointerEvent): void {
 function onUp(ed: EditorInstance, ui: GeomUi): void {
 	const g = ui.session;
 	if (!g?.drag) return;
+	noteOut(g);
 	g.drag = null;
 	drawGeom(ed);
 }

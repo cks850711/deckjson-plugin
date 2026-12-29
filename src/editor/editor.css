@@ -1924,12 +1924,14 @@
 }
 .deckjson-editor .dje-geom-wrap {
   overflow: auto;
+  padding: var(--dje-room-y, 0) var(--dje-room-x, 0);
   background: #17181c;
   border: 1px solid var(--dje-line);
   border-radius: 8px;
 }
 .deckjson-editor .dje-geom-canvas {
   display: block;
+  overflow: visible;
   touch-action: none;
   user-select: none;
   cursor: crosshair;
@@ -1941,6 +1943,10 @@
   font-size: 11px;
   line-height: 1.5;
   opacity: 0.7;
+}
+/* Not seen, but it takes the pointer where the svg's own box ends. */
+.deckjson-editor .dje-geom-room {
+  fill: transparent;
 }
 .deckjson-editor .dje-geom-grid {
   stroke: #2b2f36;

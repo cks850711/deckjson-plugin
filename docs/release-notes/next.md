@@ -6,6 +6,7 @@ Draft of the next version.
 - Drag a PNG or JPEG from Obsidian's file list onto a slide. It goes where you let go, as when you drag it from Finder.
 - Click a slide in the slide list, then press the up or down arrow to go to the previous or next slide; the list scrolls along. After a click on the slide the arrows move the selected element, as before.
 - “Slide sorter”, under the slide list, shows all slides at once as larger thumbnails. Drag a slide to change the order; double-click one or press Enter to open it, press Esc to go back.
+- In the shape editor, points can be dragged out of the dashed frame, for example to pull one tip of a star higher. When you press OK the shape grows to fit, and the points you didn't drag stay where they are on the slide.
 
 **Improved**
 
@@ -31,6 +32,7 @@ Draft of the next version.
 - 可以從 Obsidian 的檔案列表把 PNG、JPEG 圖片拖進投影片，放在放開的位置，和從 Finder 拖一樣。
 - 點了縮圖後按上下鍵，換到上一頁、下一頁，清單跟著捲動。點了投影片後，上下鍵仍是移動選取的元素。
 - 縮圖欄下方的「光桌」把全部頁面用大縮圖攤開。拖曳就能改順序，雙擊或按 Enter 打開那一頁，按 Esc 離開。
+- 在圖形編輯器裡，點可以拖到虛線框外面，例如把星星的一角拉高。按「確定」後形狀跟著變大，沒拖的點在投影片上的位置不變。
 
 **改進**
 

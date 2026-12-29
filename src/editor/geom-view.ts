@@ -1,6 +1,7 @@
 /* The shape editor's panel (K32): a small floating window over the editor, with no dark layer, so the
  * properties panel and the slide stay usable while it is open. This file builds it and draws the canvas
- * inside it: the grid, the dashed path box (path coordinate 0,0 is the box's top left), the shape, the
+ * inside it: the grid, the dashed path box (path coordinate 0,0 is the box's top left) with room around it that
+ * points can be dragged into (K97; it lies outside the svg's own box, in the padding of its wrapper), the shape, the
  * hit areas of the segments, the handles of the selected anchor, the anchors (circles for smooth
  * anchors, squares for corners, yellow for the start of the path being drawn) and the pen's rubber
  * band. The canvas is drawn again in full after every change; a path has at most 400 points. */
@@ -22,13 +23,24 @@ function mk(doc: Document, tag: string, attrs: Record<string, string | number>, 
 	return el;
 }
 
+/** Makes the wrapper wide enough for the room around the frame, in whole pixels so that the frame starts on one. */
+export function placeRoom(ui: GeomUi, g: GeomSession): void {
+	const wrap = ui.svg.parentElement;
+	wrap?.style.setProperty("--dje-room-x", `${String(Math.ceil(g.room[0] * g.S))}px`);
+	wrap?.style.setProperty("--dje-room-y", `${String(Math.ceil(g.room[1] * g.S))}px`);
+}
+
 /** The grid step in path units. */
 export const gridStepOf = (ui: GeomUi): number => Math.max(1, Number(ui.grid.value) || 10);
 
 function drawGridAndFrame(doc: Document, svg: SVGElement, g: GeomSession, step: number): void {
 	const gl: string[] = [];
-	for (let x = 0; x <= g.W + 1e-6; x += step) gl.push(`M${String(N3(PAD + x * g.S))},${String(PAD)}V${String(N3(PAD + g.H * g.S))}`);
-	for (let y = 0; y <= g.H + 1e-6; y += step) gl.push(`M${String(PAD)},${String(N3(PAD + y * g.S))}H${String(N3(PAD + g.W * g.S))}`);
+	const [rx, ry] = g.room;
+	const at = (v: number): string => String(N3(PAD + v * g.S));
+	const first = (room: number): number => Math.ceil(-room / step) * step;
+	for (let x = first(rx); x <= g.W + rx + 1e-6; x += step) gl.push(`M${at(x)},${at(-ry)}V${at(g.H + ry)}`);
+	for (let y = first(ry); y <= g.H + ry + 1e-6; y += step) gl.push(`M${at(-rx)},${at(y)}H${at(g.W + rx)}`);
+	svg.appendChild(mk(doc, "rect", { x: PAD - rx * g.S, y: PAD - ry * g.S, width: (g.W + 2 * rx) * g.S, height: (g.H + 2 * ry) * g.S, class: "dje-geom-room", "data-role": "geom-room" }));
 	svg.appendChild(mk(doc, "path", { d: gl.join(""), class: "dje-geom-grid", fill: "none" }));
 	svg.appendChild(mk(doc, "rect", { x: PAD, y: PAD, width: g.W * g.S, height: g.H * g.S, class: "dje-geom-frame", "data-role": "geom-frame", fill: "none" }));
 }
@@ -130,7 +142,7 @@ export function buildGeomPanel(ed: EditorInstance): GeomUi {
 	const cancel = btn(ed, "geom-cancel", t("取消"), t("取消"));
 	const ok = btn(ed, "geom-ok", t("確定"), t("確定"));
 	ok.classList.add("dje-geom-primary");
-	const note = h(doc, "div", { cls: "dje-geom-note", text: t("鋼筆：點一下＝角點，按住拖曳＝平滑點；點回黃色起點閉合；Esc 或 Enter 結束這條路徑，之後再點是新的子路徑（畫在外圈裡就是洞）。編輯點：拖錨點或控制柄（按住 Alt 拖＝兩側拆開），點線段插入節點，雙擊錨點切換直線／曲線，Delete 刪除。") });
+	const note = h(doc, "div", { cls: "dje-geom-note", text: t("鋼筆：點一下＝角點，按住拖曳＝平滑點；點回黃色起點閉合；Esc 或 Enter 結束這條路徑，之後再點是新的子路徑（畫在外圈裡就是洞）。編輯點：拖錨點或控制柄（按住 Alt 拖＝兩側拆開），點線段插入節點，雙擊錨點切換直線／曲線，Delete 刪除。點可以放到虛線框外，按「確定」後形狀的外框會跟著變大。") });
 	const panel = h(doc, "div", { cls: "dje-geom", role: "geom-panel", attrs: { hidden: "" } }, [head, bar, wrap, note, h(doc, "div", { cls: "dje-geom-foot" }, [cancel, ok])]);
 	ed.root.appendChild(panel);
 	const ui: GeomUi = { panel, svg: svg, pen, edit, undo, redo, snap, grid, info, rubber: null, last: { t: 0, x: 0, y: 0, target: "" }, handled: -1e9, session: null };

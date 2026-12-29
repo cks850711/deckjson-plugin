@@ -4,7 +4,7 @@
  * slide's: Ctrl+Z inside it steps back one point, and the whole session becomes one step of the
  * slide's history only when OK is pressed. State is kept per instance in a WeakMap. */
 import { cloneSubs } from "../core/model/geom-ops";
-import type { GNode, GSub } from "../core/model/geom-nodes";
+import type { GNode, GSub, Pt } from "../core/model/geom-nodes";
 import type { EditorInstance } from "./instance";
 
 export type GeomTool = "pen" | "edit";
@@ -26,6 +26,13 @@ export interface GeomSession {
 	sel: [number, number] | null;
 	W: number;
 	H: number;
+	/** The element's size when the editor was opened: one path unit was one pixel of it. */
+	size: Pt;
+	/** Path units around the frame that a point can be dragged into, on each side. */
+	room: Pt;
+	/** The points and handles that a drag left outside the frame (`outKey`). Only these make the frame grow on OK: one that
+	 *  was outside before, or that a toggle put there, leaves it as it is. An undo needs no care, the point is then gone. */
+	out: Set<string>;
 	/** Screen pixels per path unit. */
 	S: number;
 	undo: GSub[][];
@@ -58,6 +65,20 @@ export const geomUis = new WeakMap<EditorInstance, GeomUi>();
 
 export const geomSession = (ed: EditorInstance): GeomSession | null => geomUis.get(ed)?.session ?? null;
 export const geomOpen = (ed: EditorInstance): boolean => geomSession(ed) !== null;
+
+const outKey = (p: Pt): string => `${String(p[0])},${String(p[1])}`;
+const partsOf = (n: GNode): Pt[] => [[n.x, n.y] as Pt, n.hIn, n.hOut].filter((p): p is Pt => p !== null);
+
+/** Remembers what the drag in hand has put outside the frame. */
+export function noteOut(g: GeomSession): void {
+	if (!g.drag) return;
+	const W = Math.max(g.W, g.size[0]);
+	const H = Math.max(g.H, g.size[1]);
+	for (const p of partsOf(g.drag.node)) if (p[0] < 0 || p[1] < 0 || p[0] > W || p[1] > H) g.out.add(outKey(p));
+}
+
+/** Whether something that was dragged out of the frame is (still, or again) in the path. */
+export const pulledOut = (g: GeomSession): boolean => g.out.size > 0 && g.subs.some((s) => s.nodes.some((n) => partsOf(n).some((p) => g.out.has(outKey(p)))));
 
 /** The undo limit of the editor's own history. */
 const LIMIT = 80;

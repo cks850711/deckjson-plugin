@@ -12,15 +12,33 @@ export function cloneSubs(subs: readonly GSub[]): GSub[] {
 	return subs.map((s) => ({ closed: s.closed, nodes: s.nodes.map((n) => ({ x: n.x, y: n.y, hIn: n.hIn ? [...n.hIn] : null, hOut: n.hOut ? [...n.hOut] : null })) }));
 }
 
-/** A point on the grid (when `snap`), held inside the path box [0, W] x [0, H]. The box is held to
- *  because saving clamps too: a point that could be drawn but not stored would be a trap. */
-export function snapPoint(p: Pt, snap: boolean, step: number, W: number, H: number): Pt {
-	let q = p;
-	if (snap) {
-		const g = Math.max(1, step || 10);
-		q = [Math.round(p[0] / g) * g, Math.round(p[1] / g) * g];
-	}
-	return [Math.max(0, Math.min(W, q[0])), Math.max(0, Math.min(H, q[1]))];
+/** The room around the path box a point may be dragged into (K97), on each side of the two axes. With `edge` a
+ *  point just outside the box stays on its edge, so that a point meant for the edge does not make the shape
+ *  larger by accident. */
+export interface Room {
+	x: number;
+	y: number;
+	edge: boolean;
+}
+
+/** How far outside the box a point still belongs to its edge, in path units: one step of a grid of 10. */
+const EDGE = 10;
+
+function within(v: number, max: number, room: number, near: number): number {
+	const out = v < 0 ? -v : v - max;
+	/* Adding 0 turns a negative zero into zero. */
+	if (out <= 0) return v + 0;
+	const d = out <= Math.min(near, room * 0.3) ? 0 : Math.min(out, room);
+	return v < 0 ? 0 - d : max + d;
+}
+
+/** A point on the grid (when `snap`), held inside the path box [0, W] x [0, H], or inside the box and the
+ *  `room` around it. */
+export function snapPoint(p: Pt, snap: boolean, step: number, W: number, H: number, room: Room = { x: 0, y: 0, edge: false }): Pt {
+	const g = Math.max(1, step || 10);
+	const q: Pt = snap ? [Math.round(p[0] / g) * g, Math.round(p[1] / g) * g] : p;
+	const near = !room.edge ? 0 : snap ? Math.min(g, EDGE) : EDGE / 2;
+	return [within(q[0], W, room.x, near), within(q[1], H, room.y, near)];
 }
 
 /** Pen press-and-drag: the out-handle follows the pointer, the in-handle is its mirror. */

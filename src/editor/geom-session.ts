@@ -4,14 +4,16 @@
  * arc asks first (the arc becomes cubic curves for good); refusing leaves the editor closed. OK writes
  * the nodes back as the shape's own custom geometry (two decimals, cubic curves, a subpath of one node
  * dropped; more than 400 points asks first) as one step of the slide's undo; cancel, the cross and an
- * Escape with no path being drawn close without saving. The shape is looked up again by id when saving. */
+ * Escape with no path being drawn close without saving. When a point was dragged out of the frame, OK makes the
+ * shape's frame larger and moves the path inside it, so that all other points stay where they are on the slide (K97). The shape is looked up again by id when saving. */
 import { CUST_MAX_PTS, normPoints } from "../core/model/normalize-media";
 import { flipSub, removeNode } from "../core/model/geom-ops";
+import { grownFrame, mapSubs, roomAround } from "../core/model/geom-frame";
 import { pointsToSubs, scaledPoints, subsToPoints } from "../core/model/geom-nodes";
 import type { PageElement, ShapeElement } from "../core/model/types";
 import { attachGeomInput } from "./geom-input";
-import { geomSession, geomUis, pushStep, stepHistory, type GeomSession, type GeomUi } from "./geom-state";
-import { PAD, buildGeomPanel, drawGeom } from "./geom-view";
+import { geomSession, geomUis, noteOut, pulledOut, pushStep, stepHistory, type GeomSession, type GeomUi } from "./geom-state";
+import { PAD, buildGeomPanel, drawGeom, placeRoom } from "./geom-view";
 import type { EditorInstance } from "./instance";
 import { sorterOpen, syncSorterButton } from "./sorter-state";
 
@@ -38,6 +40,26 @@ export function closeGeom(ed: EditorInstance): void {
 	syncSorterButton(ed);
 }
 
+/** Writes a path that was dragged out of the frame together with a larger frame. False when the frame can stay. */
+function saveGrown(g: GeomSession, el: ShapeElement): boolean {
+	noteOut(g);
+	if (!pulledOut(g)) return false;
+	/* The shape may have been resized since the editor was opened: the properties panel stays usable. */
+	const scale = (now: number, then: number): number => (then > 0 && now > 0 ? now / then : 1);
+	const subs = mapSubs(g.subs, scale(el.w, g.size[0]), scale(el.h, g.size[1]), 0, 0);
+	const grown = grownFrame(el, subs);
+	if (!grown) return false;
+	const { box, move } = grown;
+	el.x = box.x;
+	el.y = box.y;
+	el.w = box.w;
+	el.h = box.h;
+	el.pathW = Math.max(1, box.w);
+	el.pathH = Math.max(1, box.h);
+	el.points = normPoints(subsToPoints(mapSubs(subs, 1, 1, move[0], move[1])), el.pathW, el.pathH) as unknown as ShapeElement["points"];
+	return true;
+}
+
 /** Writes the nodes into the shape and closes; asks first when there are more than 400 points. */
 export async function saveGeom(ed: EditorInstance): Promise<void> {
 	const g = geomSession(ed);
@@ -52,19 +74,22 @@ export async function saveGeom(ed: EditorInstance): Promise<void> {
 	const el = findShape(ed, g.id);
 	if (el) {
 		ed.commitUndo();
-		el.pathW = g.W;
-		el.pathH = g.H;
-		el.points = normPoints(pts, g.W, g.H) as unknown as ShapeElement["points"];
+		if (!saveGrown(g, el)) {
+			el.pathW = g.W;
+			el.pathH = g.H;
+			el.points = normPoints(pts, g.W, g.H) as unknown as ShapeElement["points"];
+		}
 	}
 	closeGeom(ed);
 	void ed.render();
 }
 
-/** Screen pixels per path unit: as big as fits a 560 x 420 area, at most 4 and at least 0.5. */
+/** Screen pixels per path unit: as big as fits a 560 x 420 area (the frame and the room around it), at most 4 and at least 0.25. In
+ *  sixteenths, so that a pointer halfway between two grid lines is not pushed to either side by a rounding error. */
 function canvasScale(ed: EditorInstance, W: number, H: number): number {
 	const availW = Math.max(280, Math.min(560, ed.win.innerWidth - 260));
 	const availH = Math.max(220, Math.min(420, ed.win.innerHeight - 330));
-	return Math.max(0.5, Math.min(availW / W, availH / H, 4));
+	return Math.max(0.25, Math.floor(Math.min(availW / W, availH / H, 4) * 16) / 16);
 }
 
 function panelUi(ed: EditorInstance): GeomUi {
@@ -87,11 +112,13 @@ export async function openGeomEditor(ed: EditorInstance, el: PageElement, fresh 
 	const ui = panelUi(ed);
 	const W = Math.max(1, Math.round(el.w));
 	const H = Math.max(1, Math.round(el.h));
-	const S = canvasScale(ed, W, H);
-	const g: GeomSession = { id: el.id, subs: r.subs, cur: null, tool: r.subs.length ? "edit" : "pen", sel: null, W, H, S, undo: [], redo: [], drag: null, saving: false };
+	const room = roomAround(W, H, r.subs);
+	const S = canvasScale(ed, W + 2 * room[0], H + 2 * room[1]);
+	const g: GeomSession = { id: el.id, subs: r.subs, cur: null, tool: r.subs.length ? "edit" : "pen", sel: null, W, H, size: [el.w, el.h], room, out: new Set(), S, undo: [], redo: [], drag: null, saving: false };
 	ui.session = g;
 	ui.svg.setAttribute("width", String(W * S + PAD * 2));
 	ui.svg.setAttribute("height", String(H * S + PAD * 2));
+	placeRoom(ui, g);
 	ui.panel.hidden = false;
 	syncSorterButton(ed);
 	drawGeom(ed);

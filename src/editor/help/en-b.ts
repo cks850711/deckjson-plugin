@@ -12,6 +12,7 @@ export const HELP_EN_B = String.raw`      <h4 data-tab="Custom geometry">Custom 
       <ul>
         <li><b>Pen</b>: click for a corner point, click and drag for a smooth point with a curve, click the yellow start point to close. After <kbd>Esc</kbd> or a double-click, the next click starts a new subpath.</li>
         <li><b>Edit points</b>: drag anchors to move them, drag control handles to adjust curves (hold <kbd>Alt</kbd> to split both sides into a corner), click a segment to insert a node at its middle, double-click an anchor to toggle straight/curved, <kbd>Delete</kbd> removes a point.</li>
+        <li><b>Points can be dragged out of the dashed frame</b>, for example to pull one tip of a star higher: when you press OK the shape's frame grows, and the points you didn't drag stay in place. Just outside the frame a point stays on its edge; drag a little farther and it goes out.</li>
         <li>There's also grid snapping (with selectable spacing) and an editor-only <kbd>Cmd/Ctrl+Z</kbd> — undoing in the editor doesn't touch anything else on the canvas.</li>
         <li>The editor <b>doesn't block the canvas and can be dragged by its title bar</b>, so you can compare the shape's size and position against the whole slide.</li>
         <li><b>Holes</b>: draw another subpath inside the outer one and it becomes hollow. <b>Clockwise or anticlockwise makes no difference</b>: where the two overlap it is cut out, as in PowerPoint.</li>
