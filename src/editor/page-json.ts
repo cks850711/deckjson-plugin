@@ -93,6 +93,14 @@ export function openPageJson(ed: EditorInstance): void {
 	if (id) markIn(ed, id, st.mark.cell);
 }
 
+/** Takes the panel away. With text changed by hand it is only out of sight: what is returned brings it back. */
+export function hidePageJson(ed: EditorInstance): (() => void) | null {
+	const { panel, dirty } = ed.jsonState;
+	if (!panel || panel.hidden) return null;
+	panel.hidden = true;
+	return dirty ? () => void (panel.hidden = false) : null;
+}
+
 /** The "this slide's JSON" button: in the page panel, the master's panel and an element's action row. */
 export const pageJsonButton = (b: Builder): HTMLElement => button(b, { role: "page-json-open", title: "開啟本頁 JSON 面板（點畫布元素會聚焦其 JSON）", text: b.ed.t("本頁 JSON") });
 

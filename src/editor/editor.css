@@ -470,6 +470,70 @@
   pointer-events: none;
   z-index: 3;
 }
+/* The slide sorter (K94): the page list spread over everything under the toolbar. The slide keeps its place and size
+   underneath, so its zoom and scroll position are the same afterwards; the padding stands in for the column. */
+.deckjson-editor .dje-main.dje-sorting {
+  padding-left: var(--dje-column, 150px);
+}
+.deckjson-editor .dje-sorting .dje-pagecol {
+  position: absolute;
+  inset: 0;
+  z-index: 44; /* over everything of the canvas, under the panels and dialogs that float over the editor */
+  border-right: 0;
+}
+.deckjson-editor .dje-sorting .dje-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 230px);
+  grid-auto-rows: max-content; /* else the bars, which clip their text, give way when the list scrolls */
+  align-content: start;
+  align-items: start;
+  justify-content: center;
+  gap: 20px;
+  padding: 20px 16px;
+  background: var(--dje-bg-sunken);
+}
+.deckjson-editor .dje-sorting .dje-add-page,
+.deckjson-editor .dje-sorting .dje-page-item .dje-page-btn,
+.deckjson-editor .dje-sorting .dje-master-item {
+  display: none;
+}
+.deckjson-editor .dje-sorting .dje-section-bar {
+  grid-column: 1 / -1;
+  margin: 8px 0 -12px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.deckjson-editor .dje-sorting .dje-section-bar:first-child {
+  margin-top: 0;
+}
+.deckjson-editor .dje-sorting .dje-page-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a long name is cut, not the reason for a wider page */
+}
+.deckjson-editor .dje-sorting .dje-page-thumb,
+.deckjson-editor .dje-sorting .dje-skip-label {
+  grid-area: 1 / 1;
+}
+.deckjson-editor .dje-sorting .dje-page-meta {
+  grid-area: 2 / 1;
+  padding: 0 2px;
+}
+.deckjson-editor .dje-sorting .dje-page-name {
+  font-size: 12px;
+}
+.deckjson-editor .dje-sorting .dje-page-num {
+  font-size: 12px;
+}
+/* In the middle of the thumbnail, whatever the shape of the slide. */
+.deckjson-editor .dje-sorting .dje-skip-label {
+  position: relative;
+  top: 0;
+  left: 0;
+  place-self: center;
+  padding: 3px 10px;
+  font-size: 12px;
+  transform: none;
+}
 /* Shape gallery: a panel under the toolbar, scrolling inside itself. */
 /* Inside the area under the toolbar, so it never covers the buttons, however many rows they take. */
 .deckjson-editor .dje-gallery {
@@ -936,21 +1000,38 @@
   border-radius: 4px;
   cursor: pointer;
 }
+/* The master button and the one of the slide sorter: side by side, or under each other when they do not fit. */
 .deckjson-editor .dje-master-slot {
+  display: flex;
   flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
   padding: 8px;
   background: var(--dje-bg-sunken);
   border-top: 1px solid var(--dje-line);
 }
-.deckjson-editor .dje-master-item {
-  display: block;
-  width: 100%;
-  padding: 4px 10px;
+.deckjson-editor .dje-master-item,
+.deckjson-editor .dje-sorter-item {
+  flex: 1 0 auto;
+  padding: 4px 8px;
   color: var(--dje-fg);
   background: var(--dje-panel);
   border: 1px solid var(--dje-line);
   border-radius: 4px;
   cursor: pointer;
+}
+.deckjson-editor .dje-sorting .dje-sorter-item {
+  flex-grow: 0;
+  padding: 4px 14px;
+}
+.deckjson-editor .dje-sorter-item:hover,
+.deckjson-editor .dje-sorting .dje-sorter-item {
+  border-color: var(--dje-accent);
+}
+.deckjson-editor .dje-sorter-item:disabled {
+  cursor: default;
+  border-color: var(--dje-line);
+  opacity: 0.4;
 }
 .deckjson-editor .dje-master-item:hover,
 .deckjson-editor .dje-master-item.dje-on {

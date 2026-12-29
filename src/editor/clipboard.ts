@@ -17,6 +17,7 @@ import { copiedCells, emptyCells, pasteIntoCells, pasteTarget } from "./cell-cli
 import type { EditorInstance } from "./instance";
 import { pasteTableHtml } from "./paste-table";
 import { isElement } from "./realm";
+import { closeSorter } from "./sorter";
 
 /** True when the event is meant for something else: text being edited, or a field. */
 function forText(ed: EditorInstance, e: Event): boolean {
@@ -47,6 +48,7 @@ function copyOut(ed: EditorInstance, e: ClipboardEvent): boolean {
  *  the selection are as they were. `placed` is for elements that already have their place (a pasted
  *  table is centred): they are not moved aside for something of the same kind lying there. */
 function pasteElements(ed: EditorInstance, els: PageElement[], placed = false): void {
+	closeSorter(ed); // opened while a pasted table was being measured
 	const before = ed.snapshot();
 	const had = ed.elements().length;
 	let copies: PageElement[];

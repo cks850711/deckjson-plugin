@@ -65,6 +65,24 @@ export function closeChart(ed: EditorInstance): boolean {
 	return true;
 }
 
+/** Closes the window for a while. With an option typed on the JSON page and not applied it is only out of sight: what is
+ *  returned brings it back as it was. Not after another page was opened; that closes the window as always. */
+export function hideChart(ed: EditorInstance): (() => void) | null {
+	const ui = chartUis.get(ed);
+	if (!ui || ui.modal.hidden) return null;
+	const el = chartTarget(ed, ui);
+	if (!el || ui.tab !== "json" || ui.area.value === JSON.stringify(el.option, null, 1)) {
+		closeChart(ed);
+		return null;
+	}
+	ui.modal.hidden = true;
+	return () => {
+		if (ui.target?.page !== ed.pageId || !chartTarget(ed, ui)) return;
+		ui.modal.hidden = false;
+		dock(ed, ui);
+	};
+}
+
 /** Escape: takes an open palette away or leaves the cell of the data table first, then closes the window when the
  *  focus is in it; false otherwise. */
 export function chartEscape(ed: EditorInstance): boolean {

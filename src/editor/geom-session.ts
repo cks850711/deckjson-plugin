@@ -13,6 +13,7 @@ import { attachGeomInput } from "./geom-input";
 import { geomSession, geomUis, pushStep, stepHistory, type GeomSession, type GeomUi } from "./geom-state";
 import { PAD, buildGeomPanel, drawGeom } from "./geom-view";
 import type { EditorInstance } from "./instance";
+import { sorterOpen, syncSorterButton } from "./sorter-state";
 
 const isCust = (e: PageElement | undefined): e is ShapeElement => e?.type === "shape" && e.shape === "custGeom";
 
@@ -34,6 +35,7 @@ export function closeGeom(ed: EditorInstance): void {
 	ui.rubber = null;
 	ui.panel.hidden = true;
 	ui.svg.replaceChildren();
+	syncSorterButton(ed);
 }
 
 /** Writes the nodes into the shape and closes; asks first when there are more than 400 points. */
@@ -80,7 +82,8 @@ export async function openGeomEditor(ed: EditorInstance, el: PageElement, fresh 
 	if (!isCust(el)) return;
 	const r = fresh ? { subs: [], lossy: false } : pointsToSubs(scaledPoints(el));
 	if (r.lossy && !(await ask(ed, ed.t("這個圖形含圓弧段。編輯器會把圓弧折成貝茲曲線（外觀幾乎相同，但按下「確定」後就換不回圓弧了）。要繼續嗎？")))) return;
-	if (ed.isDestroyed()) return;
+	/* The question may have been answered after the slide sorter was opened: the shape cannot be seen then. */
+	if (ed.isDestroyed() || sorterOpen(ed)) return;
 	const ui = panelUi(ed);
 	const W = Math.max(1, Math.round(el.w));
 	const H = Math.max(1, Math.round(el.h));
@@ -90,6 +93,7 @@ export async function openGeomEditor(ed: EditorInstance, el: PageElement, fresh 
 	ui.svg.setAttribute("width", String(W * S + PAD * 2));
 	ui.svg.setAttribute("height", String(H * S + PAD * 2));
 	ui.panel.hidden = false;
+	syncSorterButton(ed);
 	drawGeom(ed);
 }
 

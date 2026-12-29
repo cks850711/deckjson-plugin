@@ -7,6 +7,7 @@
 import { closeChart } from "./chart-modal";
 import type { EditorInstance } from "./instance";
 import { isNode } from "./realm";
+import { sorterOpen } from "./sorter-state";
 
 /** Free space kept between the open page's row and the edge of the list. */
 const MARGIN_PX = 8;
@@ -63,8 +64,9 @@ export function pageKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 }
 
 /** Something else than before gets selected without a press outside the list (a paste): the arrows are for it now.
- *  Returns `ids`. */
+ *  Returns `ids`, or none in the slide sorter: what is on the slide cannot be seen there (K94). */
 export function selectedNow(ed: EditorInstance, ids: string[]): string[] {
+	if (sorterOpen(ed)) return [];
 	if (ids.length && ids.join("\n") !== ed.selIds.join("\n") && inPages(ed)) ed.focusEditor();
 	return ids;
 }

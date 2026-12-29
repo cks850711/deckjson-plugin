@@ -80,7 +80,7 @@ export async function pickImage(ed: EditorInstance): Promise<void> {
 	if (file) await insertImageFile(ed, file);
 }
 
-const hasFiles = (dt: DataTransfer | null): boolean => !!dt && (Array.from(dt.types).includes("Files") || dt.files.length > 0);
+export const hasFiles = (dt: DataTransfer | null): boolean => !!dt && (Array.from(dt.types).includes("Files") || dt.files.length > 0);
 
 /** The files in the clipboard: its file items, or its file list when it has no items. */
 function clipboardFiles(cd: DataTransfer): File[] {

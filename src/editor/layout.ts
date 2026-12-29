@@ -14,6 +14,8 @@ export const EDITOR_CLASS = "deckjson-editor";
 
 export interface Layout {
 	toolbar: HTMLElement;
+	/** Everything under the toolbar. */
+	main: HTMLElement;
 	pages: HTMLElement;
 	scroll: HTMLElement;
 	/** The scroll area and the floating bar over it. */
@@ -31,7 +33,7 @@ export interface Layout {
 	props: HTMLElement;
 	/** Orange frame around the slide while the master is edited; hidden otherwise (K26). */
 	masterFrame: HTMLElement;
-	/** Under the page list, outside it: holds the master button (K26). */
+	/** Under the page list, outside it: holds the master button (K26) and the one of the slide sorter (K94). */
 	masterSlot: HTMLElement;
 	/** The bar over the bottom of the canvas while the master is edited, with its "done" button (K26). */
 	masterBar: HTMLElement;
@@ -63,7 +65,7 @@ export function buildLayout(root: HTMLElement, t: Translate): Layout {
 	const main = h(doc, "div", { cls: "dje-main" }, [pageCol, stagecol, props]);
 	root.classList.add(ROOT_CLASS, EDITOR_CLASS);
 	root.replaceChildren(toolbar, main);
-	return { toolbar, pages, scroll, stagecol, viewbar, notes, outer, slide, host, overlay, props, masterFrame, masterSlot, masterBar };
+	return { toolbar, main, pages, scroll, stagecol, viewbar, notes, outer, slide, host, overlay, props, masterFrame, masterSlot, masterBar };
 }
 
 /** Sizes the slide for the deck's stage and the view zoom (1 = one slide pixel per CSS pixel). With

@@ -6,10 +6,9 @@
 import { clearPage, renderPage } from "../core/render";
 import type { Deck, Page } from "../core/model/types";
 import type { EditorInstance } from "./instance";
+import { thumbWidth } from "./sorter-state";
 import { drop, later, type Timer } from "./timers";
 
-/** Width of a thumbnail: the list column is 150 px wide, minus its border, padding and a scrollbar. */
-export const THUMB_W = 112;
 /** Charts are drawn into thumbnails as still pictures: a live chart plays its opening animation (about
  *  a second, and the thumbnails wait for one another) and keeps canvases many times the thumbnail's
  *  size. This is how many pixels a picture as wide as the slide has: a 220 px thumbnail on a screen
@@ -69,11 +68,11 @@ function signature(rest: string, page: Page, index: number): string {
 	return `${String(index)}|${JSON.stringify(page, short)}|${rest}`;
 }
 
-/** Box and host sized for the deck's stage: the host is the stage at 1:1, scaled to the box. */
-export function sizeThumb(node: ThumbNode, stage: Deck["stage"]): void {
-	const scale = THUMB_W / stage.w;
+/** Box and host sized for the deck's stage: the host is the stage at 1:1, scaled to the box, which is `width` wide. */
+export function sizeThumb(node: ThumbNode, stage: Deck["stage"], width: number): void {
+	const scale = width / stage.w;
 	const height = Math.max(24, Math.round(stage.h * scale));
-	node.box.style.width = `${String(THUMB_W)}px`;
+	node.box.style.width = `${String(width)}px`;
 	node.box.style.height = `${String(height)}px`;
 	node.host.style.width = `${String(stage.w)}px`;
 	node.host.style.height = `${String(stage.h)}px`;
@@ -123,7 +122,7 @@ export function runThumbs(ed: EditorInstance): void {
 		const sig = signature(rest, page, index);
 		if (sig === node.sig) return;
 		node.sig = sig;
-		sizeThumb(node, ed.deck.stage);
+		sizeThumb(node, ed.deck.stage, thumbWidth(ed));
 		q.chain = q.chain
 			.then(() => drawOne(ed, node, page.id))
 			.catch(() => undefined)

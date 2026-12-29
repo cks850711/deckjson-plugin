@@ -2,7 +2,7 @@
  * on, a "not shown" mark and a dimmed thumbnail on pages skipped in the slideshow, copy and delete
  * buttons on the row under the pointer, and a new-page button at the bottom (K24). Pressing a row
  * opens its page, and the arrows go on from there (page-keys.ts); dragging a row reorders (page-drag.ts);
- * thumbnails are page-thumbs.ts.
+ * thumbnails are page-thumbs.ts. The same list, spread out, is the slide sorter (K94, sorter.ts).
  *
  * Row nodes are kept per page id and reused on every draw, so a redraw never rebuilds a thumbnail
  * or loses the row under the pointer. One listener per event type sits on the list node and finds
@@ -17,6 +17,8 @@ import { attachPageDrag, endPageDrag, type PageDrag } from "./page-drag";
 import { attachPageFocus, focusPages, revealPage, showPage } from "./page-keys";
 import { dropThumb, newThumbQueue, scheduleThumbs, sizeThumb, stopThumbs, type ThumbNode, type ThumbQueue } from "./page-thumbs";
 import { isElement } from "./realm";
+import { attachSorter } from "./sorter";
+import { newSorterState, sorterOpen, thumbWidth, type SorterState } from "./sorter-state";
 
 export { selectedNow } from "./page-keys";
 
@@ -43,9 +45,10 @@ export interface PagesState {
 	swallowClick: boolean;
 	/** The next draw brings the open page's row into sight. */
 	reveal: boolean;
+	sorter: SorterState;
 }
 
-export const newPagesState = (): PagesState => ({ nodes: new Map(), bars: new Map(), queue: newThumbQueue(), add: null, master: null, drag: null, swallowClick: false, reveal: false });
+export const newPagesState = (): PagesState => ({ nodes: new Map(), bars: new Map(), queue: newThumbQueue(), add: null, master: null, drag: null, swallowClick: false, reveal: false, sorter: newSorterState() });
 
 function buildRow(ed: EditorInstance, page: Page): RowNode {
 	const doc = ed.doc;
@@ -95,7 +98,7 @@ export function drawPages(ed: EditorInstance): void {
 	const st = ed.pagesState;
 	st.add ??= h(ed.doc, "button", { cls: "dje-add-page", role: "add-page", text: ed.t("＋ 新頁"), attrs: { type: "button" } });
 	const master = (st.master ??= buildMasterItem(ed));
-	if (master.parentElement !== ed.layout.masterSlot) ed.layout.masterSlot.replaceChildren(master);
+	if (master.parentElement !== ed.layout.masterSlot) ed.layout.masterSlot.replaceChildren(...[master, st.sorter.button].filter((b) => b !== null));
 	drawMasterItem(ed, master);
 	const live = new Set(ed.deck.pages.map((p) => p.id));
 	for (const [id, row] of st.nodes) {
@@ -115,7 +118,7 @@ export function drawPages(ed: EditorInstance): void {
 		let row = st.nodes.get(r.page.id);
 		if (!row) {
 			row = buildRow(ed, r.page);
-			sizeThumb(row.thumb, ed.deck.stage);
+			sizeThumb(row.thumb, ed.deck.stage, thumbWidth(ed));
 			st.nodes.set(r.page.id, row);
 		}
 		updateRow(ed, row, r.page, r.index);
@@ -123,8 +126,8 @@ export function drawPages(ed: EditorInstance): void {
 	}
 	children.push(st.add);
 	st.bars = bars;
-	const now = Array.from(ed.layout.pages.children);
-	/* A drag in progress keeps its drop line in the list; the draw that ends it removes it. */
+	/* A drag in progress keeps its drop line in the list: a slide that has only now been drawn must not take it away. */
+	const now = Array.from(ed.layout.pages.children).filter((c) => c !== st.drag?.line);
 	if (now.length !== children.length || children.some((c, i) => c !== now[i])) ed.layout.pages.replaceChildren(...children);
 	ed.layout.pages.classList.toggle("dje-master-on", ed.masterEdit);
 	if (st.reveal) revealPage(ed);
@@ -153,6 +156,11 @@ export function attachPages(ed: EditorInstance): void {
 		if (!c) return;
 		const page = pageOf(c.node);
 		const was = ed.pageId;
+		/* The sorter only marks a page, and has no buttons on the pages. */
+		if (sorterOpen(ed)) {
+			if (c.role === "page-item" && page && !ed.pagesState.sorter.dragged) showPage(ed, page.id);
+			return;
+		}
 		if (c.role === "add-page") addNewPage(ed);
 		else if (c.role === "page-duplicate" && page) copyPageAt(ed, page.index);
 		else if (c.role === "page-delete" && page) deletePageAt(ed, page.index);
@@ -164,6 +172,7 @@ export function attachPages(ed: EditorInstance): void {
 	});
 	attachPageDrag(ed);
 	attachPageFocus(ed);
+	attachSorter(ed, () => drawPages(ed));
 }
 
 /** Stops everything the list started: a drag, and drawing thumbnails. */

@@ -7,12 +7,15 @@ import type { PageElement } from "../core/model/types";
 import { randomId } from "../core/model/util";
 import { openGeomEditor } from "./geom-session";
 import type { EditorInstance } from "./instance";
+import { closeSorter } from "./sorter";
 import { commitTextEdit } from "./text-edit";
 
 const newId = (): string => randomId("e");
 
-/** Adds `el` to the page (or the master being edited) and selects it, as one undo step. */
+/** Adds `el` to the page (or the master being edited) and selects it, as one undo step. A picture or a video may
+ *  have taken a while to be read: when the slide sorter was opened meanwhile it closes, so that it is seen where it went. */
 export function add(ed: EditorInstance, el: PageElement): void {
+	closeSorter(ed);
 	ed.commitUndo();
 	ed.elements().push(el);
 	ed.setSelection([el.id]);

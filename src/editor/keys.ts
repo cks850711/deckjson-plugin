@@ -20,6 +20,7 @@ import { pageKey } from "./page-keys";
 import { cancelPainter } from "./painter";
 import { closePalette } from "./props";
 import { closeSnapshot, snapshotOpen } from "./snapshot";
+import { sorterKey, syncSorter } from "./sorter";
 import { closeVideo, videoOpen } from "./video";
 import { closeTemplates, templatesOpen } from "./templates";
 import { formatKey } from "./format";
@@ -74,7 +75,8 @@ function undoKey(ed: EditorInstance, e: KeyboardEvent, field: boolean): boolean 
 	e.preventDefault();
 	if (e.shiftKey) ed.redo();
 	else ed.undo();
-	/* The chart window and the deck settings follow at once (a chart that is still drawing would make them wait). */
+	/* The slide sorter, the chart window and the deck settings follow at once (a chart that is still drawing would make them wait). */
+	syncSorter(ed);
 	syncChartModal(ed);
 	syncDeckSettings(ed);
 	return true;
@@ -88,6 +90,9 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	/* Escape that takes back what an input method is composing in a cell of the data table is not the window's (C03). */
 	if (e.isComposing && chartDataFocus(ed)) return false;
 	const field = inField(ed);
+	/* The slide sorter covers the slide: no key but undo and redo gets past it (K94). */
+	const sorted = sorterKey(ed, e, field);
+	if (sorted !== null) return sorted;
 	/* Not these three: the block handles them itself, and only when they are sent to it. */
 	if (!/^(Enter|Escape|Tab)$/.test(e.key)) backToBlock(ed);
 	/* Enter and Escape end the crop of a picture, and nothing else happens (K34). */

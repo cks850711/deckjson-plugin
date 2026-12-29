@@ -11,6 +11,7 @@ import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { watchPress } from "./press-watch";
 import { isElement } from "./realm";
+import { sorterOpen } from "./sorter-state";
 import { drop, later, type Timer } from "./timers";
 
 /** How far the pointer must travel before a press becomes a drag. */
@@ -160,7 +161,7 @@ export function attachPageDrag(ed: EditorInstance): void {
 		const target = isElement(e.target) ? e.target : null;
 		if (target?.closest(".dje-page-btn")) return;
 		const id = target?.closest<HTMLElement>('[data-role="page-item"]')?.dataset.pageId;
-		if (id === undefined) return;
+		if (id === undefined || sorterOpen(ed)) return;
 		ed.pagesState.drag = { id, pointerId: e.pointerId, y0: e.clientY, y: e.clientY, started: false, slot: 0, line: null, step: null };
 	});
 	ed.listen(list, "pointermove", (e) => {

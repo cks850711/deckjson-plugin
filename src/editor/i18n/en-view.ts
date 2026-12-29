@@ -1,8 +1,13 @@
 /* English text of the bar under the canvas: the Fit page button (K57) and the hint for text that does not
- * fit its box (K56). */
+ * fit its box (K56); and of the slide sorter (K94). */
 import type { LanguagePack } from "../i18n";
 
 export const EN_VIEW: LanguagePack = {
+	"光桌": "Slide sorter",
+	"光桌：把全部頁面攤開來看，拖曳換順序，雙擊打開那一頁": "Slide sorter: see all slides at once, drag them into another order, double-click one to open it",
+	"回到投影片": "Back to slide",
+	"回到投影片，打開框起來的那一頁（Enter 或 Esc）": "Back to slide: opens the slide with the frame (Enter or Esc)",
+	"圖形編輯器開著時不能用，請先按「確定」或「取消」": "Not while the shape editor is open: press OK or Cancel there first",
 	"整頁": "Fit page",
 	"整頁：整張投影片都看得到，最大 100%": "Fit page: the whole slide is in view, up to 100%",
 	"適寬：投影片寬度填滿畫布，上下可能要捲動": "Fit width: the slide fills the canvas from side to side; you may have to scroll up and down",
