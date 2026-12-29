@@ -27,4 +27,9 @@ export const EN_VIEW: LanguagePack = {
 	/* the labels of the two rows of alignment buttons (K61) */
 	"水平": "Horiz.",
 	"垂直": "Vert.",
+	/* the panel of a selection: opacities that differ, duplicate and delete (K99) */
+	"不同": "Mixed",
+	"複製一份": "Duplicate",
+	"在旁邊放一份並選取（Cmd/Ctrl+D）": "Put a copy beside it and select the copy (Cmd/Ctrl+D)",
+	"刪除選取的物件（Delete）": "Delete the selected objects (Delete)",
 };

@@ -80,7 +80,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
       <ul>
         <li><b>Format painter</b>: select the source element and arm <b>Copy style</b> (the brush icon) at the bottom of the right panel — the cursor turns into a copy cursor and a hint shows in the right panel — then click targets to give them the source's font, color, alignment, fill, border and opacity. <b>Content and size stay as they are.</b> You can apply it to many in a row; <kbd>Esc</kbd> cancels.</li>
         <li><b>Scale</b>: the right-panel slider goes from 0.1 to 2.0×, with detents at 0.5 / 0.8 / 1.0 / 1.2 / 1.5; “Incl. text” next to it is on by default. It springs back to 1.0 when released. “Lock ratio” and “Scale text” next to width and height are off by default and affect what typing numbers and dragging handles do.</li>
-        <li><b>Opacity</b>: a 0–100% slider in the right panel, exported as PowerPoint's own transparency. Works for images, shape fills, borders and table fills.</li>
+        <li><b>Opacity</b>: a 0–100% slider in the right panel, exported as PowerPoint's own transparency. Works for images, shape fills, borders and table fills. With several objects selected it sets them all; when they differ it says “Mixed” beside the slider, and dragging gives them all the same value.</li>
         <li>Images and shapes also have an <b>angle</b>, a one-click <b>90° clockwise</b>, and <b>horizontal / vertical flip</b>. After rotating, the selection box and handles rotate too, and resizing is converted for the angle, so dragging still behaves correctly.</li>
       </ul>
       <h4>How the right panel is organized</h4>
@@ -98,7 +98,7 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
       <ul>
         <li>The <b>Layout</b> tab always has three parts: position &amp; size, transform, arrange. Above X you can switch units between px / pt / cm; px is the default.</li>
         <li>The <b>Effects</b> tab holds hyperlinks and shadows (text boxes and videos have shadows only). Tables don't have it — empty tabs are removed rather than left as a shell with nothing inside.</li>
-        <li>With one element selected, an <b>actions</b> row sits at the bottom of the right panel: format painter and slide JSON, plus “Ungroup” on a member of a group. It isn't part of any tab. <kbd>Cmd/Ctrl+D</kbd> duplicates and <kbd>Delete</kbd> removes.</li>
+        <li>With one element selected, an <b>actions</b> row sits at the bottom of the right panel: format painter and slide JSON, plus “Ungroup” on a member of a group. It isn't part of any tab. <kbd>Cmd/Ctrl+D</kbd> duplicates and <kbd>Delete</kbd> removes; with several objects selected, “Duplicate” and “Delete” are also at the bottom of the right panel. A duplicated group is a new group of its own.</li>
         <li>Whole-deck settings (slide size, fonts, page number, reserved zones, profile) aren't in the right panel but under <b>“Deck settings”</b> in the toolbar; the grid is a view setting, next to the grid button.</li>
       </ul>
       <h4 data-tab="Text">Editing in place</h4>

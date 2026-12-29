@@ -1,16 +1,18 @@
 /* The panel of a selection of several elements (K17): one page, no tabs. It shows the bounding box of
  * the selection as position and size (typing moves or scales every element from it), the centre
- * buttons, a scale percentage, alignment and equal gaps, and grouping. A group is only its members
- * sharing a `groupId`; the panel treats a selected group as that many selected elements. The rules
- * are in the core (multi-select.ts); this file builds the rows and says what each control does. */
+ * buttons, a scale percentage, opacity, alignment and equal gaps, grouping, and duplicate and
+ * delete (K99). A group is only its members sharing a `groupId`; the panel treats a selected group
+ * as that many selected elements. The rules are in the core (multi-select.ts); this file builds the
+ * rows and says what each control does. */
 import { alignAxis, boxScale, centerInStage, distributeAxis, groupScaleAround, shiftAll, type AlignMode, type Axis, type Placed } from "../core/model/multi-select";
 import { dimPx, dimText } from "../core/model/layout-props";
 import type { ElementPatch } from "../core/model/resize";
 import { groupBBox } from "../core/model/selection";
 import { cloneJson, randomId } from "../core/model/util";
+import { deleteSelected, duplicateSelected } from "./actions";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
-import { centerRow, dimRow, DIMS, lockRow, unitRow } from "./props-layout";
+import { centerRow, dimRow, DIMS, lockRow, opacityRow, unitRow } from "./props-layout";
 import { multiTarget, sub } from "./props-tabs";
 import { alignRow, button, row, unit, type Builder } from "./props-widgets";
 import type { Editable } from "./text-edit";
@@ -73,6 +75,13 @@ function groupRow(b: Builder, els: readonly Editable[]): HTMLElement {
 	return row(b, null, ...buttons);
 }
 
+/** Duplicate and delete do what the keys do (actions.ts). "Duplicate" is not the menu's "Copy", which writes to the
+ *  clipboard. */
+function actionRow(b: Builder): HTMLElement {
+	const action = (role: string, text: string, title: string): HTMLElement => button(b, { role, title, text: b.ed.t(text) });
+	return row(b, null, action("multi-duplicate", "複製一份", "在旁邊放一份並選取（Cmd/Ctrl+D）"), action("multi-delete", "刪除", "刪除選取的物件（Delete）"));
+}
+
 export function multiRows(b: Builder, els: readonly Editable[]): HTMLElement[] {
 	const title = b.ed.t(isGroup(els) ? "軟群組 {0} 個物件" : "多選 {0} 個物件", els.length);
 	return [
@@ -87,10 +96,12 @@ export function multiRows(b: Builder, els: readonly Editable[]): HTMLElement[] {
 		sub(b, "變形"),
 		centerRow(b),
 		scaleRow(b),
+		opacityRow(b),
 		sub(b, "對齊與分佈"),
 		...alignRows(b),
 		sub(b, "群組與動作"),
 		groupRow(b, els),
+		actionRow(b),
 	];
 }
 
@@ -172,6 +183,8 @@ export function multiPressed(ed: EditorInstance, role: string, node: HTMLElement
 		const gid = randomId("g");
 		mutateAll(ed, (els) => void els.forEach((e) => (e.groupId = gid)));
 	} else if (role === "ungroup") mutateAll(ed, ungroupSelected);
+	else if (role === "multi-duplicate") duplicateSelected(ed);
+	else if (role === "multi-delete") deleteSelected(ed);
 	else return false;
 	return true;
 }

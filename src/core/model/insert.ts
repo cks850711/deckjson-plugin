@@ -1,12 +1,13 @@
 /* What the toolbar and the shape gallery insert, and duplicating and removing elements. The
  * defaults (sizes, positions, placeholder content) match the reference implementation exactly:
  * an inserted element is written into the deck as it is, not normalized. */
+import { pastedCopies } from "./clipboard";
 import { presetPaths } from "./geom";
 import { LINE_KINDS, SHAPE_CATS, SHAPES } from "./shapes";
 import { defCell } from "./table";
 import { mkParas } from "./text";
 import type { PageElement, PathPoint } from "./types";
-import { cloneJson, own, type Rec } from "./util";
+import { own, randomId, type Rec } from "./util";
 
 /** Looks up a source (Chinese) string in the interface language. */
 export type Translate = (key: string, ...args: readonly (string | number)[]) => string;
@@ -93,16 +94,10 @@ export function galleryShapes(): { lines: string[]; categories: GalleryCategory[
 	};
 }
 
-/** Copies of `els`, each with a new id and 16 px down and to the right of its original. */
+/** Copies of `els`, each with a new id and 16 px down and to the right of its original. Copies of a group's members
+ *  are a new group, as when they are pasted; in the reference they join the group they were copied from (K99). */
 export function duplicateElements(els: readonly PageElement[], makeId: () => string): PageElement[] {
-	return els.map((el) => {
-		const cp = cloneJson(el);
-		cp.id = makeId();
-		const pos = cp as unknown as { x: number; y: number };
-		pos.x += 16;
-		pos.y += 16;
-		return cp;
-	});
+	return pastedCopies(els, 16, { newId: makeId, newGroupId: () => randomId("g") });
 }
 
 /** Takes the elements with these ids out of `list`, in place. */

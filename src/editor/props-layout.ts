@@ -2,7 +2,7 @@
  * font sync, the scale slider, opacity, angle and flips, and the order of the elements. What typing a
  * size does to each kind of element is in the core (layout-props.ts); this file builds the rows and
  * says what each control does. The two sliders act while they are dragged (props-range.ts). */
-import { DIM_UNITS, dimPatch, dimPx, dimStep, dimText, layoutKind, opacityOf, quarterTurn, angleValue, scaleText, SCALE_RANGE, SCALE_STOPS } from "../core/model/layout-props";
+import { DIM_UNITS, dimPatch, dimPx, dimStep, dimText, layoutKind, sharedOpacity, quarterTurn, angleValue, scaleText, SCALE_RANGE, SCALE_STOPS } from "../core/model/layout-props";
 import { centerInStage } from "../core/model/multi-select";
 import { cloneJson } from "../core/model/util";
 import { selectedToEnd } from "./actions";
@@ -94,15 +94,19 @@ export function centerRow(b: Builder): HTMLElement {
 	return row(b, null, c("align-page-h", "橫中", "水平置中"), c("align-page-v", "縱中", "垂直置中"));
 }
 
-function opacityRow(b: Builder): HTMLElement {
+/** The opacity slider, for one element and for a selection. When the elements differ it stands at 100, as in the
+ *  reference, and the text beside it says so (K99). */
+export function opacityRow(b: Builder): HTMLElement {
 	const st = b.ed.propsState;
+	st.opacityDirty = false;
 	const slider = h(b.ed.doc, "input", { cls: "dje-prop-range", role: "opacity", attrs: { type: "range", min: "0", max: "100", step: "1", value: "100", title: b.ed.t("不透明") } });
 	const shown = unit(b, "100%");
 	shown.dataset.role = "opacity-value";
 	b.syncs.push((_s, el) => {
 		if (st.opacityDirty) return;
-		slider.value = String(opacityOf(el));
-		shown.textContent = `${String(opacityOf(el))}%`;
+		const v = sharedOpacity(multiTarget(b.ed) ?? [el]);
+		slider.value = String(v ?? 100);
+		shown.textContent = v === null ? b.ed.t("不同") : `${String(v)}%`;
 	});
 	return row(b, "不透明", slider, shown);
 }

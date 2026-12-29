@@ -7,6 +7,7 @@ Draft of the next version.
 - Click a slide in the slide list, then press the up or down arrow to go to the previous or next slide; the list scrolls along. After a click on the slide the arrows move the selected element, as before.
 - “Slide sorter”, under the slide list, shows all slides at once as larger thumbnails. Drag a slide to change the order; double-click one or press Enter to open it, press Esc to go back.
 - In the shape editor, points can be dragged out of the dashed frame, for example to pull one tip of a star higher. When you press OK the shape grows to fit, and the points you didn't drag stay where they are on the slide.
+- With several elements selected, the right panel can set the opacity of all of them at once, and has “Duplicate” and “Delete” buttons. A duplicated group is now a new group of its own, also with Cmd/Ctrl+D; before, the copies joined the original group.
 
 **Improved**
 
@@ -34,6 +35,7 @@ Draft of the next version.
 - 點了縮圖後按上下鍵，換到上一頁、下一頁，清單跟著捲動。點了投影片後，上下鍵仍是移動選取的元素。
 - 縮圖欄下方的「光桌」把全部頁面用大縮圖攤開。拖曳就能改順序，雙擊或按 Enter 打開那一頁，按 Esc 離開。
 - 在圖形編輯器裡，點可以拖到虛線框外面，例如把星星的一角拉高。按「確定」後形狀跟著變大，沒拖的點在投影片上的位置不變。
+- 選多個元素時，右欄可以一次調整全部的不透明度，也有「複製一份」和「刪除」按鈕。複製群組會得到另一個新群組，按 Cmd/Ctrl+D 也一樣；以前複製品會混進原本的群組。
 
 **改進**
 

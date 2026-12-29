@@ -66,6 +66,12 @@ export const opacityOf = (el: object): number => {
 	return typeof v === "number" ? v : 100;
 };
 
+/** The opacity all of `els` have; null when they differ. */
+export function sharedOpacity(els: readonly object[]): number | null {
+	const [first = 100, ...rest] = els.map(opacityOf);
+	return rest.every((v) => v === first) ? first : null;
+}
+
 /** The opacity to keep: 100 and above is "no setting" and is not written. */
 export const opacityValue = (v: number): number | undefined => (v >= 100 ? undefined : v);
 

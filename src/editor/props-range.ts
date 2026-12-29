@@ -6,12 +6,12 @@
  * back, the undo step is recorded, and the scale is applied again, so one undo returns to the size
  * before the drag. The slider then goes back to 1.0 and the next drag scales from the new size.
  * Opacity: the step is recorded at the first input of the drag, and the box on the slide follows
- * at once. */
-import { opacityOf, opacityValue, scaleText, snapScale } from "../core/model/layout-props";
+ * at once. It is in the panel of a selection too, and then sets every selected element (K99). */
+import { opacityValue, scaleText, snapScale } from "../core/model/layout-props";
 import { scaleElements, type ResizableElement } from "../core/model/resize";
 import { cloneJson } from "../core/model/util";
 import type { EditorInstance } from "./instance";
-import { panelTarget } from "./props-tabs";
+import { multiTarget, panelTarget } from "./props-tabs";
 import type { Editable } from "./text-edit";
 import { isInput } from "./realm";
 
@@ -63,8 +63,9 @@ function scaleEnd(ed: EditorInstance, node: HTMLInputElement): void {
 }
 
 function opacityInput(ed: EditorInstance, node: HTMLInputElement): void {
-	const el = panelTarget(ed);
-	if (!el) return;
+	const one = panelTarget(ed);
+	const els = multiTarget(ed) ?? (one ? [one] : []);
+	if (!els.length) return;
 	const st = ed.propsState;
 	if (!st.opacityDirty) {
 		ed.commitUndo();
@@ -72,12 +73,21 @@ function opacityInput(ed: EditorInstance, node: HTMLInputElement): void {
 	}
 	const v = parseFloat(node.value);
 	const keep = opacityValue(v);
-	if (keep === undefined) Reflect.deleteProperty(el, "opacity");
-	else Object.assign(el, { opacity: keep });
+	for (const el of els) {
+		if (keep === undefined) Reflect.deleteProperty(el, "opacity");
+		else Object.assign(el, { opacity: keep });
+		const box = ed.boxOf(el.id);
+		if (box) box.style.opacity = keep === undefined ? "" : String(keep / 100);
+	}
 	const shown = label(ed, "opacity-value");
-	if (shown) shown.textContent = `${String(opacityOf(el))}%`;
-	const box = ed.boxOf(el.id);
-	if (box) box.style.opacity = keep === undefined ? "" : String(keep / 100);
+	if (shown) shown.textContent = `${String(keep ?? 100)}%`;
+}
+
+/** Ends a drag. The release counts too: a drag that ends where it began sends no change event (K99). */
+function opacityEnd(ed: EditorInstance): void {
+	if (!ed.propsState.opacityDirty) return;
+	ed.propsState.opacityDirty = false;
+	void ed.render();
 }
 
 export function attachRanges(ed: EditorInstance): void {
@@ -98,9 +108,9 @@ export function attachRanges(ed: EditorInstance): void {
 	ed.listen(props, "change", (e) => {
 		const n = rangeOf(ed, e);
 		if (n?.dataset.role === "scale-slider") scaleEnd(ed, n);
-		else if (n?.dataset.role === "opacity") {
-			ed.propsState.opacityDirty = false;
-			void ed.render();
-		}
+		else if (n?.dataset.role === "opacity") opacityEnd(ed);
+	});
+	ed.listen(props, "pointerup", (e) => {
+		if (rangeOf(ed, e)?.dataset.role === "opacity") opacityEnd(ed);
 	});
 }
