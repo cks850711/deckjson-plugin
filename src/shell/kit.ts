@@ -3,6 +3,7 @@
  * share it. The Obsidian classes come in through `api` (see dialogs.ts). */
 import type { App, Modal, Notice } from "obsidian";
 import { Dialogs } from "./dialogs";
+import type { AskDragged } from "./dragged-image";
 import type { SaveVault } from "./save-file";
 
 export interface KitApi {
@@ -11,6 +12,7 @@ export interface KitApi {
 	readonly app: App;
 	getLanguage(): string;
 	readonly vault: SaveVault;
+	readonly draggedImage?: AskDragged;
 }
 
 export interface ShellKit {
@@ -22,6 +24,8 @@ export interface ShellKit {
 	/** Obsidian's interface language as its full code, as it is now. */
 	lang(): string;
 	readonly vault: SaveVault;
+	/** Whether what is dragged over a slide is a picture of the vault (K90, dragged-image.ts). */
+	readonly draggedImage?: AskDragged | undefined;
 	/** The plugin is unloading: open dialogs are closed. */
 	dispose(): void;
 	/** True from then on: what a closed dialog's answer would go on to do is not done. */
@@ -54,6 +58,7 @@ export function createKit(api: KitApi): ShellKit {
 		},
 		lang: () => api.getLanguage(),
 		vault: api.vault,
+		draggedImage: api.draggedImage,
 		dispose: () => {
 			disposed = true;
 			dialogs.closeAll();

@@ -128,7 +128,8 @@ A `.deck` file from someone else is treated as data, never as code:
   APIs, so it is not marked desktop-only. Reports from other systems are welcome.
 - **Embeds use an undocumented part of Obsidian** (`app.embedRegistry`, which Obsidian itself uses
   for PDF embeds). If a future Obsidian version changes it, slides stop showing in notes; opening and
-  editing decks is not affected.
+  editing decks is not affected. Dragging a picture from Obsidian's file list onto a slide uses another
+  one (`app.dragManager`); without it that drag does nothing, and the other ways to insert a picture work.
 - **Only one plugin can handle `.deck` files.** If another enabled plugin handles them too,
   DeckJSON takes the extension over when it loads and says so once; it gives it back when you
   disable DeckJSON.

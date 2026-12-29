@@ -2,10 +2,20 @@
 import type { GridSettings } from "../core/model/grid";
 import type { Profile } from "../core/model/profile";
 
+/** A picture file being dragged inside the program around the editor (K90). */
+export interface DraggedImage {
+	/** The file as it is now; null when it cannot be read. */
+	read(): Promise<File | null>;
+}
+
 /** Things only the shell can do. Every one is optional until an item needs it. */
 export interface EditorServices {
 	/** Lets the user pick a file; null when cancelled. `accept` is written like <input accept>. */
 	pickFile?(accept: string): Promise<File | null>;
+	/** What a drag without files over the slide would insert: a picture dragged from a list of files in the
+	 *  program around the editor, or null when it is anything else, which is then left to that program (K90).
+	 *  Asked on every dragover and once on the drop, so it only looks; the file is read afterwards. */
+	draggedImage?(e: DragEvent): DraggedImage | null;
 	/** Asks a yes/no question. */
 	confirm?(message: string): Promise<boolean>;
 	/** Asks for a short text, with `def` filled in; null when cancelled (C01 asks for a map's name). */

@@ -1,6 +1,6 @@
 /* The services the editor is mounted with (W04; `saveGrid` and `rememberProfile` were connected in W03).
  * The editor never touches Obsidian, a file or a dialog itself: what only the shell can do is asked
- * through these seven. They are made once per deck tab and read the tab's window and file when they
+ * through these eight. They are made once per deck tab and read the tab's window and file when they
  * are called, not when the tab was opened, because a tab can be moved into a pop-out window and can
  * show another file later.
  *
@@ -9,6 +9,7 @@
  *  - pickFile: a hidden file input in the tab's window (file-picker.ts).
  *  - saveFile: writes into the vault where the export setting says (save-file.ts). It tells the person where the
  *    file went, or why not, and does not throw: the editor does not catch it in every place that calls it.
+ *  - draggedImage: a picture dragged from the file list (dragged-image.ts, K90).
  *
  * `dispose()` is for when the tab goes away or shows another file: what is still waiting (a dialog, an
  * open file window) is answered as cancelled. */
@@ -38,7 +39,9 @@ export function reasonOf(problem: SaveProblemInfo, lang: string, configDir: stri
 
 function shellServices(kit: ShellKit, store: SettingsStore | undefined, ctx: TabContext, signal: () => AbortSignal): EditorServices {
 	const where = () => ({ doc: ctx.doc(), signal: signal() });
+	const { draggedImage } = kit;
 	return {
+		...(draggedImage ? { draggedImage: (e: DragEvent) => draggedImage(e, ctx.doc()) } : {}),
 		notify: (message) => kit.notice(message),
 		confirm: (message) => kit.dialogs.confirm(where(), message),
 		prompt: (message, def) => kit.dialogs.prompt(where(), message, def),

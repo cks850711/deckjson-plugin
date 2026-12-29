@@ -7,7 +7,12 @@
  * For each embed Obsidian calls the creator with the embed's element, the file and the subpath
  * ("#page=3"), adds the returned component to the note, and calls its loadFile(). The size alias
  * (|600) is not passed; Obsidian sets it as a width attribute on the element after loadFile
- * (measured 2026-08 in an earlier read-only viewer). */
+ * (measured 2026-08 in an earlier read-only viewer).
+ *
+ * app.dragManager: what is being dragged inside Obsidian (K90). The published API has nothing for a
+ * drag onto a view of one's own, and the drag itself carries only text. Obsidian's file list puts
+ * {type: "file", file} or {type: "files", files} into its `draggable` when a drag starts and clears it
+ * when the drag has ended (read in 1.13.7's code and seen in the running program, 2026-12-30). */
 import type { App, Component, Plugin, TFile } from "obsidian";
 
 export interface EmbedContext {
@@ -26,6 +31,15 @@ function embedRegistry(app: App): EmbedRegistry | null {
 	const r = (app as unknown as { embedRegistry?: Partial<EmbedRegistry> }).embedRegistry;
 	return r && typeof r.registerExtension === "function" && typeof r.unregisterExtension === "function"
 		&& typeof r.isExtensionRegistered === "function" ? (r as EmbedRegistry) : null;
+}
+
+/** The files and folders being dragged inside Obsidian, as it holds them: not checked in any way. Empty when
+ *  nothing is, when it is something else (a link, a heading), or when there is no such property. */
+export function draggedFiles(app: App): readonly unknown[] {
+	const manager = (app as unknown as { dragManager?: { draggable?: unknown } | null }).dragManager;
+	const dragged = manager?.draggable as { type?: unknown; file?: unknown; files?: unknown } | null | undefined;
+	if (dragged?.type === "file") return [dragged.file];
+	return dragged?.type === "files" && Array.isArray(dragged.files) ? (dragged.files as unknown[]) : [];
 }
 
 /* The registry's table of creators by extension, used only to give an extension back to the plugin

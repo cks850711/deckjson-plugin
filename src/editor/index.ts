@@ -19,7 +19,7 @@ export { setUnsaved } from "./history-buttons";
 export { enterTyped, typedUnfinished, typedWaiting } from "./typed-field";
 export type { EditorDebugState } from "./instance";
 export type { EditorInstance } from "./instance";
-export type { EditorServices, EditorSettings, MountOptions } from "./types";
+export type { DraggedImage, EditorServices, EditorSettings, MountOptions } from "./types";
 export { chosenView, openView, type ChosenView } from "./view";
 
 /** Builds an editor inside `root` (replacing its children) and draws the first page. */

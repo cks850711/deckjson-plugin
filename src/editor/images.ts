@@ -1,9 +1,11 @@
 /* Getting a picture into the deck (K12): from the toolbar's file picker, dropped on the slide, or
- * pasted from the clipboard. All three end in insertImageFile(): the file is read into a `data:` URL
+ * pasted from the clipboard. All of them end in insertImageFile(): the file is read into a `data:` URL
  * (the picture lives inside the deck, nothing is fetched from anywhere), its pixel size is read by
  * decoding it, and the element is added as one undo step with the new picture selected.
  *
- * The file picker belongs to the shell (`services.pickFile`). A drop or a paste is handled only
+ * The file picker belongs to the shell (`services.pickFile`). A picture dragged from a list of files in the
+ * program around the editor carries no file; the shell recognises and reads it (`services.draggedImage`,
+ * K90), and from there it is the same drop. A drop or a paste is handled only
  * when the text is not being edited: in-place text editing keeps its own plain-text-only handling of
  * both (text-edit.ts). */
 import { clipboardHasTable, IMAGE_ACCEPT, isInsertableImageType, newImage, pickInsertableImage } from "../core/model/image";
@@ -12,6 +14,7 @@ import { add } from "./actions";
 import type { EditorInstance } from "./instance";
 import { slidePoint } from "./pointer";
 import { isElement } from "./realm";
+import type { DraggedImage } from "./types";
 
 export function readDataUrl(ed: EditorInstance, file: File): Promise<string | null> {
 	return new Promise((resolve) => {
@@ -53,6 +56,15 @@ export async function insertImageFile(ed: EditorInstance, file: File, at?: { x: 
 	return true;
 }
 
+/** A picture the shell reads (K90), put where it was dropped. */
+async function insertDragged(ed: EditorInstance, dragged: DraggedImage, at: { x: number; y: number }): Promise<void> {
+	const file = await dragged.read().catch(() => null);
+	/* The tab may have been closed while the shell was reading. */
+	if (ed.isDestroyed()) return;
+	if (file) await insertImageFile(ed, file, at);
+	else ed.services.notify?.(ed.t("這張圖片讀不出來，沒有插入"));
+}
+
 /** The toolbar button: the shell lets the person pick a file, and it goes in as a picture. */
 export async function pickImage(ed: EditorInstance): Promise<void> {
 	if (!ed.services.pickFile) return;
@@ -82,13 +94,24 @@ export function attachImages(ed: EditorInstance): void {
 	/* dragover must be cancelled or the browser never fires drop. Any file drag is taken, a
 	   picture or not: an unwanted file must not be opened by the window around the editor. */
 	ed.listen(slide, "dragover", (e) => {
-		if (hasFiles(e.dataTransfer)) e.preventDefault();
+		const dt = e.dataTransfer;
+		if (hasFiles(dt)) e.preventDefault();
+		else if (dt && ed.services.draggedImage?.(e)) {
+			e.preventDefault();
+			dt.dropEffect = "copy";
+		}
 	});
 	ed.listen(slide, "drop", (e) => {
 		const dt = e.dataTransfer;
-		if (!dt || !hasFiles(dt)) return;
+		if (!dt) return;
+		const dragged = hasFiles(dt) ? null : (ed.services.draggedImage?.(e) ?? null);
+		if (!dragged && !hasFiles(dt)) return;
 		e.preventDefault();
 		if (ed.editing !== null) return;
+		if (dragged) {
+			void insertDragged(ed, dragged, slidePoint(ed, e));
+			return;
+		}
 		const file = pickInsertableImage(Array.from(dt.files));
 		if (file) void insertImageFile(ed, file, slidePoint(ed, e));
 	});
