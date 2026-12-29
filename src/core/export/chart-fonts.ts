@@ -59,6 +59,10 @@ export function chartFontOpts(op: Rec, ss: readonly Rec[], catAx: Rec, valAx: Re
 	};
 }
 
+/** The faces of the numbers for the series in the opposite order. */
+export const reverseNumberFaces = (faces: unknown): string | undefined =>
+	typeof faces === "string" ? OWN + faces.slice(OWN.length).split("\n").reverse().join("\n") : undefined;
+
 /** The chart part with latin, ea and cs for every text: its own font in all three, like a run with a font of its own
  *  in a text box, otherwise the fonts text boxes get. */
 export function patchChartFonts(xml: string, mode: string, F: Fonts): string {

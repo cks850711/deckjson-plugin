@@ -2,6 +2,7 @@
  * has a text of its own; the export library shows the value. A native label can hold the name of the series, that
  * of the slice, the value and the percentage, always in this order, with one separator between them. Of a text that
  * is made of more than that, the parts are kept and the rest is lost. */
+import { settingNumber } from "../model/option-number";
 import { isObj, text, type Rec } from "../model/util";
 import { isBlank } from "./chart-values";
 import { xmlAttr } from "./xml";
@@ -29,8 +30,22 @@ export const sliceLabel = (s: Rec, d: unknown): Rec => ({ ...rec(s.label), ...re
 /** Unlike any other series a pie has labels unless they are switched off; null and 0 do that as well as false. */
 export const sliceLabelShown = (label: Rec): boolean => label.show === undefined || !!label.show;
 
-/** The first number of a radius with two, the hole of a ring; 0 for a pie. */
-export const holeOf = (s: Rec): number => (Array.isArray(s.radius) ? parseFloat(String((s.radius as unknown[])[0])) : 0) || 0;
+/** A length of the option: a number, a percentage of `total`, or one of the words for the middle. */
+export function lengthOf(v: unknown, total: number): number | null {
+	if (v === "center" || v === "middle") return total / 2;
+	const share = typeof v === "string" ? /^(.*)%\s*$/.exec(v) : null;
+	const n = settingNumber(share ? share[1] : v);
+	return n === undefined ? null : share ? (n * total) / 100 : n;
+}
+
+/** The inner and the outer radius on the canvas; `half` is what 100% is. ECharts 5.5.1 takes the larger one for the
+ *  outer one whatever their order, and draws a full pie when one of them is missing, no length, or not above 0. */
+export function pieRadii(s: Rec, half: number): readonly [inner: number, outer: number] {
+	const [a = 0, b = 0] = (Array.isArray(s.radius) ? (s.radius as unknown[]) : [0, s.radius]).map((v) => Math.max(0, lengthOf(v, half) ?? 0));
+	return [Math.min(a, b), Math.max(a, b)];
+}
+/** Whether the canvas draws a ring; that does not depend on how large it is. */
+export const isRing = (s: Rec): boolean => pieRadii(s, 1)[0] > 0;
 
 /** The position the option has for a label, that of the series where the slice has none. */
 const positionOf = (s: Rec, d: unknown): unknown => rec(own(d).label).position ?? rec(s.label).position;
@@ -41,7 +56,7 @@ export const slicePlace = (s: Rec, d: unknown): SlicePlace => placeAt(positionOf
 /** Whether a label that is drawn stands somewhere else in a native chart. With "center" all of them are in the middle
  *  of the pie on the canvas. Those of a doughnut are on its ring in PowerPoint, whatever the option says. */
 export function piePlaceLost(s: Rec): boolean {
-	const ring = holeOf(s) > 0;
+	const ring = isRing(s);
 	const list = items(s);
 	return pieTexts(s).some((t, i) => {
 		const position = positionOf(s, list[i]);

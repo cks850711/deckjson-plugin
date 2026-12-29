@@ -13,7 +13,8 @@ import { chartFontOpts } from "./chart-fonts";
 import { seriesLabels } from "./chart-labels";
 import { legendOf, legendSide } from "./chart-layout";
 import { lostSettings, type LossCode, type Report } from "./chart-losses";
-import { holeOf, pieTexts } from "./chart-pie";
+import { isRing, pieTexts } from "./chart-pie";
+import { holeSize } from "./chart-pie-room";
 import { areaLine, linePoints } from "./chart-points";
 import { scatterRows } from "./chart-scatter";
 import { canvasStep, type Plotted } from "./chart-steps";
@@ -40,6 +41,12 @@ export interface ChartSeriesData {
 export type NativeMapResult =
 	| { ok: false; reason: string; seriesType?: string }
 	| { ok: true; type: string; data: ChartSeriesData[]; opts: Opts; drop: LossCode[]; lineSeries: readonly LineSeriesStyle[] | null; extras: ChartExtras };
+
+/** The size of the chart element in px. */
+interface ChartSize {
+	readonly w: number;
+	readonly h: number;
+}
 
 const rec = (v: unknown): Rec => (isObj(v) ? v : {});
 
@@ -137,19 +144,19 @@ function commonOpts(op: Rec, ss: Rec[], placeOf: PlaceOf): Opts {
 	};
 }
 
-function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[]): NativeMapResult {
+function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[], size: ChartSize | undefined): NativeMapResult {
 	const s0 = rec(ss[0]);
 	const raw = Array.isArray(s0.data) ? (s0.data as unknown[]) : [];
 	if (!raw.length) return { ok: false, reason: "emptyData" };
 	const d = raw.map((v, i) => ({ name: (isObj(v) && v.name) || labels.item(i + 1), value: pointValue(v) }));
-	const inner = holeOf(s0);
+	const ring = isRing(s0);
 	const start = settingNumber(s0.startAngle);
 	return {
 		ok: true,
 		drop,
 		lineSeries: null,
 		extras: { axes: [], labels: [seriesLabels(s0, nvHex)], fills: [pieFill(s0, raw, nvHex)], pieTexts: pieTexts(s0) },
-		type: inner > 0 ? "doughnut" : "pie",
+		type: ring ? "doughnut" : "pie",
 		data: [{ name: s0.name || labels.series(1), labels: d.map((x) => x.name), values: d.map((x) => x.value) }],
 		opts: {
 			...common,
@@ -157,7 +164,7 @@ function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[
 			...(start === undefined ? {} : { firstSliceAng: (((90 - start) % 360) + 360) % 360 }),
 			// Pie colors are per item, not per series
 			chartColors: d.map((_x, i) => nvHex(rec(rec(raw[i]).itemStyle).color) || CHART_PAL[i % CHART_PAL.length]),
-			...(inner > 0 ? { holeSize: Math.max(10, Math.min(90, Math.round(inner))) } : {}),
+			...(ring ? { holeSize: holeSize(s0, size) } : {}),
 		},
 	};
 }
@@ -230,8 +237,9 @@ function axisNameOpts(catAx: Rec, valAx: Rec): Opts {
 	};
 }
 
-/** Whether the option maps to a native chart, and the mapping: `{ ok, type, data, opts, drop }`. */
-export function nativeMap(option: unknown, labels: ExportLabels): NativeMapResult {
+/** Whether the option maps to a native chart, and the mapping: `{ ok, type, data, opts, drop }`. Only the hole of some
+ *  doughnuts depends on the size. */
+export function nativeMap(option: unknown, labels: ExportLabels, size?: ChartSize): NativeMapResult {
 	if (!isObj(option)) return { ok: false, reason: "notObject" };
 	const all = seriesList(option.series).filter(isObj);
 	const s0 = all[0];
@@ -244,7 +252,7 @@ export function nativeMap(option: unknown, labels: ExportLabels): NativeMapResul
 	const drop = lostSettings(op, ss, nvHex, placeOf);
 	if (lost) drop.push("extraData");
 	const common = commonOpts(op, ss, placeOf);
-	if (s0.type === "pie") return pieChart(ss, common, labels, drop);
+	if (s0.type === "pie") return pieChart(ss, common, labels, drop, size);
 	if (s0.type === "scatter") return scatterChart(op, ss, common, labels, drop);
 	return categoryChart(op, ss, common, labels, drop);
 }

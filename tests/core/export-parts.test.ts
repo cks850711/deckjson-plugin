@@ -106,7 +106,7 @@ describe("X01 native chart mapping", () => {
 		if (!m.ok) return;
 		expect(m.data[0]?.labels).toEqual(["A", "項目 2"]);
 		expect(m.opts.chartColors).toEqual(["FF0000", "91CC75"]);
-		expect(m.opts.holeSize).toBe(40);
+		expect(m.opts.holeSize).toBe(57);
 	});
 
 	it("X01 refuses series without a native chart and mixed series types", () => {

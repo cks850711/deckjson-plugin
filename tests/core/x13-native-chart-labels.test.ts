@@ -66,7 +66,8 @@ describe("X13 the data labels of each series", () => {
 
 	it("X13 a bar chart lying down too", async () => {
 		const op = two("bar", RED, BLUE);
-		expect(await labels({ ...op, xAxis: {}, yAxis: cat })).toMatchObject([{ size: 15, color: "C00000" }, { size: 7.5, color: "0055AA" }]);
+		/* Bars side by side are written last to first (X18), the labels with them. */
+		expect(await labels({ ...op, xAxis: {}, yAxis: cat })).toMatchObject([{ size: 7.5, color: "0055AA" }, { size: 15, color: "C00000" }]);
 	});
 
 	it("X13 a series that hides its labels shows none, whichever one it is", async () => {

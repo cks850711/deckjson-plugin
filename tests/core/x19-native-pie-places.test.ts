@@ -146,7 +146,8 @@ describe("X19 the room for the labels outside a native pie", () => {
 	});
 });
 
-/* The sums are those of the chart parts at 4fb6406, before labels had a place. */
+/* The sums are those of the chart parts at 4fb6406, before labels had a place. The one of the doughnut is
+ * later: its hole is now the inner radius over the outer one (X18), the rest of the part is the same. */
 describe("X19 charts without labels outside a pie", () => {
 	const cat = { type: "category", data: ["a", "b", "c"] };
 	const op = { title: { text: "Title" }, legend: { right: 0 } };
@@ -154,7 +155,7 @@ describe("X19 charts without labels outside a pie", () => {
 		["a pie without labels", pie({ label: { show: false } }, op), "af81d44c7096d7fc"],
 		["a pie without labels or legend", pie({ label: { show: false }, radius: "50%" }), "bd19a8848579c938"],
 		["a pie with its labels inside", pie({ label: { position: "inside" } }, op), "fe7dacccd5887958"],
-		["a doughnut", pie({ radius: RING }, op), "162afc4b1c7e21b1"],
+		["a doughnut", pie({ radius: RING }, op), "4867fd99f451f0f5"],
 		["a line chart", { ...op, xAxis: cat, yAxis: {}, series: [{ type: "line", data: [1, 2, 3], label: { show: true, position: "top" } }] }, "3ba838ba134ae8c4"],
 		["an area chart", { ...op, xAxis: cat, yAxis: {}, series: [{ type: "line", areaStyle: {}, data: [1, 2, 3], label: { show: true, position: "inside" } }] }, "302ea9518fc500f2"],
 	])("X19 %s: the chart part is the same, byte for byte", async (_what, option, sum) => {

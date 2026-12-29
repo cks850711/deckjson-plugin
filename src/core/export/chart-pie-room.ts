@@ -1,9 +1,9 @@
 /* The circle of a native pie with labels outside its slices (X19). It has the size and place of the canvas where its
  * labels fit into what title and legend leave free; where they do not, it moves, and gets smaller. The canvas cuts
  * long labels off instead, which a native chart cannot do. */
-import { fontPoints, settingNumber, TEXT_PT } from "../model/option-number";
+import { fontPoints, TEXT_PT } from "../model/option-number";
 import type { Rec } from "../model/util";
-import { pieLabelTexts, sliceLabel, slicePlace, sliceValues } from "./chart-pie";
+import { lengthOf, pieLabelTexts, pieRadii, sliceLabel, slicePlace, sliceValues } from "./chart-pie";
 import { LINE, px, widthOf, wrappedLines } from "./chart-text-room";
 
 /** Edges in px. */
@@ -43,23 +43,38 @@ const WRAP = 0.2;
 const ENOUGH = 0.6;
 const LEAST = 0.05;
 
-/** A length of the option: a number, a percentage of `total`, or one of the words for the middle. */
-function length(v: unknown, total: number): number | null {
-	if (v === "center" || v === "middle") return total / 2;
-	const share = typeof v === "string" ? /^(.*)%\s*$/.exec(v) : null;
-	const n = settingNumber(share ? share[1] : v);
-	return n === undefined ? null : share ? (n * total) / 100 : n;
+/** The box of the series, which the canvas takes for the whole chart where the option sets nothing. */
+function seriesBox({ W, H, series: s }: Pick<PieChart, "W" | "H" | "series">): { l: number; t: number; w: number; h: number } {
+	const [l, t] = [lengthOf(s.left, W) ?? 0, lengthOf(s.top, H) ?? 0];
+	return { l, t, w: lengthOf(s.width, W) ?? W - l - (lengthOf(s.right, W) ?? 0), h: lengthOf(s.height, H) ?? H - t - (lengthOf(s.bottom, H) ?? 0) };
 }
 
 /** The circle on the canvas. */
-function canvasCircle({ W, H, series: s }: PieChart): { x: number; y: number; r: number } {
-	const [l, t] = [length(s.left, W) ?? 0, length(s.top, H) ?? 0];
-	const w = length(s.width, W) ?? W - l - (length(s.right, W) ?? 0);
-	const h = length(s.height, H) ?? H - t - (length(s.bottom, H) ?? 0);
+function canvasCircle(pie: PieChart): { x: number; y: number; r: number } {
+	const s = pie.series;
+	const { l, t, w, h } = seriesBox(pie);
 	const [cx, cy] = Array.isArray(s.center) ? (s.center as unknown[]) : [s.center, s.center];
 	const half = Math.min(w, h) / 2;
 	const radius = Array.isArray(s.radius) ? (s.radius as unknown[])[1] : s.radius;
-	return { x: l + (length(cx, w) ?? w / 2), y: t + (length(cy, h) ?? h / 2), r: length(radius, half) ?? length(RADIUS, half) ?? half };
+	const r = pieRadii(s, half)[1] || (lengthOf(radius, half) ?? lengthOf(RADIUS, half) ?? half);
+	return { x: l + (lengthOf(cx, w) ?? w / 2), y: t + (lengthOf(cy, h) ?? h / 2), r };
+}
+
+/* The format allows 1 to 90 (ISO/IEC 29500-4, ST_HoleSizeUByte), the first edition of ECMA-376 only 10 to 90. */
+const [HOLE_LEAST, HOLE_MOST] = [10, 90];
+/** What the export library writes when it is given none. */
+const HOLE = 50;
+
+/** The hole of a ring in percent of its outer diameter, as c:holeSize has it. The size of the chart counts only when one
+ *  radius is a percentage and the other is not; without it such a ring gets a hole of half its size. */
+export function holeSize(series: Rec, size: { readonly w: number; readonly h: number } | undefined): number {
+	const share = (half: number): number => {
+		const [inner, outer] = pieRadii(series, half);
+		return Math.round((inner / outer) * 100);
+	};
+	const box = size && seriesBox({ W: size.w, H: size.h, series });
+	const hole = box ? share(Math.min(box.w, box.h) / 2) : share(1) === share(1000) ? share(1) : HOLE;
+	return isFinite(hole) ? Math.max(HOLE_LEAST, Math.min(HOLE_MOST, hole)) : HOLE;
 }
 
 function outerLabels({ W, series: s, names, start }: PieChart): OuterLabel[] {

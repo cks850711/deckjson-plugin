@@ -10,6 +10,7 @@ import { own } from "../model/util";
 import { errorText } from "../render/context";
 import { cropIsEmpty, cropOf, durText, isDataImage } from "../render/media";
 import type { ExportContext, SlideSink } from "./context";
+import { inWrittenOrder } from "./chart-bar-order";
 import { chartLayout } from "./chart-layout";
 import { libraryValues } from "./chart-values";
 import { nativeMap } from "./native-chart";
@@ -150,9 +151,10 @@ function addNativeChart(ctx: ExportContext, slide: SlideSink, el: ChartElement):
 		return false;
 	};
 	try {
-		const m = nativeMap(el.option, ctx.labels);
-		if (!m.ok) return note(m.reason);
+		const map = nativeMap(el.option, ctx.labels, el);
+		if (!map.ok) return note(map.reason);
 		if (ctx.noNative) return note("writeFailed");
+		const m = inWrittenOrder(map);
 		const o: Opts = { ...frame(el), ...m.opts };
 		if (el.alt) o.altText = el.alt;
 		const layout = chartLayout({ w: el.w, h: el.h, option: el.option, type: m.type, data: m.data, opts: m.opts });
