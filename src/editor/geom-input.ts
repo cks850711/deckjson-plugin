@@ -14,7 +14,7 @@
  * comparison harness sends one). A `dblclick` that follows a double press already handled is ignored. */
 import { moveHandle, moveNode, penHandle, snapPoint, splitSegment, toggleNode } from "../core/model/geom-ops";
 import type { Pt } from "../core/model/geom-nodes";
-import { noteOut, pushStep, type GeomDrag, type GeomSession, type GeomUi } from "./geom-state";
+import { noteOut, partsOf, pushStep, type GeomDrag, type GeomSession, type GeomUi } from "./geom-state";
 import { PAD, drawGeom, gridStepOf } from "./geom-view";
 import type { EditorInstance } from "./instance";
 import { isElement } from "./realm";
@@ -86,7 +86,7 @@ function pressAnchor(ed: EditorInstance, ui: GeomUi, g: GeomSession, e: PointerE
 	/* The reference saves an undo step at every press on an anchor, even one that moves nothing, and
 	   the comparison cases count it; it is kept as it is. */
 	pushStep(g);
-	startDrag(ui, g, e, { pointerId: e.pointerId, mode: "node", node: nd, moved: false });
+	startDrag(ui, g, e, { pointerId: e.pointerId, mode: "node", node: nd, from: partsOf(nd), moved: false });
 	drawGeom(ed);
 }
 
@@ -109,7 +109,7 @@ function pressCanvas(ed: EditorInstance, ui: GeomUi, g: GeomSession, e: PointerE
 	}
 	const node = { x: p[0], y: p[1], hIn: null, hOut: null };
 	g.cur.nodes.push(node);
-	startDrag(ui, g, e, { pointerId: e.pointerId, mode: "pen", node, moved: false });
+	startDrag(ui, g, e, { pointerId: e.pointerId, mode: "pen", node, from: [], moved: false });
 	drawGeom(ed);
 }
 
@@ -124,7 +124,7 @@ function onDown(ed: EditorInstance, ui: GeomUi, e: PointerEvent): void {
 		const side = node.getAttribute("data-side");
 		if (!nd || (side !== "hIn" && side !== "hOut")) return;
 		pushStep(g);
-		startDrag(ui, g, e, { pointerId: e.pointerId, mode: "handle", node: nd, side, moved: false });
+		startDrag(ui, g, e, { pointerId: e.pointerId, mode: "handle", node: nd, from: partsOf(nd), side, moved: false });
 	} else if (role === "geom-segment" && node && g.tool === "edit") {
 		const si = intOf(node, "data-si");
 		const sub = g.subs[si];

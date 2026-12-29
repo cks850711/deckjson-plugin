@@ -10,11 +10,16 @@ import type { EditorInstance } from "./instance";
 export type GeomTool = "pen" | "edit";
 export type Handle = "hIn" | "hOut";
 
+/** `from`: where the node and its handles were at the press; empty for a node the press has just put down. */
+interface Held {
+	pointerId: number;
+	node: GNode;
+	from: Pt[];
+	moved: boolean;
+}
+
 /** What a pointer drag in the canvas is doing. */
-export type GeomDrag =
-	| { pointerId: number; mode: "pen"; node: GNode; moved: boolean }
-	| { pointerId: number; mode: "node"; node: GNode; moved: boolean }
-	| { pointerId: number; mode: "handle"; node: GNode; side: Handle; moved: boolean };
+export type GeomDrag = Held & ({ mode: "pen" } | { mode: "node" } | { mode: "handle"; side: Handle });
 
 export interface GeomSession {
 	/** Id of the shape being edited; it is looked up again when saving (an undo of the slide replaces the objects). */
@@ -67,14 +72,22 @@ export const geomSession = (ed: EditorInstance): GeomSession | null => geomUis.g
 export const geomOpen = (ed: EditorInstance): boolean => geomSession(ed) !== null;
 
 const outKey = (p: Pt): string => `${String(p[0])},${String(p[1])}`;
-const partsOf = (n: GNode): Pt[] => [[n.x, n.y] as Pt, n.hIn, n.hOut].filter((p): p is Pt => p !== null);
+export const partsOf = (n: GNode): Pt[] => [[n.x, n.y] as Pt, n.hIn, n.hOut].filter((p): p is Pt => p !== null);
 
-/** Remembers what the drag in hand has put outside the frame. */
+/** The same place in the file, which keeps two decimals. */
+const same = (a: Pt, b: Pt): boolean => Math.abs(a[0] - b[0]) < 0.005 && Math.abs(a[1] - b[1]) < 0.005;
+
+/** Remembers what the drag in hand has put outside the frame. A part that is where it was at the press was not put
+ *  there by this drag: it counts only if an earlier one did. */
 export function noteOut(g: GeomSession): void {
 	if (!g.drag) return;
 	const W = Math.max(g.W, g.size[0]);
 	const H = Math.max(g.H, g.size[1]);
-	for (const p of partsOf(g.drag.node)) if (p[0] < 0 || p[1] < 0 || p[0] > W || p[1] > H) g.out.add(outKey(p));
+	for (const p of partsOf(g.drag.node)) {
+		if (p[0] >= 0 && p[1] >= 0 && p[0] <= W && p[1] <= H) continue;
+		const was = g.drag.from.find((q) => same(q, p));
+		if (!was || g.out.has(outKey(was))) g.out.add(outKey(p));
+	}
 }
 
 /** Whether something that was dragged out of the frame is (still, or again) in the path. */
