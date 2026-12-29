@@ -33,7 +33,7 @@ import { attachMaster, drawMaster, masterView } from "./master";
 import { drawSelection } from "./overlay";
 import { markOverflow } from "./overflow";
 import { thumbsSettled } from "./page-thumbs";
-import { attachPages, destroyPages, drawPages, newPagesState, type PagesState } from "./pages";
+import { attachPages, destroyPages, drawPages, newPagesState, selectedNow, type PagesState } from "./pages";
 import { attachProps, drawProps, syncProps } from "./props";
 import { newPropsState, type PropsState } from "./props-state";
 import { composed, noteCarets, refreshBlocks } from "./edit-blocks";
@@ -200,7 +200,7 @@ export class EditorInstance extends EditorTarget {
 	}
 
 	setSelection(ids: readonly string[]): void {
-		this.selIds = liveSelection(ids, this.elements());
+		this.selIds = selectedNow(this, liveSelection(ids, this.elements()));
 		if (this.cellSel && !(this.selIds.length === 1 && this.selIds[0] === this.cellSel.id)) this.cellSel = null;
 		drawSelection(this);
 		drawProps(this);
@@ -273,12 +273,12 @@ export class EditorInstance extends EditorTarget {
 	}
 
 	/** Opens another page: ends editing the master, clears the selection and text editing. Opening the
-	 *  page that is already open also ends master editing and shows that page. */
-	openPage(id: string): void {
+	 *  page that is already open also ends master editing and shows that page. `draw`: how it is drawn. */
+	openPage(id: string, draw: () => void = () => void this.render()): void {
 		const leaving = this.masterEdit;
 		if (leaving) this.setMasterEdit(false, false);
 		if (id === this.pageId || !this.deck.pages.some((p) => p.id === id)) {
-			if (leaving) void this.render();
+			if (leaving) draw();
 			return;
 		}
 		/* Commit first: an equation paragraph must be folded back from its $$source$$ text. */
@@ -287,7 +287,7 @@ export class EditorInstance extends EditorTarget {
 		this.propsState.palette = null;
 		this.selIds = [];
 		this.editing = null;
-		void this.render();
+		draw();
 	}
 
 	/** Draws the current page and the editing aids above it. Draws never overlap: each waits for

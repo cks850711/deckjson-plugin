@@ -1,7 +1,8 @@
 /* The page list on the left: a thumbnail row per page, a bar before the page each section starts
  * on, a "not shown" mark and a dimmed thumbnail on pages skipped in the slideshow, copy and delete
  * buttons on the row under the pointer, and a new-page button at the bottom (K24). Pressing a row
- * opens its page; dragging a row reorders (page-drag.ts); thumbnails are page-thumbs.ts.
+ * opens its page, and the arrows go on from there (page-keys.ts); dragging a row reorders (page-drag.ts);
+ * thumbnails are page-thumbs.ts.
  *
  * Row nodes are kept per page id and reused on every draw, so a redraw never rebuilds a thumbnail
  * or loses the row under the pointer. One listener per event type sits on the list node and finds
@@ -11,12 +12,14 @@ import type { Page } from "../core/model/types";
 import { addNewPage, copyPageAt, deletePageAt } from "./actions";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
-import { closeChart } from "./chart-modal";
 import { buildMasterItem, drawMasterItem } from "./master";
 import { attachPageDrag, endPageDrag, type PageDrag } from "./page-drag";
+import { attachPageFocus, focusPages, revealPage, showPage } from "./page-keys";
 import { dropThumb, newThumbQueue, scheduleThumbs, sizeThumb, type ThumbNode, type ThumbQueue } from "./page-thumbs";
 import { isElement } from "./realm";
 import { drop } from "./timers";
+
+export { selectedNow } from "./page-keys";
 
 interface RowNode {
 	item: HTMLElement;
@@ -39,9 +42,11 @@ export interface PagesState {
 	drag: PageDrag | null;
 	/** Set when a drag ended: the click that follows it must not open a page. */
 	swallowClick: boolean;
+	/** The next draw brings the open page's row into sight. */
+	reveal: boolean;
 }
 
-export const newPagesState = (): PagesState => ({ nodes: new Map(), bars: new Map(), queue: newThumbQueue(), add: null, master: null, drag: null, swallowClick: false });
+export const newPagesState = (): PagesState => ({ nodes: new Map(), bars: new Map(), queue: newThumbQueue(), add: null, master: null, drag: null, swallowClick: false, reveal: false });
 
 function buildRow(ed: EditorInstance, page: Page): RowNode {
 	const doc = ed.doc;
@@ -122,6 +127,9 @@ export function drawPages(ed: EditorInstance): void {
 	const now = Array.from(ed.layout.pages.children);
 	/* A drag in progress keeps its drop line in the list; the draw that ends it removes it. */
 	if (now.length !== children.length || children.some((c, i) => c !== now[i])) ed.layout.pages.replaceChildren(...children);
+	ed.layout.pages.classList.toggle("dje-master-on", ed.masterEdit);
+	if (st.reveal) revealPage(ed);
+	st.reveal = false;
 	scheduleThumbs(ed);
 }
 
@@ -145,16 +153,18 @@ export function attachPages(ed: EditorInstance): void {
 		const c = control(e);
 		if (!c) return;
 		const page = pageOf(c.node);
+		const was = ed.pageId;
 		if (c.role === "add-page") addNewPage(ed);
 		else if (c.role === "page-duplicate" && page) copyPageAt(ed, page.index);
 		else if (c.role === "page-delete" && page) deletePageAt(ed, page.index);
-		else if (c.role === "page-item" && page) {
-			/* The chart window belongs to a page: it goes at once, not at the next draw (a chart with an animation holds the draw for a second). */
-			if (page.id !== ed.pageId) closeChart(ed);
-			ed.openPage(page.id);
-		}
+		else if (c.role === "page-item" && page) showPage(ed, page.id);
+		else return;
+		/* The row of a new page is only made by the draw. */
+		if (ed.pageId !== was) ed.pagesState.reveal = true;
+		focusPages(ed);
 	});
 	attachPageDrag(ed);
+	attachPageFocus(ed);
 }
 
 /** Stops everything the list started: a drag, the thumbnail timer, the charts in thumbnails. */

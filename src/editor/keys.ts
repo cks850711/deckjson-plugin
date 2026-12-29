@@ -16,6 +16,7 @@ import { closeHelp, helpOpen } from "./help/panel";
 import { closeJsonView, jsonViewOpen } from "./json-view";
 import type { EditorInstance } from "./instance";
 import { menuKey } from "./menu-box";
+import { pageKey } from "./page-keys";
 import { cancelPainter } from "./painter";
 import { closePalette } from "./props";
 import { closeSnapshot, snapshotOpen } from "./snapshot";
@@ -104,6 +105,9 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	 * sees it, so it is taken here too; format.ts applies it once), and on the selected box (K42). */
 	if (formatKey(ed, e, !field)) return true;
 	if (mod && letter === "z") return undoKey(ed, e, noUndo);
+	/* The page list, when the last press was in it, takes the bare up and down arrows, also from an element that is
+	 * still selected (K93). */
+	if (!field && pageKey(ed, e)) return true;
 	if (field || !ed.selIds.length) return false;
 	if (e.key === "Delete" || e.key === "Backspace") {
 		/* Tab goes from a field of the panel or the chart window to a button too: the key was meant for a field there. */

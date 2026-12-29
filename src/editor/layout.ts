@@ -56,7 +56,7 @@ export function buildLayout(root: HTMLElement, t: Translate): Layout {
 	const masterBar = buildMasterBar(doc, t);
 	const stagecol = h(doc, "div", { cls: "dje-stagecol" }, [scroll, viewbar, masterBar]);
 	const toolbar = h(doc, "div", { cls: "dje-toolbar", role: "toolbar", attrs: { "aria-label": t("工具列") } });
-	const pages = h(doc, "div", { cls: "dje-pages", role: "page-panel", attrs: { "aria-label": t("頁面清單") } });
+	const pages = h(doc, "div", { cls: "dje-pages", role: "page-panel", attrs: { "aria-label": t("頁面清單"), tabindex: "0" } });
 	const props = h(doc, "div", { cls: "dje-props", role: "props", attrs: { "aria-label": t("屬性面板") } });
 	const masterSlot = h(doc, "div", { cls: "dje-master-slot" });
 	const pageCol = h(doc, "div", { cls: "dje-pagecol" }, [pages, masterSlot]);

@@ -335,6 +335,14 @@
 .deckjson-editor .dje-page-item.dje-active {
   border-color: var(--dje-accent);
 }
+/* The list has the keyboard: the arrows change the page (K93). While the master is edited they do not. */
+.deckjson-editor .dje-pages:focus {
+  outline: none; /* the open page's row shows it */
+}
+.deckjson-editor .dje-pages:focus:not(.dje-master-on) .dje-page-item.dje-active {
+  background: color-mix(in srgb, var(--interactive-accent, var(--dje-accent)) 20%, transparent);
+  border-color: var(--interactive-accent, var(--dje-accent));
+}
 .deckjson-editor .dje-page-item.dje-dragging {
   opacity: 0.45;
 }
