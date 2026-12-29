@@ -6,6 +6,7 @@ import { isObj, type Rec } from "../model/util";
 import { isCat } from "./chart-beyond";
 import { lostLabelSettings } from "./chart-labels";
 import { legendOf } from "./chart-layout";
+import { manyColored, paletteLost } from "./chart-palette";
 import { pieTextLost } from "./chart-pie";
 import { pointLost } from "./chart-points";
 import { barsTurned, isTurned } from "./chart-turned";
@@ -139,10 +140,8 @@ export function lostSettings(op: Rec, ss: readonly Rec[], hex: Hex, placeOf: (po
 	const [pie, area] = [ss[0]?.type === "pie", ss.some((s) => s.areaStyle)];
 	for (const s of ss) series(s, area, hex, lost);
 	if (area && ss.some((s) => !s.areaStyle)) lost("areaMixed");
-	const parts = pie ? ss.flatMap(items) : ss;
-	// The color of its line does not fill an area
-	const fromPalette = (p: Rec): boolean => !rec(p.itemStyle).color && (!rec(p.lineStyle).color || (!!p.areaStyle && !rec(p.areaStyle).color));
-	if (op.color && parts.some(fromPalette)) lost("palette");
+	if (paletteLost(op, ss, hex)) lost("palette");
+	if (ss.some((s) => manyColored(op, s))) lost("pointColor");
 	for (const code of lostLabelSettings(ss, placeOf)) lost(code);
 	if (!pie) {
 		const placed = isTurned(op);

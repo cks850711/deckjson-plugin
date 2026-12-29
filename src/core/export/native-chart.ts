@@ -14,6 +14,7 @@ import { seriesLabels } from "./chart-labels";
 import { legendOf, legendSide } from "./chart-layout";
 import { lostSettings, type LossCode, type Report } from "./chart-losses";
 import { isRing, pieTexts } from "./chart-pie";
+import { sliceColors, seriesColors } from "./chart-palette";
 import { holeSize } from "./chart-pie-room";
 import { areaLine, linePoints } from "./chart-points";
 import { scatterRows } from "./chart-scatter";
@@ -23,9 +24,6 @@ import { blanksAs, isBlank } from "./chart-values";
 import type { LineSeriesStyle } from "./chart-xml";
 import type { ExportLabels } from "./labels";
 import type { Opts } from "./runs";
-
-/** ECharts default palette, used for series without a color of their own. */
-export const CHART_PAL = ["5470C6", "91CC75", "FAC858", "EE6666", "73C0DE", "3BA272", "FC8452", "9A60B4"];
 
 const UNSUPPORTED: Readonly<Record<string, true>> = {
 	sankey: true, treemap: true, sunburst: true, gauge: true, graph: true, heatmap: true, candlestick: true,
@@ -62,28 +60,6 @@ export function nvHex(c: unknown): string | null {
 const nvNum = (v: unknown): unknown => (isObj(v) ? (Array.isArray(v) ? (v as unknown[])[1] : v.value) : v);
 /** A value of the chart: null where the canvas draws nothing. */
 const pointValue = (v: unknown): number | null => dataNumber(nvNum(v));
-
-/* One series has one color in OOXML, while ECharts has a line color and an item color. The item
-   color wins (legend and labels follow it); the line color is the fallback, so a line chart that
-   only sets a line color does not silently fall back to the default palette. */
-const serColor = (s: Rec): string | null => nvHex(rec(s.itemStyle).color) || nvHex(rec(s.lineStyle).color);
-
-/** The color of each series. An area is filled, and has its key in the legend, with this one unless areaStyle has a color
- *  of its own (chart-fills.ts); its line gets the color of lineStyle from chart-points.ts. */
-function seriesColors(ss: readonly Rec[]): string[] {
-	const palette = (i: number): string => CHART_PAL[i % CHART_PAL.length] ?? "";
-	if (ss[0]?.type !== "line" || !ss.some((s) => s.areaStyle)) return ss.map((s, i) => serColor(s) || palette(i));
-	let taken = 0;
-	return ss.map((s) => {
-		const item = rec(s.itemStyle).color;
-		// ECharts gives a color of the palette only to series without an item color
-		const auto = palette(item ? taken : taken++);
-		if (!s.areaStyle) return serColor(s) || auto;
-		// The canvas never fills with the color of the line. It is only the best guess for a fill that cannot be written
-		const fill = rec(s.areaStyle).color;
-		return nvHex(item) || (item || (fill && !nvHex(fill)) ? nvHex(rec(s.lineStyle).color) : null) || auto;
-	});
-}
 
 /* What ECharts draws when the option says nothing. */
 const [GRID_COLOR, AXIS_COLOR] = ["E0E6F1", "6E7079"];
@@ -134,7 +110,7 @@ function commonOpts(op: Rec, ss: Rec[], placeOf: PlaceOf): Opts {
 	return {
 		showLegend: legendOn,
 		legendPos: legendSide(lg),
-		chartColors: seriesColors(ss),
+		chartColors: seriesColors(op, ss, nvHex),
 		showValue: ss.some((s) => isObj(s.label) && s.label.show),
 		dataLabelFontSize: fontPoints(lb0.fontSize) ?? TEXT_PT,
 		dataLabelColor: nvHex(lb0.color) || undefined,
@@ -147,7 +123,7 @@ function commonOpts(op: Rec, ss: Rec[], placeOf: PlaceOf): Opts {
 	};
 }
 
-function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[], size: ChartSize | undefined): NativeMapResult {
+function pieChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[], size: ChartSize | undefined): NativeMapResult {
 	const s0 = rec(ss[0]);
 	const raw = Array.isArray(s0.data) ? (s0.data as unknown[]) : [];
 	if (!raw.length) return { ok: false, reason: "emptyData" };
@@ -166,7 +142,7 @@ function pieChart(ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[
 			// The format takes 0 to 360 only
 			...(start === undefined ? {} : { firstSliceAng: (((90 - start) % 360) + 360) % 360 }),
 			// Pie colors are per item, not per series
-			chartColors: d.map((_x, i) => nvHex(rec(rec(raw[i]).itemStyle).color) || CHART_PAL[i % CHART_PAL.length]),
+			chartColors: sliceColors(op, s0, raw, nvHex),
 			...(ring ? { holeSize: holeSize(s0, size) } : {}),
 		},
 	};
@@ -256,7 +232,7 @@ export function nativeMap(option: unknown, labels: ExportLabels, size?: ChartSiz
 	const drop = lostSettings(op, ss, nvHex, placeOf);
 	if (lost) drop.push("extraData");
 	const common = commonOpts(op, ss, placeOf);
-	if (s0.type === "pie") return pieChart(ss, common, labels, drop, size);
+	if (s0.type === "pie") return pieChart(op, ss, common, labels, drop, size);
 	if (s0.type === "scatter") return scatterChart(op, ss, common, labels, drop);
 	return categoryChart(op, ss, common, labels, drop);
 }

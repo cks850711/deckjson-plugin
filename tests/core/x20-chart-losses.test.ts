@@ -32,7 +32,7 @@ describe("X20 what is on the list", () => {
 	it.each<[string, Rec, string[]]>([
 		["a color that runs", bar({ itemStyle: { color: { type: "linear", colorStops: [] } } }), ["gradient"]],
 		["a color written with a name or as rgba", bar({ itemStyle: { color: "rgba(1,2,3,0.5)" } }), ["colorForm"]],
-		["the palette of the chart", bar({}, { color: ["#112233"] }), ["palette"]],
+		["the palette of the chart", bar({}, { color: ["#112233"] }), []],
 		["bars with a width in px", bar({ barWidth: 20 }), ["barWidth"]],
 		["the space between bars", bar({ barGap: "10%" }), ["barGap"]],
 		["a background behind bars", bar({ showBackground: true }), ["barBackground"]],

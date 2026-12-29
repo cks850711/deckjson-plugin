@@ -105,7 +105,7 @@ describe("X01 native chart mapping", () => {
 		expect(m.ok && m.type).toBe("doughnut");
 		if (!m.ok) return;
 		expect(m.data[0]?.labels).toEqual(["A", "項目 2"]);
-		expect(m.opts.chartColors).toEqual(["FF0000", "91CC75"]);
+		expect(m.opts.chartColors).toEqual(["FF0000", "5470C6"]);
 		expect(m.opts.holeSize).toBe(57);
 	});
 

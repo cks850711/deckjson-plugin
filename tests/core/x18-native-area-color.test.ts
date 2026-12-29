@@ -56,12 +56,12 @@ describe("X18 the color of an area", () => {
 		expect((await looks(area(), { type: "line", data: [1, 2], ...line(RED) }))[1]).toBe(`${RED} / ${RED}`);
 		expect((await looks({ type: "line", data: [1, 2], ...line(RED) }))[0]).toContain(RED);
 		const m = nativeMap(op({ type: "line", data: [1, 2], ...item(GREEN) }, { type: "line", data: [1, 2] }), exportLabelsFor("en"));
-		expect(m.ok && m.opts.chartColors).toEqual([GREEN, "91CC75"]);
+		expect(m.ok && m.opts.chartColors).toEqual([GREEN, "5470C6"]);
 	});
 
-	it("X18 a palette of the chart is on the list when an area would take its color from it", () => {
+	it("X18 a palette of the chart is not on the list: an area takes its color from it, as on the canvas", () => {
 		const withPalette = (s: Rec): Rec => ({ ...op(s), color: ["#123456"] });
-		expect(lost(withPalette(area(line(RED))))).toEqual(["palette"]);
+		expect(lost(withPalette(area(line(RED))))).toEqual([]);
 		expect(lost(withPalette(area({ ...line(RED), areaStyle: { color: `#${BLUE}` } })))).toEqual([]);
 		expect(lost(withPalette({ type: "line", data: [1, 2], ...line(RED) }))).toEqual([]);
 	});

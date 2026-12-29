@@ -47,7 +47,7 @@ describe("X18 the order of bars that lie side by side", () => {
 
 	it("X18 colors, borders, labels and fonts go with their series", async () => {
 		const ser = parts((await exported(lying([A, B, C]))).xml);
-		expect(ser.map((s) => first(s, /<c:spPr>\s*<a:solidFill><a:srgbClr val="(\w+)"/))).toEqual(["FAC858", GREEN, RED]);
+		expect(ser.map((s) => first(s, /<c:spPr>\s*<a:solidFill><a:srgbClr val="(\w+)"/))).toEqual(["5470C6", GREEN, RED]);
 		expect(ser.map((s) => s.includes('<a:srgbClr val="111111"/>'))).toEqual([false, false, true]);
 		const all = ser.map((s) => s.replace(/<c:dLbl>[\s\S]*?<\/c:dLbl>/g, ""));
 		expect(all.map((s) => first(s, /<c:showVal val="(\d)"/))).toEqual(["0", "0", "1"]);

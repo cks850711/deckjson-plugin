@@ -3,7 +3,7 @@
 import { cvNum, cvSet } from "./chart-edit";
 import { checkF, colorF, get, hexOf, hint, numberF, rowName, section, selectF, type Item, type Note, type Section, type Text } from "./chart-form-base";
 import { AUTO, PNG_ONLY, indexed, seriesOf, type Part } from "./chart-form-top";
-import { CHART_PAL } from "../export/native-chart";
+import { CHART_PAL } from "../export/chart-palette";
 import { isRec, text, type Rec } from "./util";
 
 const SIDES = ["top", "bottom", "left", "right"] as const;

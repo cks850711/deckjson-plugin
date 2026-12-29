@@ -12,6 +12,7 @@ Draft of the next version.
 **Fixed**
 
 - Editable PowerPoint charts with a reversed axis now match the slide: the direction of both axes, the side the labels stand on, the axis names, and the order of bars that stand side by side.
+- Series and pie slices without a color of their own now have the same color in an editable PowerPoint chart as on the slide, also after a series with its own color, from the ninth one on, for series with the same name, and in charts with a palette of their own.
 
 ---
 
@@ -29,3 +30,4 @@ Draft of the next version.
 **修正**
 
 - 可編輯的 PowerPoint 圖表設了反向的座標軸時，匯出後和投影片一致：兩條軸的方向、文字在哪一側、軸的名稱，以及並排長條的順序。
+- 沒有自己設顏色的系列與扇形，在可編輯的 PowerPoint 圖表裡和投影片同色：前面有自訂顏色的系列、第 9 個以後、同名的系列，以及圖表有自己的配色時都是。
