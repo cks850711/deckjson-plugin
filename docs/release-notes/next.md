@@ -23,6 +23,7 @@ Draft of the next version.
 - A slide in the slide list, or a row in the Layers panel, no longer moves by itself after you press it, slide off the list and let go there.
 - Undo while a slide or a layer is being dragged now ends the drag and leaves it where it was.
 - A file dragged from Obsidian's file list onto text being edited no longer puts its `obsidian://` address into the text. A picture is inserted, and what you typed is kept.
+- Right after you drag the opacity, scale or yellow-handle slider in the right panel, Cmd/Ctrl+Z undoes it. Before, you had to click somewhere else first.
 
 ---
 
@@ -51,3 +52,4 @@ Draft of the next version.
 - 在縮圖欄或圖層清單按住一列、滑到清單外才放開，之後點別列時，先前那一列不會再自己搬走。
 - 拖曳頁面或圖層到一半按復原，會先取消拖曳，頁面或圖層留在原位。
 - 從 Obsidian 的檔案列表把檔案拖到正在編輯的文字上，文字裡不會再多出 `obsidian://` 網址。圖片會照常插入，打到一半的字會留著。
+- 在右欄拖完不透明、縮放或黃點的滑桿，馬上按 Cmd/Ctrl+Z 就能復原，不必先點別的地方。

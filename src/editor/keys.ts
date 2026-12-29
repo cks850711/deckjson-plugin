@@ -19,19 +19,30 @@ import { menuKey } from "./menu-box";
 import { pageKey } from "./page-keys";
 import { cancelPainter } from "./painter";
 import { closePalette } from "./props";
+import { endSliderDrag } from "./props-range";
 import { closeSnapshot, snapshotOpen } from "./snapshot";
 import { sorterKey, syncSorter } from "./sorter";
 import { closeVideo, videoOpen } from "./video";
 import { closeTemplates, templatesOpen } from "./templates";
 import { formatKey } from "./format";
 import { textStep } from "./text-undo";
-import { isHtml } from "./realm";
+import { isHtml, isInput } from "./realm";
 
 function inField(ed: EditorInstance): boolean {
 	if (ed.editing !== null) return true;
 	const a = ed.viewDoc.activeElement;
 	if (!a) return false;
 	return /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || (isHtml(a) && a.isContentEditable);
+}
+
+/** Whether the key is a shortcut pressed on a slider of the panel. A slider keeps the focus after it was dragged but
+ *  has no text these keys could be for; its bare keys (the arrows) stay its own. A drag still going on ends here. */
+function sliderShortcut(ed: EditorInstance, e: KeyboardEvent): boolean {
+	if (!(e.metaKey || e.ctrlKey) || !/^[zdbi]$/i.test(e.key) || ed.editing !== null) return false;
+	const a = ed.viewDoc.activeElement;
+	if (!isInput(a) || a.type !== "range" || !ed.layout.props.contains(a)) return false;
+	endSliderDrag(ed);
+	return true;
 }
 
 /** What Escape does, first match wins; false when none of it applies and the key is left to the shell. */
@@ -89,7 +100,7 @@ export function handleKey(ed: EditorInstance, e: KeyboardEvent): boolean {
 	if (menuKey(ed, e)) return true;
 	/* Escape that takes back what an input method is composing in a cell of the data table is not the window's (C03). */
 	if (e.isComposing && chartDataFocus(ed)) return false;
-	const field = inField(ed);
+	const field = !sliderShortcut(ed, e) && inField(ed);
 	/* The slide sorter covers the slide: no key but undo and redo gets past it (K94). */
 	const sorted = sorterKey(ed, e, field);
 	if (sorted !== null) return sorted;

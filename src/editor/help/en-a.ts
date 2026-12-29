@@ -1,7 +1,7 @@
 /* Help panel text, English, part 1 (K41). Same tabs and pictures, in the same order, as the other language. HTML in the
  * shapes the sanitizer allows; no backtick and no dollar-brace inside. */
 export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4>
-      <p>A <b>slide editor</b> for designing decks together with an AI: a deck is a <code>.deck</code> file in your vault (the folder where Obsidian keeps your notes), and opening it from Obsidian's file list edits it in a tab. Place text, tables, images, shapes, ECharts (an open-source chart library) charts and videos on a canvas and export a <b>native PPTX</b>, with positions, sizes and formatting carried over faithfully. Fonts come from what is installed on your machine; no web fonts are downloaded.</p>
+      <p>A <b>slide editor</b> for designing decks together with an AI: a deck is a <code>.deck</code> file in your vault (the folder where Obsidian keeps your notes), and opening it from Obsidian's file list edits it in a tab. Place text, tables, images, shapes, videos and charts made with ECharts (an open-source chart library) on a canvas and export a <b>native PPTX</b>, with positions, sizes and formatting carried over faithfully. Fonts come from what is installed on your machine; no web fonts are downloaded.</p>
       <h4>Making a new deck</h4>
       <ul>
         <li>In Obsidian's file list, right-click a folder and choose <b>New deck</b>; or choose “New deck” in the command palette, which puts it where Obsidian puts new notes. You get one blank slide, already open. A name that is taken gets a number; nothing is overwritten.</li>

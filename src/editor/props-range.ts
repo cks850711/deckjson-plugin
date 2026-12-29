@@ -49,7 +49,7 @@ function scaleEnd(ed: EditorInstance, node: HTMLInputElement): void {
 	const st = ed.propsState;
 	const orig = st.scaleOrig;
 	const v = parseFloat(node.value);
-	if (el && orig && Math.abs(v - 1) > 1e-6) {
+	if (el && orig && el.id === orig.id && Math.abs(v - 1) > 1e-6) {
 		for (const k of Object.keys(el)) Reflect.deleteProperty(el, k);
 		Object.assign(el, cloneJson(orig));
 		ed.commitUndo();
@@ -88,6 +88,17 @@ function opacityEnd(ed: EditorInstance): void {
 	if (!ed.propsState.opacityDirty) return;
 	ed.propsState.opacityDirty = false;
 	void ed.render();
+}
+
+/** Ends the drag of a slider of the panel before something else changes the deck: what it did so far is a step, and if
+ *  the pointer goes on, that is a new drag. */
+export function endSliderDrag(ed: EditorInstance): void {
+	const st = ed.propsState;
+	const scale = label(ed, "scale-slider");
+	if (st.scaleOrig && isInput(scale)) scaleEnd(ed, scale);
+	st.scaleOrig = null;
+	st.opacityDirty = false;
+	st.adjDirty = false;
 }
 
 export function attachRanges(ed: EditorInstance): void {
