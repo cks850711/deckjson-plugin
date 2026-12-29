@@ -22,7 +22,7 @@ import { endRowDrag } from "./layers-drag";
 import { closeMenu } from "./menu-box";
 import { endPageDrag } from "./page-drag";
 import { hidePageJson } from "./page-json";
-import { focusPages, revealPage, showPage } from "./page-keys";
+import { dropReveal, focusPages, revealPage, showPage } from "./page-keys";
 import { sizeThumb } from "./page-thumbs";
 import { cancelPainter } from "./painter";
 import { closePalette } from "./props";
@@ -184,5 +184,11 @@ export function attachSorter(ed: EditorInstance, draw: () => void): void {
 		showPage(ed, id);
 		closeSorter(ed);
 	});
+	/* The next press, or the wheel: the page that was clicked is not brought into sight under the pointer. */
+	for (const type of ["pointerdown", "wheel"] as const) {
+		ed.listen(ed.layout.pages, type, () => {
+			dropReveal(ed);
+		});
+	}
 	guard(ed);
 }

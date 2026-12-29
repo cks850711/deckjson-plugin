@@ -2,6 +2,10 @@
  * files only have to know whether it is open. */
 import type { EditorInstance } from "./instance";
 import { geomOpen } from "./geom-state";
+import type { Timer } from "./timers";
+
+/** The second press of a double-click comes within this time after the first. */
+export const DOUBLE_CLICK_MS = 500;
 
 /** Widths of a thumbnail: in the list, whose column is 150 px wide, minus its border, padding and a scrollbar; and in
  *  the sorter. */
@@ -15,13 +19,15 @@ export interface SorterState {
 	dragged: boolean;
 	/** The page the last press was on, and when: the next one may be the second of a double-click. */
 	press: { id: string; t: number };
+	/** A page was clicked and is brought into sight when no second click can follow any more (page-keys.ts). */
+	reveal: Timer | null;
 	/** Windows with something typed that is not in the deck, taken away while the sorter is open; each call brings one back. */
 	held: (() => void)[];
 	/** Draws the page list now, without waiting for the slide. */
 	draw: () => void;
 }
 
-export const newSorterState = (): SorterState => ({ open: false, button: null, dragged: false, press: { id: "", t: 0 }, held: [], draw: () => undefined });
+export const newSorterState = (): SorterState => ({ open: false, button: null, dragged: false, press: { id: "", t: 0 }, reveal: null, held: [], draw: () => undefined });
 
 export const sorterOpen = (ed: EditorInstance): boolean => ed.pagesState.sorter.open;
 

@@ -71,14 +71,15 @@ function after(pages: readonly GridPage[], before: number): GridDrop | null {
 
 /** The place before the first page of a row. A page that lands before the first page of a section belongs to the
  *  section before it and is drawn over the bar; so this is no place in that row, and the page goes behind the first
- *  one. Only before the first page of the deck there is no other way to get: the line is then over the bar. */
-function atStart(pages: readonly GridPage[], first: number): GridDrop | null {
+ *  one. Only before the first page of the deck there is no other way to get: the line is then over the bar, or at
+ *  `top`, where the part in sight begins, when that is further down. */
+function atStart(pages: readonly GridPage[], first: number, top: number): GridDrop | null {
 	const page = pages[first];
 	if (!page) return null;
 	const { box, bar } = page;
 	if (!bar) return { before: first, line: upright(box, box.left - BESIDE) };
 	if (first > 0) return after(pages, first + 1);
-	return { before: 0, line: { left: box.left, top: bar.top - ABOVE, width: box.right - box.left, height: LINE } };
+	return { before: 0, line: { left: box.left, top: Math.max(bar.top - ABOVE, top), width: box.right - box.left, height: LINE } };
 }
 
 /** Where a page let go at `x`, `y` lands: beside the nearest page of the nearest row, on the side of it the pointer
@@ -93,10 +94,10 @@ export function gridDrop(pages: readonly GridPage[], x: number, y: number, seen:
 		const page = pages[first];
 		if (!page) continue;
 		const above = pages[first - 1]?.box;
-		if (page.bar && (above ? inSight(above) : inSight(page.bar))) found.push({ off: away(page.bar), drop: () => (first > 0 ? after(pages, first) : atStart(pages, 0)) });
+		if (page.bar && (above ? inSight(above) : inSight(page.bar))) found.push({ off: away(page.bar), drop: () => (first > 0 ? after(pages, first) : atStart(pages, 0, seen.top)) });
 		if (!inSight(page.box)) continue;
 		const passed = row.filter((i) => middle(pages[i]?.box ?? page.box) < x).length;
-		found.push({ off: away(page.box), drop: () => (passed ? after(pages, first + passed) : atStart(pages, first)) });
+		found.push({ off: away(page.box), drop: () => (passed ? after(pages, first + passed) : atStart(pages, first, seen.top)) });
 	}
 	const best = found.length ? found.reduce((a, b) => (b.off < a.off ? b : a)) : null;
 	return best?.drop() ?? null;

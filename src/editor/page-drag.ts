@@ -11,7 +11,7 @@ import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { watchPress } from "./press-watch";
 import { isElement } from "./realm";
-import { aimInGrid, farEnough, sorterPressed } from "./sorter-drag";
+import { aimInGrid, farEnough, sorterPressed, watchGrid } from "./sorter-drag";
 import { sorterOpen } from "./sorter-state";
 import { drop, later, type Timer } from "./timers";
 
@@ -32,6 +32,8 @@ export interface PageDrag {
 	line: HTMLElement | null;
 	/** The next step of the list scrolling by itself; null while it stands still. */
 	step: Timer | null;
+	/** Tells when the slide sorter gets another size; null in the list. */
+	watch: ResizeObserver | null;
 }
 
 /** The other rows' middles and boxes, top to bottom (the dragged row is left out). */
@@ -117,6 +119,7 @@ export function endPageDrag(ed: EditorInstance): void {
 	const drag = ed.pagesState.drag;
 	if (!drag) return;
 	drop(drag.step);
+	drag.watch?.disconnect();
 	drag.line?.remove();
 	if (drag.started) ed.pagesState.sorter.dragged = true;
 	ed.layout.pages.querySelector(".dje-dragging")?.classList.remove("dje-dragging");
@@ -142,6 +145,11 @@ function dragMove(ed: EditorInstance, e: PointerEvent): void {
 		} catch {
 			/* Without capture the drag still works while the pointer stays over the list. */
 		}
+		drag.watch = watchGrid(ed, () => {
+			if (ed.pagesState.drag !== drag) return;
+			aim(ed, drag);
+			scrollOn(ed, drag);
+		});
 	}
 	aim(ed, drag);
 	scrollOn(ed, drag);
@@ -176,7 +184,7 @@ export function attachPageDrag(ed: EditorInstance): void {
 		const id = target?.closest<HTMLElement>('[data-role="page-item"]')?.dataset.pageId;
 		if (id === undefined) return;
 		sorterPressed(ed, id, e.timeStamp);
-		ed.pagesState.drag = { id, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, started: false, slot: 0, line: null, step: null };
+		ed.pagesState.drag = { id, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, started: false, slot: 0, line: null, step: null, watch: null };
 	});
 	ed.listen(list, "pointermove", (e) => {
 		dragMove(ed, e);

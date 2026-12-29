@@ -7,7 +7,8 @@
 import { closeChart } from "./chart-modal";
 import type { EditorInstance } from "./instance";
 import { isNode } from "./realm";
-import { sorterOpen } from "./sorter-state";
+import { DOUBLE_CLICK_MS, sorterOpen } from "./sorter-state";
+import { drop, later } from "./timers";
 
 /** Free space kept between the open page's row and the edge of the list. */
 const MARGIN_PX = 8;
@@ -26,8 +27,24 @@ function markPage(ed: EditorInstance): void {
 	}
 }
 
+/** Gives up what revealLater() is waiting for. */
+export function dropReveal(ed: EditorInstance): void {
+	drop(ed.pagesState.sorter.reveal);
+	ed.pagesState.sorter.reveal = null;
+}
+
+/** After a click in the slide sorter: the page comes into sight when no second click can follow any more. At once,
+ *  the pages would move away under the pointer, and a double-click would hit another place than it was meant for. */
+function revealLater(ed: EditorInstance): void {
+	dropReveal(ed);
+	ed.pagesState.sorter.reveal = later(ed.win, () => {
+		revealPage(ed);
+	}, DOUBLE_CLICK_MS);
+}
+
 /** Scrolls the list just as far as it takes to see the open page's row, and nothing outside the list. */
 export function revealPage(ed: EditorInstance): void {
+	dropReveal(ed);
 	const list = ed.layout.pages;
 	const row = ed.pagesState.nodes.get(ed.pageId)?.item;
 	if (!row?.isConnected) return;
@@ -47,7 +64,8 @@ export function showPage(ed: EditorInstance, id: string, held = false): void {
 	if (id !== ed.pageId) closeChart(ed);
 	ed.openPage(id, held ? () => ed.renderLive() : undefined);
 	markPage(ed);
-	revealPage(ed);
+	if (sorterOpen(ed) && !held) revealLater(ed);
+	else revealPage(ed);
 	focusPages(ed);
 }
 

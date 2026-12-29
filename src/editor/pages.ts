@@ -14,7 +14,7 @@ import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { buildMasterItem, drawMasterItem } from "./master";
 import { attachPageDrag, endPageDrag, type PageDrag } from "./page-drag";
-import { attachPageFocus, focusPages, revealPage, showPage } from "./page-keys";
+import { attachPageFocus, dropReveal, focusPages, revealPage, showPage } from "./page-keys";
 import { dropThumb, newThumbQueue, scheduleThumbs, sizeThumb, stopThumbs, type ThumbNode, type ThumbQueue } from "./page-thumbs";
 import { isElement } from "./realm";
 import { attachSorter } from "./sorter";
@@ -179,6 +179,7 @@ export function attachPages(ed: EditorInstance): void {
 export function destroyPages(ed: EditorInstance): void {
 	const st = ed.pagesState;
 	endPageDrag(ed);
+	dropReveal(ed);
 	stopThumbs(st.queue);
 	for (const row of st.nodes.values()) dropThumb(row.thumb);
 	st.nodes.clear();

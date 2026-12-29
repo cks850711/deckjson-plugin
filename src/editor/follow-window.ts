@@ -8,6 +8,7 @@ import { flushBreakHint } from "./break-hint";
 import type { EditorInstance } from "./instance";
 import { closeMenu } from "./menu-box";
 import { endPageDrag } from "./page-drag";
+import { revealPage } from "./page-keys";
 import { thumbsLeaveWindow } from "./page-thumbs";
 import { watchArea } from "./view";
 
@@ -25,4 +26,5 @@ export function followWindow(ed: EditorInstance): void {
 	ed.win = win;
 	adoptSlideStyles(ed.layout.host, win);
 	watchArea(ed);
+	if (ed.pagesState.sorter.reveal) revealPage(ed); // its timer is the old window's
 }

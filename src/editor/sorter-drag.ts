@@ -6,13 +6,12 @@
 import { gridDrop, type GridPage } from "../core/model/page-grid";
 import type { EditorInstance } from "./instance";
 import type { PageDrag } from "./page-drag";
-import { sorterOpen } from "./sorter-state";
+import { DOUBLE_CLICK_MS, sorterOpen } from "./sorter-state";
 
 /** How far the pointer must travel before a press becomes a drag. */
 const DRAG_START_PX = 4;
 /** The same for the second press of a double-click: a hand that shakes means to open the page, not to move it. */
 const SECOND_PRESS_PX = 12;
-const DOUBLE_CLICK_MS = 500;
 
 /** The pages as they are drawn now, in order. */
 export function gridPages(ed: EditorInstance): GridPage[] {
@@ -38,6 +37,16 @@ export function farEnough(ed: EditorInstance, drag: PageDrag): boolean {
 	if (!sorterOpen(ed)) return Math.abs(drag.y - drag.y0) >= DRAG_START_PX;
 	const second = ed.pagesState.sorter.press.t === -Infinity;
 	return Math.hypot(drag.x - drag.x0, drag.y - drag.y0) >= (second ? SECOND_PRESS_PX : DRAG_START_PX);
+}
+
+/** Calls `moved` when the sorter gets another size during the drag: the pages then stand in other rows, under a pointer
+ *  that rests. Null when there is nothing to watch: the list keeps its order from top to bottom at any width. */
+export function watchGrid(ed: EditorInstance, moved: () => void): ResizeObserver | null {
+	const Observer = ed.win.ResizeObserver as typeof ResizeObserver | undefined;
+	if (!sorterOpen(ed) || typeof Observer !== "function") return null;
+	const watch = new Observer(moved);
+	watch.observe(ed.layout.pages);
+	return watch;
 }
 
 /** Works out where the page would land now and puts `line` there. */
