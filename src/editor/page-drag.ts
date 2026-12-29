@@ -9,6 +9,7 @@
 import { dropSlot, edgeScroll, movePage } from "../core/model/pages";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
+import { watchPress } from "./press-watch";
 import { isElement } from "./realm";
 import { drop, later, type Timer } from "./timers";
 
@@ -153,6 +154,7 @@ function dragEnd(ed: EditorInstance, e: PointerEvent, cancelled: boolean): void 
 
 export function attachPageDrag(ed: EditorInstance): void {
 	const list = ed.layout.pages;
+	watchPress(ed, list, () => ed.pagesState.drag, () => endPageDrag(ed));
 	ed.listen(list, "pointerdown", (e) => {
 		if (e.button !== 0 || ed.pagesState.drag) return;
 		const target = isElement(e.target) ? e.target : null;

@@ -7,6 +7,7 @@
 import { dropRow, reorderLayer } from "../core/model/layers";
 import type { EditorInstance } from "./instance";
 import { attachPanelDrag } from "./panel-drag";
+import { watchPress } from "./press-watch";
 import { isElement } from "./realm";
 
 const DRAG_START_PX = 4;
@@ -84,6 +85,7 @@ function rowEnd(ed: EditorInstance, e: PointerEvent, cancelled: boolean): void {
 }
 
 export function attachLayersDrag(ed: EditorInstance, head: HTMLElement, list: HTMLElement): void {
+	watchPress(ed, list, () => ed.layersState.drag, () => endRowDrag(ed));
 	ed.listen(list, "pointerdown", (e) => {
 		if (e.button !== 0 || ed.layersState.drag) return;
 		const target = isElement(e.target) ? e.target : null;
