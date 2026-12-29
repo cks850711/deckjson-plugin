@@ -141,7 +141,8 @@ describe("K90 a picture that cannot be used", () => {
 });
 
 describe("K90 dropped in the middle of something else", () => {
-	it("K90 while text is being edited nothing is inserted, as with a file, and the address goes nowhere", async () => {
+	/* On the text itself, with a real edit going on: k90-drop-on-edited-text.test.ts. */
+	it("K90 while text is being edited nothing is inserted beside it, as with a file", async () => {
 		const h = await openWith(png());
 		h.ed.editing = "t1";
 		const before = JSON.stringify(h.ed.deck);

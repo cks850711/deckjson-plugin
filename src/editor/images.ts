@@ -7,13 +7,16 @@
  * program around the editor carries no file; the shell recognises and reads it (`services.draggedImage`,
  * K90), and from there it is the same drop. A drop or a paste is handled only
  * when the text is not being edited: in-place text editing keeps its own plain-text-only handling of
- * both (text-edit.ts). */
+ * both (text-edit.ts). One exception: the shell's picture dropped on the very text being edited ends the edit,
+ * keeping what was typed, and goes in. That happens when the text is in another window than the list: there the
+ * press that starts the drag does not end the edit. */
 import { clipboardHasTable, IMAGE_ACCEPT, isInsertableImageType, newImage, pickInsertableImage } from "../core/model/image";
 import { randomId } from "../core/model/util";
 import { add } from "./actions";
 import type { EditorInstance } from "./instance";
 import { slidePoint } from "./pointer";
-import { isElement } from "./realm";
+import { isElement, isNode } from "./realm";
+import { commitTextEdit } from "./text-edit";
 import type { DraggedImage } from "./types";
 
 export function readDataUrl(ed: EditorInstance, file: File): Promise<string | null> {
@@ -89,6 +92,9 @@ function clipboardFiles(cd: DataTransfer): File[] {
 	return files.length ? files : Array.from(cd.files);
 }
 
+/** Whether `target` is in the text or the table cell being edited. */
+const onEditedText = (ed: EditorInstance, target: EventTarget | null): boolean => isNode(target) && !!(ed.textEdit ?? ed.cellEdit)?.root?.contains(target);
+
 export function attachImages(ed: EditorInstance): void {
 	const slide = ed.layout.slide;
 	/* dragover must be cancelled or the browser never fires drop. Any file drag is taken, a
@@ -107,9 +113,11 @@ export function attachImages(ed: EditorInstance): void {
 		const dragged = hasFiles(dt) ? null : (ed.services.draggedImage?.(e) ?? null);
 		if (!dragged && !hasFiles(dt)) return;
 		e.preventDefault();
-		if (ed.editing !== null) return;
+		if (ed.editing !== null && !(dragged && onEditedText(ed, e.target))) return;
 		if (dragged) {
-			void insertDragged(ed, dragged, slidePoint(ed, e));
+			const at = slidePoint(ed, e);
+			commitTextEdit(ed); // what was typed stays, as a step of its own
+			void insertDragged(ed, dragged, at);
 			return;
 		}
 		const file = pickInsertableImage(Array.from(dt.files));

@@ -11,7 +11,7 @@ import { mdOptsOf, mkParas } from "../core/model/text";
 import { deleteRange, insertText, mathFold, splitParagraph, type TextPos, type TextSel } from "../core/model/runs";
 import type { Carry } from "../core/model/carry";
 import { isLineEl } from "../core/model/shapes";
-import { noBreakChar, pastedText } from "../core/model/text-input";
+import { droppedText, noBreakChar, pastedText } from "../core/model/text-input";
 import type { Snapshot } from "../core/model/history";
 import type { Paragraph, PageElement } from "../core/model/types";
 import { cloneJson } from "../core/model/util";
@@ -369,7 +369,7 @@ export function attachTextEdit(ed: EditorInstance): void {
 	ed.listen(slide, "drop", (e) => {
 		if (!mine(e)) return;
 		e.preventDefault();
-		const t = pastedText(e.dataTransfer);
+		const t = droppedText(e.dataTransfer);
 		if (t) insert(ed, t);
 	});
 	ed.listen(slide, "compositionstart", (e) => {

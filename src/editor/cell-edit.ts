@@ -15,7 +15,7 @@ import type { Snapshot } from "../core/model/history";
 import { cellRuns } from "../core/model/table";
 import { isTableEl } from "../core/model/table-structure";
 import { mdOptsOf } from "../core/model/text";
-import { noBreakChar, pastedText } from "../core/model/text-input";
+import { droppedText, noBreakChar, pastedText } from "../core/model/text-input";
 import type { Run, TableCell, TableElement } from "../core/model/types";
 import { cellPoint, cellSelOf, fillCellEdit, runsFromCell, styleCellRoot } from "../core/render/cell-dom";
 import { attachCellTab, tabKey } from "./cell-enter";
@@ -346,7 +346,7 @@ export function attachCellEdit(ed: EditorInstance): void {
 	ed.listen(slide, "drop", (e) => {
 		if (!mine(e)) return;
 		e.preventDefault();
-		const t = pastedText(e.dataTransfer);
+		const t = droppedText(e.dataTransfer);
 		if (t) insertInCell(ed, t);
 	});
 	ed.listen(slide, "compositionstart", (e) => {

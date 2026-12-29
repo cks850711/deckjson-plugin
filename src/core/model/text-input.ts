@@ -12,6 +12,14 @@ export function pastedText(data: { getData(type: string): string } | null | unde
 	return cellsAsText(t) ?? t.replace(/\r\n?/g, "\n");
 }
 
+/** The plain text of a drop on text being edited, taken like a paste. A file dragged from Obsidian's file list brings
+ *  no text, only its address, one line for each file (K90); that is not what the person dragged, so it is left out. */
+export function droppedText(data: { getData(type: string): string } | null | undefined): string {
+	const t = pastedText(data);
+	const lines = t.split("\n").filter((line) => line.trim() !== "");
+	return lines.length > 0 && lines.every((line) => /^\s*obsidian:\/\/open\?\S+\s*$/.test(line)) ? "" : t;
+}
+
 /** Cells or a table copied in the editor (K72) are JSON in the clipboard; as text they are what they say. */
 function cellsAsText(t: string): string | null {
 	if (!t.slice(0, 80).includes(`"${CLIPBOARD_FORMAT}"`)) return null;

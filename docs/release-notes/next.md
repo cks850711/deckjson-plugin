@@ -16,6 +16,9 @@ Draft of the next version.
 
 - Editable PowerPoint charts with a reversed axis now match the slide: the direction of both axes, the side the labels stand on, the axis names, and the order of bars that stand side by side.
 - Series and pie slices without a color of their own now have the same color in an editable PowerPoint chart as on the slide, also after a series with its own color, from the ninth one on, for series with the same name, and in charts with a palette of their own.
+- A slide in the slide list, or a row in the Layers panel, no longer moves by itself after you press it, slide off the list and let go there.
+- Undo while a slide or a layer is being dragged now ends the drag and leaves it where it was.
+- A file dragged from Obsidian's file list onto text being edited no longer puts its `obsidian://` address into the text. A picture is inserted, and what you typed is kept.
 
 ---
 
@@ -37,3 +40,6 @@ Draft of the next version.
 
 - 可編輯的 PowerPoint 圖表設了反向的座標軸時，匯出後和投影片一致：兩條軸的方向、文字在哪一側、軸的名稱，以及並排長條的順序。
 - 沒有自己設顏色的系列與扇形，在可編輯的 PowerPoint 圖表裡和投影片同色：前面有自訂顏色的系列、第 9 個以後、同名的系列，以及圖表有自己的配色時都是。
+- 在縮圖欄或圖層清單按住一列、滑到清單外才放開，之後點別列時，先前那一列不會再自己搬走。
+- 拖曳頁面或圖層到一半按復原，會先取消拖曳，頁面或圖層留在原位。
+- 從 Obsidian 的檔案列表把檔案拖到正在編輯的文字上，文字裡不會再多出 `obsidian://` 網址。圖片會照常插入，打到一半的字會留著。
