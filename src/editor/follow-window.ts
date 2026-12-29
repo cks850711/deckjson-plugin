@@ -8,7 +8,7 @@ import { flushBreakHint } from "./break-hint";
 import type { EditorInstance } from "./instance";
 import { closeMenu } from "./menu-box";
 import { endPageDrag } from "./page-drag";
-import { runThumbs } from "./page-thumbs";
+import { thumbsLeaveWindow } from "./page-thumbs";
 import { watchArea } from "./view";
 
 /** Brings the editor into the window its root is in now; nothing happens when it has not moved. */
@@ -19,7 +19,7 @@ export function followWindow(ed: EditorInstance): void {
 	closeMenu(ed);
 	endPageDrag(ed);
 	/* What waits on a timer of the window being left is done now: that window may be closing. */
-	if (ed.pagesState.queue.timer !== null) runThumbs(ed);
+	thumbsLeaveWindow(ed);
 	flushBreakHint(ed);
 	ed.doc = doc;
 	ed.win = win;

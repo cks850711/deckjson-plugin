@@ -7,11 +7,13 @@ import { init, registerMap } from "echarts/dist/echarts.esm.min.mjs";
 import { isPlainGeoJson } from "../model/chart";
 import type { ChartElement } from "../model/types";
 import { cloneJson, hasOwn, isObj, isRec, type Rec } from "../model/util";
-import { el, errorText, settle, type RenderContext } from "./context";
+import { el, errorText, settle, settleClean, type RenderContext } from "./context";
 import { isDataImage, urlForCheck } from "./media";
 
 /** The initial animation takes about a second; give up waiting well after that. */
 const CHART_WAIT_MS = 5000;
+/** Loading an embedded image inside a chart, and the picture of a chart: neither goes over a network. */
+const PICTURE_WAIT_MS = 5000;
 const CHART_URL_OK = /^https?:/i;
 
 // The data view writes these strings into an element's content: escaping & < > is enough.
@@ -181,17 +183,28 @@ function waitFinished(ctx: RenderContext, inst: { on(ev: string, fn: () => void)
 	ctx.pending.push(settle(ctx, new Promise<void>((resolve) => inst.on("finished", resolve)), CHART_WAIT_MS));
 }
 
+type Chart = ReturnType<typeof init>;
+
+/** Shows the error in the chart's place and reports it. */
+function chartFailed(ctx: RenderContext, cd: HTMLElement, e: unknown, elementId = ctx.elementId): void {
+	cd.textContent = ctx.labels.optionError(errorText(e));
+	ctx.problems.push({ kind: "chart", elementId, message: errorText(e) });
+}
+
 export function renderChartInto(ctx: RenderContext, box: HTMLElement, ch: ChartElement): void {
 	box.replaceChildren();
 	const cd = el(ctx, "div");
 	cd.style.cssText = `width:${ch.w}px;height:${ch.h}px;`;
 	box.appendChild(cd);
-	let inst: ReturnType<typeof init>;
+	if (ctx.chartPictures !== undefined) {
+		renderPicture(ctx, cd, ch, ctx.chartPictures);
+		return;
+	}
+	let inst: Chart;
 	try {
 		inst = init(cd, null, { renderer: "canvas" });
 	} catch (e) {
-		cd.textContent = ctx.labels.optionError(errorText(e));
-		ctx.problems.push({ kind: "chart", elementId: ctx.elementId, message: errorText(e) });
+		chartFailed(ctx, cd, e);
 		return;
 	}
 	ctx.charts.push(inst);
@@ -202,8 +215,102 @@ export function renderChartInto(ctx: RenderContext, box: HTMLElement, ch: ChartE
 		waitFinished(ctx, inst);
 		inst.setOption(op as Parameters<typeof inst.setOption>[0], true);
 	} catch (e) {
-		cd.textContent = ctx.labels.optionError(errorText(e));
-		ctx.problems.push({ kind: "chart", elementId: ctx.elementId, message: errorText(e) });
+		chartFailed(ctx, cd, e);
+	}
+}
+
+/* Makes setOption() draw the finished chart before it returns. "animation" at the top is not enough:
+   a series may switch its own on, a timeline or media option carries more of them, a force layout
+   moves its nodes on a timer, and long series are drawn a part per frame (progressive). */
+function finishAtOnce(op: unknown): void {
+	if (!isRec(op)) return;
+	for (const o of [op, ...objs([op.baseOption, ...objs(op.options), ...objs(op.media).map((m) => m.option)])]) {
+		o.animation = false;
+		for (const s of objs(o.series)) {
+			s.animation = false;
+			s.progressive = 0;
+			if (s.type === "graph" || isRec(s.force)) s.force = { ...(isRec(s.force) ? s.force : {}), layoutAnimation: false };
+		}
+	}
+}
+
+/** The embedded images named in an option chartSafeOption() has been through. */
+function embeddedImages(node: unknown, out: Set<string>): Set<string> {
+	if (typeof node === "string") {
+		const src = chartSymbolImage(node) ?? node;
+		if (isDataImage(src)) out.add(src);
+	} else if (node && typeof node === "object") for (const v of Object.values(node)) embeddedImages(v, out);
+	return out;
+}
+
+/** Resolves when `src` has loaded or failed. */
+function loaded(ctx: RenderContext, src: string): Promise<void> {
+	const img = new ctx.win.Image();
+	return settleClean(
+		ctx,
+		new Promise<void>((resolve) => {
+			img.onload = img.onerror = () => resolve();
+			img.src = src;
+		}),
+		PICTURE_WAIT_MS,
+	);
+}
+
+/** Draws the finished chart once and leaves only a picture of it in `cd`; the chart is disposed. */
+function renderPicture(ctx: RenderContext, cd: HTMLElement, ch: ChartElement, ratio: number): void {
+	let inst: Chart | null = null;
+	const drop = (): void => {
+		const was = inst;
+		inst = null;
+		try {
+			was?.dispose();
+		} catch {
+			/* a chart that failed half way may fail here again; the error shown is the first one */
+		}
+	};
+	/* Resolves when the picture shows. */
+	const take = (): Promise<void> => {
+		if (!inst) return Promise.resolve();
+		inst.getZr().flush();
+		/* The chart's canvases are at `ratio` already and carry the option's background: they are
+		   copied pixel by pixel, onto nothing. */
+		const cv = inst.renderToCanvas({ pixelRatio: ratio, backgroundColor: "rgba(0,0,0,0)" });
+		const url = cv.width > 0 && cv.height > 0 ? cv.toDataURL("image/png") : "";
+		drop();
+		cd.replaceChildren();
+		/* A chart without area has no picture, nor has a browser that cannot encode one. */
+		if (!isDataImage(url) || url.endsWith(",")) return Promise.resolve();
+		const img = el(ctx, "img");
+		img.src = url;
+		img.alt = "";
+		img.style.cssText = `width:${cv.width / ratio}px;height:${cv.height / ratio}px;max-width:none;max-height:none`;
+		cd.appendChild(img);
+		return typeof img.decode === "function" ? settleClean(ctx, img.decode(), PICTURE_WAIT_MS) : Promise.resolve();
+	};
+	try {
+		inst = init(cd, null, { renderer: "canvas", devicePixelRatio: ratio });
+		const op = chartSafeOption(cloneJson(ch.option));
+		renameMaps(ctx.deck.maps, ctx.idPrefix, op);
+		finishAtOnce(op);
+		inst.setOption(op as Parameters<Chart["setOption"]>[0], true);
+		const images = [...embeddedImages(op, new Set())];
+		if (!images.length) {
+			ctx.pending.push(take());
+			return;
+		}
+		/* ECharts asked for them first, so it has them once these have loaded. */
+		ctx.charts.push({ dispose: drop });
+		const id = ctx.elementId;
+		const taken = Promise.all(images.map((src) => loaded(ctx, src))).then(take);
+		ctx.pending.push(
+			taken.catch((e: unknown) => {
+				drop();
+				chartFailed(ctx, cd, e, id);
+			}),
+		);
+	} catch (e) {
+		drop();
+		chartFailed(ctx, cd, e);
 	}
 }
 

@@ -41,6 +41,8 @@ export interface RenderContext {
 	readonly lang: string;
 	readonly now: Date;
 	readonly math: MathLoader;
+	/** Draw charts as pictures at this many pixels per slide pixel (RenderOptions.chartPictures); live when absent. */
+	readonly chartPictures?: number | undefined;
 	/** Id of the element being drawn, for problem reports. */
 	elementId: string;
 	/** Element edited in place (RenderOptions.editingId), or null. */
@@ -85,6 +87,18 @@ export function settle(ctx: RenderContext, p: Promise<unknown>, ms: number): Pro
 
 function noop(): void {
 	/* waited for, result unused */
+}
+
+/** settle() that clears its timer when `p` is first. */
+export function settleClean(ctx: RenderContext, p: Promise<unknown>, ms: number): Promise<void> {
+	return new Promise((resolve) => {
+		const timer = ctx.win.setTimeout(resolve, ms);
+		const done = (): void => {
+			ctx.win.clearTimeout(timer);
+			resolve();
+		};
+		p.then(done, done);
+	});
 }
 
 export function errorText(e: unknown): string {

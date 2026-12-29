@@ -45,6 +45,10 @@ export interface RenderOptions {
 	/** Id of the element whose text the editor is editing in place: its equation paragraphs are
 	 *  drawn as their `$$source$$` text, so they can be edited like any other text. */
 	readonly editingId?: string;
+	/** Draw every chart as a picture of its finished state, at this many pixels per slide pixel,
+	 *  instead of a live chart: no opening animation, and nothing left running. For thumbnails.
+	 *  Default: live charts. */
+	readonly chartPictures?: number;
 }
 
 /** Size of the rendered slide in CSS pixels (the deck's stage size), and what did not draw as
@@ -98,6 +102,7 @@ function makeContext(host: HTMLElement, deck: unknown, options: RenderOptions): 
 		math: options.math ?? defaultMathLoader,
 		elementId: "",
 		editingId: options.editingId ?? null,
+		chartPictures: options.chartPictures,
 		mathJobs: [],
 		pending: [],
 		problems: [],

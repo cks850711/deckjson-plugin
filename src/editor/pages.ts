@@ -15,9 +15,8 @@ import type { EditorInstance } from "./instance";
 import { buildMasterItem, drawMasterItem } from "./master";
 import { attachPageDrag, endPageDrag, type PageDrag } from "./page-drag";
 import { attachPageFocus, focusPages, revealPage, showPage } from "./page-keys";
-import { dropThumb, newThumbQueue, scheduleThumbs, sizeThumb, type ThumbNode, type ThumbQueue } from "./page-thumbs";
+import { dropThumb, newThumbQueue, scheduleThumbs, sizeThumb, stopThumbs, type ThumbNode, type ThumbQueue } from "./page-thumbs";
 import { isElement } from "./realm";
-import { drop } from "./timers";
 
 export { selectedNow } from "./page-keys";
 
@@ -167,12 +166,11 @@ export function attachPages(ed: EditorInstance): void {
 	attachPageFocus(ed);
 }
 
-/** Stops everything the list started: a drag, the thumbnail timer, the charts in thumbnails. */
+/** Stops everything the list started: a drag, and drawing thumbnails. */
 export function destroyPages(ed: EditorInstance): void {
 	const st = ed.pagesState;
 	endPageDrag(ed);
-	drop(st.queue.timer);
-	st.queue.timer = null;
+	stopThumbs(st.queue);
 	for (const row of st.nodes.values()) dropThumb(row.thumb);
 	st.nodes.clear();
 	st.bars.clear();

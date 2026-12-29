@@ -10,6 +10,12 @@ import { drop, later, type Timer } from "./timers";
 
 /** Width of a thumbnail: the list column is 150 px wide, minus its border, padding and a scrollbar. */
 export const THUMB_W = 112;
+/** Charts are drawn into thumbnails as still pictures: a live chart plays its opening animation (about
+ *  a second, and the thumbnails wait for one another) and keeps canvases many times the thumbnail's
+ *  size. This is how many pixels a picture as wide as the slide has: a 220 px thumbnail on a screen
+ *  with two pixels per CSS pixel, so it is sharp there, and at most 440 x 248 pixels (0.4 MB) for a
+ *  chart that fills a 16:9 slide. More pixels made no visible difference at that size. */
+const CHART_PIXELS = 440;
 /** How long a page whose thumbnail is out of date waits before it is drawn again. */
 const REDRAW_DELAY_MS = 200;
 const LONG_STRING = 256;
@@ -26,9 +32,30 @@ export interface ThumbNode {
 export interface ThumbQueue {
 	timer: Timer | null;
 	chain: Promise<void>;
+	/** The pause after a thumbnail, while it lasts: its timer, and what goes on with the next one. */
+	pause: { timer: Timer; go: () => void } | null;
 }
 
-export const newThumbQueue = (): ThumbQueue => ({ timer: null, chain: Promise.resolve() });
+export const newThumbQueue = (): ThumbQueue => ({ timer: null, chain: Promise.resolve(), pause: null });
+
+/** Gives the page a turn (input, painting) before the next thumbnail. */
+function pause(ed: EditorInstance): Promise<void> {
+	return new Promise((resolve) => {
+		const q = ed.pagesState.queue;
+		const go = (): void => {
+			q.pause = null;
+			resolve();
+		};
+		if (ed.isDestroyed()) go();
+		else q.pause = { timer: later(ed.win, go, 0), go };
+	});
+}
+
+/** Ends a pause now: its window may be closing, or the editor is being destroyed. */
+function endPause(q: ThumbQueue): void {
+	drop(q.pause?.timer);
+	q.pause?.go();
+}
 
 /** Long strings (embedded images) are cut to their ends and length: comparing every byte of a deck
  *  full of pictures on every draw would cost more than the picture is worth. */
@@ -57,7 +84,8 @@ async function drawOne(ed: EditorInstance, node: ThumbNode, id: string): Promise
 	/* The deck may have changed since this was queued: find the page's place now. */
 	const index = ed.deck.pages.findIndex((p) => p.id === id);
 	if (ed.isDestroyed() || index < 0) return;
-	const drawn = renderPage(ed.deck, index, node.host, { idPrefix: `${ed.idPrefix}-th`, lang: ed.envLang, defaults: ed.defaults });
+	const chartPictures = CHART_PIXELS / ed.deck.stage.w;
+	const drawn = renderPage(ed.deck, index, node.host, { idPrefix: `${ed.idPrefix}-th`, lang: ed.envLang, defaults: ed.defaults, chartPictures });
 	/* renderPage() builds the slide before its first await: take the element ids off it at once, so
 	   a thumbnail is never found as the slide's element with that id. */
 	dropIds(node.host);
@@ -96,8 +124,24 @@ export function runThumbs(ed: EditorInstance): void {
 		if (sig === node.sig) return;
 		node.sig = sig;
 		sizeThumb(node, ed.deck.stage);
-		q.chain = q.chain.then(() => drawOne(ed, node, page.id)).catch(() => undefined);
+		q.chain = q.chain
+			.then(() => drawOne(ed, node, page.id))
+			.catch(() => undefined)
+			.then(() => pause(ed));
 	});
+}
+
+/** The editor moved to another window: what waits on a timer of the window it left is done now. */
+export function thumbsLeaveWindow(ed: EditorInstance): void {
+	endPause(ed.pagesState.queue);
+	if (ed.pagesState.queue.timer !== null) runThumbs(ed);
+}
+
+/** The editor is being destroyed: nothing more is drawn. */
+export function stopThumbs(q: ThumbQueue): void {
+	drop(q.timer);
+	q.timer = null;
+	endPause(q);
 }
 
 /** Resolves when every thumbnail that is out of date has been drawn (tests, and callers that
