@@ -7,7 +7,7 @@
  * drawing the page, also after the typing pauses. */
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
-import { updateNotesBar } from "./notes-bar";
+import { onShortNote, setShortNote, updateNotesBar } from "./notes-bar";
 import { overflowing } from "./overflow";
 import { commitTextEdit } from "./text-edit";
 import { drop, later, type Timer } from "./timers";
@@ -28,6 +28,8 @@ export function updateOverflowHint(ed: EditorInstance): void {
 	const n = overflowing(ed).length;
 	st.hint.textContent = n ? ed.t(ed.masterEdit ? "ℹ 母版 {0} 處文字超出外框" : "ℹ 本頁 {0} 處文字超出外框", n) : "";
 	st.hint.hidden = !n;
+	const one = n === 1 ? "\u0004one" : "";
+	setShortNote(ed, "overflow-hint", ed.t((ed.masterEdit ? "ℹ 母版超框 {0}" : "ℹ 文字超框 {0}") + one, n), st.hint);
 	updateNotesBar(ed);
 }
 
@@ -50,6 +52,7 @@ export function attachOverflowHint(ed: EditorInstance, before: HTMLElement): voi
 	const st: OverState = { hint, timer: null };
 	states.set(ed, st);
 	ed.listen(hint, "click", () => void goToNext(ed));
+	onShortNote(ed, "overflow-hint", () => void goToNext(ed));
 	const typed = (): void => {
 		drop(st.timer);
 		st.timer = later(ed.win, () => updateOverflowHint(ed), PAUSE_MS);

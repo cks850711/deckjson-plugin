@@ -1080,10 +1080,9 @@
   background: var(--dje-panel);
   border-top: 1px solid var(--dje-line);
 }
-/* The box of the notes (K67). In the bar it shows the first note only, cut where the room ends; opened by the
-   button before it, it is a panel over the bottom of the canvas where every note is read in full. The mark at
-   the left of a note sets it apart. Obsidian gives buttons a height, a shadow and a single line of their own,
-   all undone here. */
+/* The box of the notes (K67): opened by the button before it, it is a panel over the bottom of the canvas where
+   every note is read in full. The mark at the left of a note sets it apart. Obsidian gives buttons a height, a
+   shadow and a single line of their own, all undone here. */
 .deckjson-editor .dje-notes-toggle {
   display: inline-flex;
   flex: none;
@@ -1094,12 +1093,8 @@
 .deckjson-editor .dje-notes-toggle[hidden] {
   display: none;
 }
-.deckjson-editor .dje-notes {
-  display: flex;
-  flex: 1 1 0;
-  align-items: center;
-  min-width: 0;
-  overflow: hidden;
+.deckjson-editor .dje-notes:not(.dje-notes-open) {
+  display: none;
 }
 .deckjson-editor .dje-notes > * {
   box-sizing: border-box;
@@ -1109,22 +1104,12 @@
   min-height: 20px;
   margin: 0;
   padding: 1px 0 1px 6px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
   border: 0;
   border-left: 2px solid var(--text-faint, #7a828e);
   border-radius: 0;
   box-shadow: none;
-}
-.deckjson-editor .dje-notes:not(.dje-notes-open) > :not([hidden]) ~ *,
-.deckjson-editor .dje-notes:not(.dje-notes-open) > .dje-link-list {
-  display: none;
-}
-.deckjson-editor .dje-notes:not(.dje-notes-open) > *,
-.deckjson-editor .dje-notes:not(.dje-notes-open) .dje-link-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .deckjson-editor .dje-notes.dje-notes-open {
   position: absolute;
@@ -1132,6 +1117,7 @@
   left: 14px;
   z-index: 40;
   box-sizing: border-box;
+  display: flex;
   flex-direction: column;
   gap: 8px;
   align-items: stretch;
@@ -1147,12 +1133,68 @@
 }
 .deckjson-editor .dje-notes.dje-notes-open > * {
   flex: none;
-  font-size: 12px;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .deckjson-editor .dje-notes.dje-notes-open > .dje-link-bar {
   flex-wrap: wrap;
+}
+/* The notes in a few words (K89), between their button and the zoom controls. The row wraps and is one row high:
+   a note there is no room for is on a row below, not seen, so none is ever cut in half. Only one wider than the
+   whole row is cut, with an ellipsis. */
+.deckjson-editor .dje-notes-short {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-content: flex-start;
+  min-width: 0;
+  height: 22px;
+  margin-left: 4px;
+  overflow: hidden;
+}
+.deckjson-editor .dje-notes.dje-notes-open + .dje-notes-short {
+  display: none;
+}
+.deckjson-editor .dje-note-short {
+  box-sizing: border-box;
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0 0 6px;
+  overflow: hidden;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+  color: var(--dje-fg);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-left: 2px solid var(--text-faint, #7a828e);
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+.deckjson-editor .dje-note-short:hover {
+  text-decoration: underline;
+  background: transparent;
+  box-shadow: none;
+}
+.deckjson-editor .dje-note-short[hidden] {
+  display: none;
+}
+/* The longest the words will get, not seen: it keeps the width the same while they change. */
+.deckjson-editor .dje-note-short::after {
+  content: attr(data-room);
+  display: block;
+  height: 0;
+  visibility: hidden;
 }
 .deckjson-editor .dje-break-hint,
 .deckjson-editor .dje-over-hint {
@@ -1352,15 +1394,12 @@
 .deckjson-editor .dje-gridpop .dje-prop-size[type="number"] {
   width: 56px;
 }
-/* A canvas column under 900 pixels has no room for a readable piece of a note beside the zoom controls: the
-   bar keeps the button with the number of notes, and the panel shows them. */
-@container (max-width: 899px) {
-  .deckjson-editor .dje-notes:not(.dje-notes-open) > * {
+/* Where the zoom controls need the whole bar the button of the notes sits on the corner of the canvas above it, and
+   the few words of each are left out. */
+@container (max-width: 559px) {
+  .deckjson-editor .dje-notes-short {
     display: none;
   }
-}
-/* Where the zoom controls need the whole bar the button of the notes sits on the corner of the canvas above it. */
-@container (max-width: 559px) {
   .deckjson-editor .dje-notes-toggle {
     position: absolute;
     bottom: 34px;

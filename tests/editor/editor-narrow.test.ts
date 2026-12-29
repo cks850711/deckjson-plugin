@@ -37,7 +37,7 @@ describe("a narrow window", () => {
 
 	it("T09 the bar under the canvas is measured by its own width, and in a small one keeps only the button of the notes (K67)", () => {
 		expect(rules(".dje-stagecol")).toContain("container-type: inline-size");
-		expect(rules(".dje-notes:not(.dje-notes-open) > *", narrow())).toContain("display: none");
+		expect(rules(".dje-notes-short", narrow())).toContain("display: none");
 		expect(rules(".dje-notes-toggle", narrow())).not.toContain("display: none");
 	});
 

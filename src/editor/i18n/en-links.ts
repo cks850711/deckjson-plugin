@@ -7,6 +7,8 @@ export const EN_LINKS: LanguagePack = {
 	"使用特殊協定 {0} 個": "{0} with an unusual protocol",
 	"打開時已移除（不安全）{0} 個": "{0} removed on opening as unsafe",
 	"；": "; ",
+	"⚠ 連結 {0}": "⚠ {0} links",
+	"⚠ 連結 {0}\u0004one": "⚠ {0} link",
 	"查看": "View",
 	"移除這 {0} 個": "Remove these {0}",
 	"移除這 {0} 個\u0004one": "Remove this one",

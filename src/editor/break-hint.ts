@@ -9,7 +9,8 @@
  * Counting scans the whole deck, so it waits until the changes stop (each draw restarts the wait)
  * instead of running on every drag step or key. State is per editor instance, in a WeakMap.
  * The link reminder (S09, link-bar.ts) and the count of text that does not fit (K56, overflow-hint.ts) are
- * in the same row and counted in the same pause. How the row stays one line: notes-bar.ts (K67). */
+ * in the same row and counted in the same pause. How the row stays one line, and the few words each
+ * note has there: notes-bar.ts (K67, K89). */
 import { breakScan, type BreakSpot } from "../core/model/break-lint";
 import { h, setWarningText } from "./dom";
 import { fontAvailable } from "./env";
@@ -17,7 +18,7 @@ import type { NormalizeReport } from "../core/model/chart";
 import type { EditorInstance } from "./instance";
 import { layerLabel } from "./layers";
 import { attachLinkBar, destroyLinkBar, updateLinkBar } from "./link-bar";
-import { attachNotesBar, destroyNotesBar, updateNotesBar } from "./notes-bar";
+import { attachNotesBar, destroyNotesBar, onShortNote, openNotes, setShortNote, updateNotesBar } from "./notes-bar";
 import { attachOverflowHint, destroyOverflowHint, updateOverflowHint } from "./overflow-hint";
 import { drop, later, type Timer } from "./timers";
 
@@ -48,8 +49,10 @@ function nameOf(ed: EditorInstance, it: BreakSpot): string {
 	return el ? layerLabel(ed, el) : it.id;
 }
 
+const countOf = (st: HintState): number => st.list.reduce((a, it) => a + it.hits.length, 0);
+
 function hintText(ed: EditorInstance, st: HintState): string {
-	const n = st.list.reduce((a, it) => a + it.hits.length, 0);
+	const n = countOf(st);
 	if (!n) return "";
 	let txt = ed.t("ℹ {0} 處的數字和單位，自動換行時可能被拆到兩行", n);
 	const it = st.list[st.cur];
@@ -60,6 +63,15 @@ function hintText(ed: EditorInstance, st: HintState): string {
 	return txt;
 }
 
+/** The few words: how many there are, and after a press which element of how many was gone to. */
+function showShort(ed: EditorInstance, st: HintState): void {
+	const n = countOf(st);
+	const all = st.list.length;
+	const place = (i: number): string => ed.t("ℹ 可能拆行 {0}／{1}", i, all);
+	const count = ed.t(n === 1 ? "ℹ 可能拆行 {0}\u0004one" : "ℹ 可能拆行 {0}", n);
+	setShortNote(ed, "break-hint", st.cur >= 0 ? place(st.cur + 1) : count, st.hint, place(all));
+}
+
 function showFonts(ed: EditorInstance, st: HintState): void {
 	const f = ed.deck.fonts;
 	const names = [...new Set([f.ea, f.latin, f.tableLatin])];
@@ -67,6 +79,7 @@ function showFonts(ed: EditorInstance, st: HintState): void {
 	setWarningText(ed.doc, st.font, missing.length ? ed.t("⚠ 本機未安裝 {0}：畫布以替代字體預覽（折行位置可能不同），匯出仍寫原字體名", missing.join(ed.t("、"))) : "");
 	st.font.title = missing.length ? ed.t("安裝該字體、或在「全簡報設定 → 字體」改成本機已有的字體，預覽就會與輸出一致") : "";
 	st.font.hidden = !missing.length;
+	setShortNote(ed, "font-warn", ed.t(missing.length === 1 ? "⚠ 缺字型 {0}\u0004one" : "⚠ 缺字型 {0}", missing.length), st.font);
 }
 
 /** Counts again now. */
@@ -79,6 +92,7 @@ export function updateBreakHint(ed: EditorInstance): void {
 	const txt = hintText(ed, st);
 	st.hint.textContent = txt;
 	st.hint.hidden = !txt;
+	showShort(ed, st);
 	showFonts(ed, st);
 	updateLinkBar(ed);
 	updateOverflowHint(ed);
@@ -127,6 +141,8 @@ export function attachBreakHint(ed: EditorInstance, opened: NormalizeReport): vo
 	states.set(ed, st);
 	ed.listen(hint, "click", () => void nextBreakHint(ed, st));
 	attachNotesBar(ed);
+	onShortNote(ed, "break-hint", () => void nextBreakHint(ed, st));
+	onShortNote(ed, "font-warn", () => openNotes(ed));
 	attachOverflowHint(ed, hint);
 	attachLinkBar(ed, opened);
 	scheduleBreakHint(ed);

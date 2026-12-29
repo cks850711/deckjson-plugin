@@ -11,6 +11,10 @@ export const EN_VIEW: LanguagePack = {
 	"提醒": "Notes",
 	"收起提醒": "Close the notes",
 	"展開看全部提醒，會蓋在畫布下緣，不會擠到畫布": "Show all notes in full, over the bottom of the canvas",
+	"ℹ 文字超框 {0}": "ℹ {0} overflows",
+	"ℹ 文字超框 {0}\u0004one": "ℹ {0} overflow",
+	"ℹ 母版超框 {0}": "ℹ {0} master overflows",
+	"ℹ 母版超框 {0}\u0004one": "ℹ {0} master overflow",
 	"ℹ 本頁 {0} 處文字超出外框": "ℹ Overflowing text on this slide: {0}",
 	"ℹ 母版 {0} 處文字超出外框": "ℹ Overflowing text on the master: {0}",
 	"只算這一頁（編輯母版時只算母版）裡畫著紅色虛線框的文字框。按一下跳到下一個；放大外框、縮小字級或刪一些字就會消失。只是提醒，不改也能匯出。":

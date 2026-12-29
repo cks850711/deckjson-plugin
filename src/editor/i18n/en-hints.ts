@@ -4,6 +4,11 @@ import type { LanguagePack } from "../i18n";
 export const EN_HINTS: LanguagePack = {
 	"ℹ {0} 處的數字和單位，自動換行時可能被拆到兩行": "ℹ Numbers and units that automatic line wrapping may split: {0}",
 	"　▸ {0}／{1}：{2}　（{3}/{4}）": "  ▸ {0} / {1}: {2}  ({3}/{4})",
+	"ℹ 可能拆行 {0}": "ℹ {0} possible splits",
+	"ℹ 可能拆行 {0}\u0004one": "ℹ {0} possible split",
+	"ℹ 可能拆行 {0}／{1}": "ℹ Split {0} of {1}",
+	"⚠ 缺字型 {0}": "⚠ {0} missing fonts",
+	"⚠ 缺字型 {0}\u0004one": "⚠ {0} missing font",
 	"第 {0} 頁": "Slide {0}",
 	"「{0}」": "“{0}” ",
 	"…等 {0} 處": "… {0} in all",

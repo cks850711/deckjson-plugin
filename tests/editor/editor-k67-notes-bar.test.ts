@@ -12,8 +12,8 @@ cleanUp();
 const css = readFileSync("src/editor/editor.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const node = (root: Element, r: string) => role<HTMLElement>(root, r) as HTMLElement;
 const isOpen = (root: Element) => node(root, "notes").classList.contains("dje-notes-open");
-/** The notes a person sees in the bar while the panel is closed: the rule of the style sheet, asked of the DOM. */
-const inBar = (root: Element) => Array.from(node(root, "notes").children).filter((c) => !(c as HTMLElement).hidden && !c.matches(".dje-notes:not(.dje-notes-open) > :not([hidden]) ~ *"));
+/** The notes the bar names while the panel is closed (K89: every one, in a few words). */
+const inBar = (root: Element) => Array.from(node(root, "notes-short").children).filter((c) => !(c as HTMLElement).hidden).map((c) => (c as HTMLElement).dataset.note);
 const RISKY = { id: "k", type: "shape", shape: "rect", x: 1, y: 1, w: 9, h: 9, link: { url: "ms-msdt:id=x" } };
 const riskyDeck = () => {
 	const d = hintDeck();
@@ -29,22 +29,22 @@ describe("K67 the bar stays one line", () => {
 		expect(rules.length).toBeGreaterThan(0);
 		expect(rules[0]).toMatch(/[^-]height: 28px/);
 		for (const r of rules) expect(r).not.toMatch(/flex-wrap: wrap|min-height|height: auto/);
-		expect(css).toContain(".dje-notes:not(.dje-notes-open) > :not([hidden]) ~ *");
+		expect(css).toMatch(/\.dje-notes-short \{[^}]*[^-]height: 22px;[^}]*overflow: hidden;/);
 	});
 
 	it("K67 only a canvas column under 360 pixels gives the controls a second row, where no note is in the bar", () => {
 		const at = css.indexOf("@container (max-width: 359px)");
-		expect(at).toBeGreaterThan(css.indexOf("@container (max-width: 899px)"));
+		expect(at).toBeGreaterThan(css.indexOf("@container (max-width: 559px)"));
 		const block = css.slice(at, css.indexOf(".dje-gridpop", at));
 		expect(block).toMatch(/\.dje-viewbar \{[^}]*flex-wrap: wrap;[^}]*height: auto;/);
 	});
 
-	it("K67 with several notes the bar shows the first one and a button with how many there are", async () => {
+	it("K67 with several notes the bar names each one and has a button with how many there are", async () => {
 		const { root } = await open(riskyDeck());
 		await wait(400);
 		expect(node(root, "notes-toggle").hidden).toBe(false);
 		expect(node(root, "notes-count").textContent).toBe("3"); // links, missing fonts, writings a line can split
-		expect(inBar(root).map((n) => (n as HTMLElement).dataset.role)).toEqual(["link-bar"]);
+		expect(inBar(root)).toEqual(["link-bar", "font-warn", "break-hint"]);
 	});
 
 	it("K67 a deck without notes has no button", async () => {
@@ -105,6 +105,6 @@ describe("K67 the panel", () => {
 		await wait(400);
 		node(root, "link-bar-skip").click();
 		expect(node(root, "notes-count").textContent).toBe("2");
-		expect(inBar(root).map((n) => (n as HTMLElement).dataset.role)).toEqual(["font-warn"]);
+		expect(inBar(root)).toEqual(["font-warn", "break-hint"]);
 	});
 });

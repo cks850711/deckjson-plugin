@@ -17,7 +17,7 @@ import type { PageElement } from "../core/model/types";
 import { h, setWarningText } from "./dom";
 import type { EditorInstance } from "./instance";
 import { layerLabel } from "./layers";
-import { notesOpen, openNotes, updateNotesBar } from "./notes-bar";
+import { notesOpen, onShortNote, openNotes, setShortNote, updateNotesBar } from "./notes-bar";
 import { isElement } from "./realm";
 import { commitTextEdit } from "./text-edit";
 
@@ -81,6 +81,8 @@ export function updateLinkBar(ed: EditorInstance): void {
 	const txt = st.skipped ? "" : barText(ed, kept, st.dropped.length);
 	setWarningText(ed.doc, st.text, txt);
 	st.bar.hidden = !txt;
+	const n = kept.length + st.dropped.length;
+	setShortNote(ed, "link-bar", ed.t(n === 1 ? "⚠ 連結 {0}\u0004one" : "⚠ 連結 {0}", n), st.text);
 	st.removeAll.hidden = !kept.length;
 	st.removeAll.textContent = ed.t(kept.length === 1 ? "移除這 {0} 個\u0004one" : "移除這 {0} 個", kept.length);
 	if (!txt) st.list.hidden = true;
@@ -115,6 +117,11 @@ export function attachLinkBar(ed: EditorInstance, report: NormalizeReport): void
 		/* With the panel closed the list is out of sight even when it is on. */
 		list.hidden = !list.hidden && notesOpen(ed);
 		if (!list.hidden) openNotes(ed);
+		updateLinkBar(ed);
+	});
+	onShortNote(ed, "link-bar", () => {
+		list.hidden = false;
+		openNotes(ed);
 		updateLinkBar(ed);
 	});
 	ed.listen(list, "click", (e) => {
