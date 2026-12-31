@@ -13,6 +13,7 @@ export interface KitApi {
 	getLanguage(): string;
 	readonly vault: SaveVault;
 	readonly draggedImage?: AskDragged;
+	readonly mainDoc?: () => Document;
 }
 
 export interface ShellKit {
@@ -26,6 +27,8 @@ export interface ShellKit {
 	readonly vault: SaveVault;
 	/** Whether what is dragged over a slide is a picture of the vault (K90, dragged-image.ts). */
 	readonly draggedImage?: AskDragged | undefined;
+	/** The document of the main window (T13). */
+	readonly mainDoc?: (() => Document) | undefined;
 	/** The plugin is unloading: open dialogs are closed. */
 	dispose(): void;
 	/** True from then on: what a closed dialog's answer would go on to do is not done. */
@@ -59,6 +62,7 @@ export function createKit(api: KitApi): ShellKit {
 		lang: () => api.getLanguage(),
 		vault: api.vault,
 		draggedImage: api.draggedImage,
+		mainDoc: api.mainDoc,
 		dispose: () => {
 			disposed = true;
 			dialogs.closeAll();

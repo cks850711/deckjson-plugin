@@ -7,9 +7,10 @@
  * program around the editor carries no file; the shell recognises and reads it (`services.draggedImage`,
  * K90), and from there it is the same drop. A drop or a paste is handled only
  * when the text is not being edited: in-place text editing keeps its own plain-text-only handling of
- * both (text-edit.ts). One exception: the shell's picture dropped on the very text being edited ends the edit,
- * keeping what was typed, and goes in. That happens when the text is in another window than the list: there the
- * press that starts the drag does not end the edit. */
+ * both (text-edit.ts). Two exceptions, which end the edit, keep what was typed and put the picture in: the shell's
+ * picture dropped on the very text being edited, and in a pop-out window (`services.inPopout`) any picture dropped
+ * beside it (T13). That happens when the text is in another window than the list: there the press that starts the
+ * drag does not end the edit. */
 import { clipboardHasTable, IMAGE_ACCEPT, isInsertableImageType, newImage, pickInsertableImage } from "../core/model/image";
 import { randomId } from "../core/model/util";
 import { add } from "./actions";
@@ -95,6 +96,11 @@ function clipboardFiles(cd: DataTransfer): File[] {
 /** Whether `target` is in the text or the table cell being edited. */
 const onEditedText = (ed: EditorInstance, target: EventTarget | null): boolean => isNode(target) && !!(ed.textEdit ?? ed.cellEdit)?.root?.contains(target);
 
+/** Whether a picture dropped while text is edited goes in, which ends the edit. */
+function endsEdit(ed: EditorInstance, e: DragEvent, dragged: DraggedImage | null): boolean {
+	return onEditedText(ed, e.target) ? dragged !== null : ed.services.inPopout?.() === true;
+}
+
 export function attachImages(ed: EditorInstance): void {
 	const slide = ed.layout.slide;
 	/* dragover must be cancelled or the browser never fires drop. Any file drag is taken, a
@@ -113,15 +119,13 @@ export function attachImages(ed: EditorInstance): void {
 		const dragged = hasFiles(dt) ? null : (ed.services.draggedImage?.(e) ?? null);
 		if (!dragged && !hasFiles(dt)) return;
 		e.preventDefault();
-		if (ed.editing !== null && !(dragged && onEditedText(ed, e.target))) return;
-		if (dragged) {
-			const at = slidePoint(ed, e);
-			commitTextEdit(ed); // what was typed stays, as a step of its own
-			void insertDragged(ed, dragged, at);
-			return;
-		}
-		const file = pickInsertableImage(Array.from(dt.files));
-		if (file) void insertImageFile(ed, file, slidePoint(ed, e));
+		if (ed.editing !== null && !endsEdit(ed, e, dragged)) return;
+		const file = dragged ? null : pickInsertableImage(Array.from(dt.files));
+		if (!dragged && !file) return;
+		const at = slidePoint(ed, e);
+		commitTextEdit(ed); // what was typed stays, as a step of its own
+		if (dragged) void insertDragged(ed, dragged, at);
+		else if (file) void insertImageFile(ed, file, at);
 	});
 	/* A paste goes to the focused node, which is the editor's root unless something inside holds the focus. */
 	ed.listen(ed.root, "paste", (e) => {

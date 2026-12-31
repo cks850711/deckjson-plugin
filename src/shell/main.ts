@@ -38,7 +38,7 @@ export default class DeckJsonPlugin extends Plugin {
 		});
 		const SettingsTab = createSettingsTabClass({ PluginSettingTab, Setting, AbstractInputSuggest, getLanguage });
 		this.addSettingTab(new SettingsTab(this.app, this, settings));
-		const kit = createKit({ Modal, Notice, app: this.app, getLanguage, vault: saveVaultOf(this.app), draggedImage: draggedImages(this.app, () => Platform.isMacOS) });
+		const kit = createKit({ Modal, Notice, app: this.app, getLanguage, vault: saveVaultOf(this.app), draggedImage: draggedImages(this.app, () => Platform.isMacOS), mainDoc: () => this.app.workspace.rootSplit.doc });
 		this.register(() => kit.dispose());
 		/* Unsaved edits are kept in the plugin's own folder, next to data.json (W05). */
 		const recoveryDir = `${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/recovery`;
