@@ -2396,3 +2396,99 @@
   position: static;
   margin: 4px 0;
 }
+.deckjson-editor .dje-present-sign {
+  margin-right: 5px;
+  font-size: 0.8em;
+}
+/* The slide show (P01, present-stage.ts). It is a child of the window's body, not of the editor, so its rules are scoped
+   under a class of its own. The part of the window that drags it (the title bar, which the show covers) takes no clicks
+   from a page: hence no-drag. */
+.deckjson-present {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  overflow: hidden;
+  background: #000;
+  outline: none;
+  cursor: default;
+  user-select: none;
+  -webkit-app-region: no-drag;
+  --no-tooltip: true;
+}
+.deckjson-present [hidden] {
+  display: none;
+}
+.deckjson-present .dje-present-frame {
+  position: absolute;
+  overflow: hidden;
+}
+.deckjson-present .dje-present-page {
+  position: absolute;
+  inset: 0;
+}
+/* Not visibility: the slide's own rules set that back to visible. */
+.deckjson-present [data-waiting] {
+  opacity: 0;
+  pointer-events: none;
+}
+.deckjson-present .dje-present-host {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: scale(var(--dje-present-scale, 1));
+  transform-origin: 0 0;
+}
+/* Links on the master work in a show, as they do in PowerPoint. */
+.deckjson-present .dje-present-page .deckjson-slide .mel {
+  pointer-events: auto;
+}
+.deckjson-present .dje-present-page .dje-present-link,
+.deckjson-present .dje-present-page .dje-present-link * {
+  cursor: pointer;
+}
+.deckjson-present .dje-present-end {
+  position: absolute;
+  inset: 16px 16px auto;
+  color: #fff;
+  font-size: 14px;
+  text-align: center;
+}
+/* As the exported file has them: push comes from below, wipe goes from the right edge to the left. */
+.deckjson-present [data-move] {
+  animation: var(--dje-present-ms, 750ms) ease-in-out both;
+}
+.deckjson-present [data-move="fade"] {
+  animation-name: dje-present-fade;
+}
+.deckjson-present [data-move="push"] {
+  animation-name: dje-present-push;
+}
+.deckjson-present [data-move="push-out"] {
+  animation-name: dje-present-push-out;
+}
+.deckjson-present [data-move="wipe"] {
+  animation-name: dje-present-wipe;
+}
+@keyframes dje-present-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dje-present-push {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes dje-present-push-out {
+  to {
+    transform: translateY(-100%);
+  }
+}
+@keyframes dje-present-wipe {
+  from {
+    clip-path: inset(0 0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}

@@ -42,7 +42,7 @@ const EVENTS = ["pointerdown", "pointermove", "pointerup", "mousedown", "click",
 
 /** A dialog over the whole window. The button is under it; Tab gets there all the same, and what is typed in the
  *  dialog must not be lost by that. */
-const dialogOpen = (ed: EditorInstance): boolean => [jsonViewOpen, templatesOpen, snapshotOpen, videoOpen, deckSettingsOpen, helpOpen].some((open) => open(ed));
+export const dialogOpen = (ed: EditorInstance): boolean => [jsonViewOpen, templatesOpen, snapshotOpen, videoOpen, deckSettingsOpen, helpOpen].some((open) => open(ed));
 
 /** Shows the page list as the state says: as the list or spread out. */
 function show(ed: EditorInstance): void {
@@ -60,28 +60,32 @@ function show(ed: EditorInstance): void {
 	focusPages(ed);
 }
 
-/** Takes the windows over the slide away. Those with something typed that is not in the deck come back afterwards. */
-function putAway(ed: EditorInstance): void {
-	closeMenu(ed);
-	closeGallery(ed);
-	closePalette(ed);
-	cancelPainter(ed);
-	endRowDrag(ed);
-	if (ed.layersState.panel?.hidden === false) toggleLayers(ed);
-	ed.pagesState.sorter.held = [hideChart(ed), hidePageJson(ed)].filter((back) => back !== null);
-}
-
-export function openSorter(ed: EditorInstance): void {
-	const st = ed.pagesState.sorter;
-	if (st.open || ed.isDestroyed() || geomOpen(ed) || dialogOpen(ed)) return;
+/** Ends what is under way on the slide before something covers it (the sorter, a slide show): text and fields that are
+ *  being typed in go into the deck, nothing stays selected, and the windows over the slide are taken away. `held` brings
+ *  those back that have something typed that is not in the deck; `redraw`: the slide has to be drawn again. */
+export function endWork(ed: EditorInstance): { held: (() => void)[]; redraw: boolean } {
 	endPageDrag(ed);
 	const redraw = ed.editing !== null || ed.masterEdit || ed.drag !== null || cropId(ed) !== null;
 	commitTextEdit(ed, false); // and what is typed in a field
 	endCrop(ed, false);
 	if (ed.masterEdit) ed.setMasterEdit(false, false);
 	ed.drag = null;
-	putAway(ed);
+	closeMenu(ed);
+	closeGallery(ed);
+	closePalette(ed);
+	cancelPainter(ed);
+	endRowDrag(ed);
+	const held = [hideChart(ed), hidePageJson(ed)].filter((back) => back !== null);
 	ed.setSelection([]);
+	return { held, redraw };
+}
+
+export function openSorter(ed: EditorInstance): void {
+	const st = ed.pagesState.sorter;
+	if (st.open || ed.isDestroyed() || geomOpen(ed) || dialogOpen(ed)) return;
+	const { held, redraw } = endWork(ed);
+	st.held = held;
+	if (ed.layersState.panel?.hidden === false) toggleLayers(ed);
 	/* Before the panel is covered: the field that is left still tells it. */
 	focusPages(ed);
 	st.open = true;

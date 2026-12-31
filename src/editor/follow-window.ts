@@ -10,6 +10,7 @@ import { closeMenu } from "./menu-box";
 import { endPageDrag } from "./page-drag";
 import { revealPage } from "./page-keys";
 import { thumbsLeaveWindow } from "./page-thumbs";
+import { endPresent } from "./present";
 import { watchArea } from "./view";
 
 /** Brings the editor into the window its root is in now; nothing happens when it has not moved. */
@@ -17,6 +18,7 @@ export function followWindow(ed: EditorInstance): void {
 	const doc = ed.viewDoc;
 	const win = doc.defaultView;
 	if (!win || win === ed.win || ed.isDestroyed()) return;
+	endPresent(ed); // it is in the window being left
 	closeMenu(ed);
 	endPageDrag(ed);
 	/* What waits on a timer of the window being left is done now: that window may be closing. */

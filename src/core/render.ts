@@ -7,7 +7,7 @@
  * then screenshots `width` x `height` pixels from the top-left corner of `host` and compares them
  * with what the reference implementation draws for the same page. The editor and the shell will
  * call the same function, so whatever passes the comparison is what users see. */
-import type { PageElement, TableElement, TextElement } from "./model/types";
+import type { Link, PageElement, TableElement, TextElement } from "./model/types";
 import { normalizeDeck, type NormalizeDefaults, type NormalizeResult } from "./model/normalize";
 import { el, settle, type MathLoader, type RenderContext, type RenderProblem } from "./render/context";
 import { labelsFor } from "./render/labels";
@@ -49,6 +49,9 @@ export interface RenderOptions {
 	 *  instead of a live chart: no opening animation, and nothing left running. For thumbnails.
 	 *  Default: live charts. */
 	readonly chartPictures?: number;
+	/** Told of every node drawn for something with a link, an element's box or a run of text, while the slide is
+	 *  built. A drawn slide does not follow links itself. */
+	readonly onLink?: (node: HTMLElement, link: Link) => void;
 }
 
 /** Size of the rendered slide in CSS pixels (the deck's stage size), and what did not draw as
@@ -103,6 +106,7 @@ function makeContext(host: HTMLElement, deck: unknown, options: RenderOptions): 
 		elementId: "",
 		editingId: options.editingId ?? null,
 		chartPictures: options.chartPictures,
+		onLink: options.onLink,
 		mathJobs: [],
 		pending: [],
 		problems: [],

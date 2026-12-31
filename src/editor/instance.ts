@@ -36,6 +36,7 @@ import { markOverflow } from "./overflow";
 import { thumbsSettled } from "./page-thumbs";
 import { attachPages, destroyPages, drawPages, newPagesState, selectedNow, type PagesState } from "./pages";
 import { attachProps, drawProps, syncProps } from "./props";
+import { endPresent, presentKey } from "./present";
 import { newPropsState, type PropsState } from "./props-state";
 import { composed, noteCarets, refreshBlocks } from "./edit-blocks";
 import { EditorTarget } from "./target";
@@ -348,7 +349,7 @@ export class EditorInstance extends EditorTarget {
 	/** Handles a key the shell received while this editor's tab is active. Returns whether the key
 	 *  was used; a used key has had preventDefault() called. */
 	handleKey(e: KeyboardEvent): boolean {
-		return handleKey(this, e);
+		return presentKey(this, e) ?? handleKey(this, e); // a slide show takes them all (P01)
 	}
 
 	/** Called by the shell on the document's selectionchange (it only fires on the document). The
@@ -378,12 +379,11 @@ export class EditorInstance extends EditorTarget {
 	isDestroyed(): boolean { return this.destroyed; }
 
 	/** Resolves when every page thumbnail that was out of date has been drawn. */
-	thumbsSettled(): Promise<void> {
-		return thumbsSettled(this);
-	}
+	thumbsSettled(): Promise<void> { return thumbsSettled(this); }
 
 	destroy(): void {
 		this.destroyed = true;
+		endPresent(this);
 		destroyPages(this);
 		destroyLayers(this);
 		destroyView(this);

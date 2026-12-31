@@ -19,6 +19,7 @@ export { setUnsaved } from "./history-buttons";
 export { enterTyped, typedUnfinished, typedWaiting } from "./typed-field";
 export type { EditorDebugState } from "./instance";
 export type { EditorInstance } from "./instance";
+export { endPresent, present } from "./present";
 export type { DraggedImage, EditorServices, EditorSettings, MountOptions } from "./types";
 export { chosenView, openView, type ChosenView } from "./view";
 
