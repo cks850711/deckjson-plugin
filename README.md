@@ -83,6 +83,18 @@ overwritten: a name already taken gets a number. The notice says what could not 
 as it is (a chart that became a picture, an equation that became text, a local video that kept only
 its cover).
 
+**Charts.** Tick "Export as native chart" for a chart, and PowerPoint gets a real chart whose numbers can be
+edited there. That works for the kinds in the first row; every other chart is exported as a picture.
+
+| In PowerPoint | Charts | Why |
+|---|---|---|
+| Editable chart | column, bar, line, area, pie, doughnut, scatter, bubble, radar | the kinds that the library that writes the file ([PptxGenJS](https://github.com/gitbrent/PptxGenJS)) can write |
+| Picture, for now | stock, treemap, sunburst, box plot, funnel, waterfall, map and others | PowerPoint has them, the library cannot write them yet |
+| Always a picture | Sankey, gauge, heatmap, network graph and others | PowerPoint has no such chart |
+
+A few charts of the first row are pictures too, such as one that mixes two kinds, or a radar chart whose items have
+different maximum values.
+
 It works in one direction: the plugin cannot open or import `.pptx` files.
 
 ### Settings
@@ -135,8 +147,8 @@ A `.deck` file from someone else is treated as data, never as code:
   disable DeckJSON.
 - **No PowerPoint import:** `.pptx` files can be written but not opened or imported. A table copied in
   PowerPoint can be pasted, and stays an editable table.
-- **PowerPoint export:** a chart that has no native PowerPoint equivalent is exported as a picture,
-  an equation that PowerPoint cannot take becomes text, and a local video keeps only its cover frame
+- **PowerPoint export:** a chart that cannot be an editable one (see the table above) is exported as a
+  picture, an equation that PowerPoint cannot take becomes text, and a local video keeps only its cover frame
   (the slide list in the export notice tells you which). Morph transitions need PowerPoint 2019 or
   newer and fall back to a fade in older versions. The exported file has not been played in
   PowerPoint for every feature; the parts of an exported file are compared one by one with those
@@ -251,6 +263,17 @@ Obsidian 的按鍵照常。
 寫進 vault。不會覆蓋舊檔，名稱重複就加號碼。通知會列出沒辦法原樣帶過去的地方（圖表退成圖片、方程式變成
 文字、本機影片只留封面）。
 
+**圖表：** 勾選圖表的「匯出為原生圖表」，PowerPoint 裡就是真的圖表，可以改數字。下表第一列的種類才行，其他圖表
+都匯出成圖片。
+
+| 在 PowerPoint 裡 | 圖表 | 原因 |
+|---|---|---|
+| 可編輯的圖表 | 直條、橫條、折線、區域、圓餅、環圈、散布、泡泡、雷達 | 寫檔用的函式庫（[PptxGenJS](https://github.com/gitbrent/PptxGenJS)）只會寫這些 |
+| 目前是圖片 | 股票圖、矩形樹狀圖、放射環狀圖、盒鬚圖、漏斗圖、瀑布圖、地圖等 | PowerPoint 有，函式庫還不會寫 |
+| 一律是圖片 | 桑基圖、儀表板、熱力圖、關係圖等 | PowerPoint 沒有對應的圖表 |
+
+第一列的種類也有少數情形是圖片，例如一張圖混用兩種圖種，或雷達圖各項目的最大值不同。
+
 只有匯出這個方向：外掛不能開啟或匯入 `.pptx`。
 
 ### 設定
@@ -288,7 +311,7 @@ Obsidian 的按鍵照常。
   一次；停用 DeckJSON 時會還回去。
 - **不能匯入 PowerPoint：** 只能匯出 `.pptx`，不能開啟或匯入。從 PowerPoint 複製的表格可以貼上，仍是可編輯的
   表格。
-- **PowerPoint 匯出：** 沒有對應原生圖表的圖表匯出成圖片、PowerPoint 吃不下的方程式變成文字、本機影片只留
+- **PowerPoint 匯出：** 不能做成可編輯圖表的（見上面的表）匯出成圖片、PowerPoint 吃不下的方程式變成文字、本機影片只留
   封面。Morph 轉場要 PowerPoint 2019 以後，舊版退成淡出。不是每個功能都在真的 PowerPoint 裡放映過；匯出檔的
   各個部件有和 DeckJSON 網頁版寫出的逐一比對。
 - **在 PowerPoint 裡看起來不同的地方：** 物件設了透明度時，編輯畫面連裡面的字一起變淡，PowerPoint 只有填色與
