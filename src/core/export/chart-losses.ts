@@ -1,6 +1,7 @@
 /* Which settings of an ECharts option a native chart cannot keep (X20). The side panel lists them, so a code belongs
  * here only when the option sets something the canvas shows and the exported chart does not; what differs in every
  * chart (the exact places PowerPoint picks, say) is no setting. A setting that starts to be written has to go. */
+import { defaultPoint, isNativeXy, looksWritten } from "../model/chart-xy";
 import { settingNumber } from "../model/option-number";
 import { isObj, type Rec } from "../model/util";
 import { isCat } from "./chart-beyond";
@@ -9,7 +10,7 @@ import { legendOf } from "./chart-layout";
 import { manyColored, paletteLost } from "./chart-palette";
 import { pieTextLost } from "./chart-pie";
 import { pointLost } from "./chart-points";
-import { barsTurned, isTurned } from "./chart-turned";
+import { barsTurned, isPlaced } from "./chart-turned";
 
 export type LossCode =
 	| "markLine" | "labelFormatter" | "labelPosition" | "labelOutside" | "pieLabel" | "pointColor" | "lineItemColor" | "gradient" | "colorForm" | "palette"
@@ -34,14 +35,16 @@ function lostColor(c: unknown, hex: Hex, lost: Report): void {
 	else if (typeof one === "string" && one && !hex(one) && !/^(inherit|auto|transparent|none)$/.test(one)) lost("colorForm");
 }
 
-/** Every point of a scatter chart is written as a circle of 6 pt, which is 8 px. A line chart keeps the shapes and sizes
- *  the format has (chart-points.ts); the points of an area are not drawn at all. */
-function symbols(s: Rec, area: boolean, lost: Report): void {
+/** `kept` is whether the points are written one by one, with the shapes and sizes the format has (chart-points.ts).
+ *  Those of a scatter chart without any line are not: each is a circle of 6 pt, which is 8 px. The points of an area are
+ *  not drawn at all. */
+function symbols(s: Rec, kept: boolean, lost: Report): void {
 	const line = s.type === "line";
 	if (line && (s.showSymbol === false || s.symbol === "none")) return;
+	const usual = defaultPoint(s);
 	for (const p of [s, ...items(s)]) {
-		if (line && !area) {
-			const { shape, size } = pointLost(p.symbol ?? s.symbol ?? "emptyCircle", p.symbolSize ?? s.symbolSize ?? 4);
+		if (kept) {
+			const { shape, size } = pointLost(p.symbol ?? s.symbol ?? usual.symbol, p.symbolSize ?? s.symbolSize ?? usual.symbolSize);
 			if (shape) lost("symbolShape");
 			if (size) lost("symbolSize");
 			continue;
@@ -60,7 +63,7 @@ function bars(s: Rec, lost: Report): void {
 
 function lines(s: Rec, area: boolean, lost: Report): void {
 	const ls = rec(s.lineStyle);
-	symbols(s, area, lost);
+	symbols(s, !area, lost);
 	if (s.step) lost("step");
 	if (area && above(ls.width, 0)) lost("areaLine");
 	if (!area && given(ls.type) && ls.type !== "solid") lost("lineType");
@@ -71,29 +74,30 @@ function pies(s: Rec, lost: Report): void {
 	if (pieTextLost(s)) lost("pieLabel");
 }
 
-function looks(s: Rec, hex: Hex, lost: Report): void {
+/** `dots` is whether the points and the line of the series are written one by one (chart-scatter-look.ts). */
+function looks(s: Rec, dots: boolean, hex: Hex, lost: Report): void {
 	const styles = [rec(s.itemStyle), rec(s.areaStyle), ...(s.type === "line" ? [rec(s.lineStyle)] : [])];
-	for (const st of [...styles, rec(s.label), ...(s.type === "pie" ? items(s).map((d) => rec(d.itemStyle)) : [])]) lostColor(st.color, hex, lost);
+	for (const st of [...styles, rec(s.label), ...(s.type === "pie" || dots ? items(s).map((d) => rec(d.itemStyle)) : [])]) lostColor(st.color, hex, lost);
 	if (styles.some((st) => above(st.shadowBlur, 0))) lost("shadow");
-	// The opacity of an area is kept
-	if (styles.some((st) => st !== rec(s.areaStyle) && (settingNumber(st.opacity) ?? 1) < 1)) lost("opacity");
+	// The opacity of an area is kept, and that of the points of a scatter chart
+	if (styles.some((st, i) => i !== 1 && !(dots && i === 0) && (settingNumber(st.opacity) ?? 1) < 1)) lost("opacity");
 	const radius = rec(s.itemStyle).borderRadius;
 	if (Array.isArray(radius) ? (radius as unknown[]).some(Boolean) : radius) lost("barRadius");
 	const [a, b] = [hex(rec(s.itemStyle).color), hex(rec(s.lineStyle).color)];
-	if (a && b && a !== b) lost("lineItemColor");
+	if (!dots && a && b && a !== b) lost("lineItemColor");
 }
 
-function series(s: Rec, area: boolean, hex: Hex, lost: Report): void {
+function series(s: Rec, dots: boolean, area: boolean, hex: Hex, lost: Report): void {
 	if (s.markLine || s.markArea || s.markPoint) lost("markLine");
 	const label = rec(s.label);
 	if (s.type !== "pie" && label.show && typeof label.formatter === "string") lost("labelFormatter");
-	// Colors of single points survive only in pie charts, where chart colors are per item
-	if (s.type !== "pie" && items(s).some((d) => d.itemStyle)) lost("pointColor");
+	// Colors of single points survive in pie charts, where chart colors are per item, and where points are written one by one
+	if (s.type !== "pie" && !dots && items(s).some((d) => d.itemStyle)) lost("pointColor");
 	if (Number(s.xAxisIndex) > 0 || Number(s.yAxisIndex) > 0) lost("secondAxis");
-	looks(s, hex, lost);
+	looks(s, dots, hex, lost);
 	if (s.type === "bar") bars(s, lost);
+	else if (dots || s.type === "scatter") symbols(s, dots, lost);
 	else if (s.type === "line") lines(s, area, lost);
-	else if (s.type === "scatter") symbols(s, false, lost);
 	else if (s.type === "pie") pies(s, lost);
 }
 
@@ -138,13 +142,14 @@ export function lostSettings(op: Rec, ss: readonly Rec[], hex: Hex, placeOf: (po
 	const found = new Set<LossCode>();
 	const lost: Report = (code) => void found.add(code);
 	const [pie, area] = [ss[0]?.type === "pie", ss.some((s) => s.areaStyle)];
-	for (const s of ss) series(s, area, hex, lost);
+	const xy = isNativeXy(op, ss);
+	for (const s of ss) series(s, xy && looksWritten(ss), area, hex, lost);
 	if (area && ss.some((s) => !s.areaStyle)) lost("areaMixed");
 	if (paletteLost(op, ss, hex)) lost("palette");
 	if (ss.some((s) => manyColored(op, s))) lost("pointColor");
 	for (const code of lostLabelSettings(ss, placeOf)) lost(code);
 	if (!pie) {
-		const placed = isTurned(op);
+		const placed = isPlaced(op, xy ? "scatter" : ss[0]?.type);
 		axes(op.xAxis, placed ? null : "top", hex, lost);
 		axes(op.yAxis, placed ? null : "right", hex, lost);
 		if (beyondAxis(op, ss)) lost("labelPosition");

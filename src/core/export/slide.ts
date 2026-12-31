@@ -12,6 +12,7 @@ import { patchChartLayout } from "./chart-layout";
 import { patchPieTexts } from "./chart-pie";
 import { patchChartPoints } from "./chart-points";
 import { patchScatter } from "./chart-scatter";
+import { patchScatterLooks } from "./chart-scatter-look";
 import { dropBlankPoints } from "./chart-values";
 import { patchChartSeries, patchSlideCharts } from "./chart-xml";
 import { isTextPath } from "./elements";
@@ -121,8 +122,8 @@ async function injectLinks(zip: JSZip, name: string, part: SlidePart, s: string,
 /* (9) What the library cannot write into a native chart: per-series settings of line charts (chart-xml.ts),
    the shape and size of data points and the lines of areas (chart-points.ts), areas and borders (chart-fills.ts),
    settings of the axes (chart-axes.ts), labels per series and point (chart-labels.ts), what the labels of a pie say
-   (chart-pie.ts), empty points (chart-values.ts), the rows of each scatter series (chart-scatter.ts) and the places
-   of the legend and the axis names (chart-layout.ts). */
+   (chart-pie.ts), empty points (chart-values.ts), the rows of each scatter series (chart-scatter.ts), its points and lines
+   (chart-scatter-look.ts) and the places of the legend and the axis names (chart-layout.ts). */
 async function patchCharts(zip: JSZip, name: string, part: SlidePart, s: string, els: DeckElement[]): Promise<void> {
 	const page = part.isMst ? 0 : (part.pageIndex ?? 0) + 1;
 	const patches = new Map<string, (xml: string) => string>();
@@ -132,7 +133,8 @@ async function patchCharts(zip: JSZip, name: string, part: SlidePart, s: string,
 		const extras = part.pc.chartExtras?.get(`${page}:${el.id}`);
 		if (!lines && !extras) continue;
 		patches.set(el.id, (xml) => {
-			const placed = extras?.rows === undefined ? xml : patchScatter(xml, extras.rows);
+			const own = extras?.rows === undefined ? xml : patchScatter(xml, extras.rows);
+			const placed = extras?.looks ? patchScatterLooks(own, extras.looks) : own;
 			const out = patchChartAxes(patchChartFills(patchChartPoints(patchChartSeries(placed, lines ?? []), extras?.points ?? []), extras?.fills ?? []), extras?.axes ?? [], extras?.turned);
 			const labelled = patchChartLabels(extras?.layout ? patchChartLayout(out, extras.layout) : out, extras?.labels ?? []);
 			return dropBlankPoints(extras?.pieTexts ? patchPieTexts(labelled, extras.pieTexts) : labelled);

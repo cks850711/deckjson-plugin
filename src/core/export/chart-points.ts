@@ -47,7 +47,7 @@ const [LEAST, MOST] = [2, 72];
 /** What ECharts draws when a line series says nothing: hollow circles, 4 px wide. */
 const [SYMBOL, SIZE_PX] = ["emptyCircle", 4];
 /** The outline of a hollow symbol, whatever the option says about borders. */
-const HOLLOW_PX = 2;
+export const HOLLOW_PX = 2;
 /** The line along an area when the option gives no width. */
 const AREA_PX = 2;
 
@@ -66,7 +66,7 @@ function shapeOf(symbol: string): { shape: string; hollow: boolean } {
 	return { shape, hollow: empty && shape !== "dash" };
 }
 
-function lookOf(symbol: unknown, symbolSize: unknown): PointLook {
+export function lookOf(symbol: unknown, symbolSize: unknown): PointLook {
 	const { shape, hollow } = shapeOf(typeof symbol === "string" && symbol ? symbol : "circle");
 	const px = sizeOf(symbolSize);
 	return { symbol: px > 0 ? shape : "none", size: Math.max(LEAST, Math.min(MOST, Math.round(px * PT_PER_PX))), hollow };

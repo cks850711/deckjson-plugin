@@ -13,13 +13,16 @@ export function cellText(t: ChartTable, r: number, c: number): string {
 	return showScalar(c === 0 ? t.first(r - 1) : t.value(r - 1, c - 1));
 }
 
+/** Whether nothing can be written into the cell: the corner, and above a column of X values. */
+export const isFixed = (t: ChartTable, r: number, c: number): boolean => r === 0 && (c === 0 || !!t.isX?.(c - 1));
+
 /** Whether the cell is one for a number. */
 export const isNumberCell = (t: ChartTable, r: number, c: number): boolean => r > 0 && (c > 0 || t.numericFirst);
 
 /** Writes the text into the cell. "same" when that changes nothing, "bad" when the cell is for a number and the
  *  text is none; the option is as it was in both cases. */
 export function setCell(t: ChartTable, r: number, c: number, text: string): "ok" | "same" | "bad" {
-	if (!inside(t, r, c)) return "same";
+	if (!inside(t, r, c) || isFixed(t, r, c)) return "same";
 	const old = cellText(t, r, c);
 	if (!isNumberCell(t, r, c)) {
 		const now = text.trim();
@@ -45,9 +48,10 @@ export function addRow(t: ChartTable, r: number): void {
  *  name of the nth series. */
 export function addCol(t: ChartTable, c: number, name: (n: number) => string): boolean {
 	if (t.fixedCols) return false;
-	const taken = new Set(Array.from({ length: t.cols }, (_, i) => t.name(i)));
-	let n = t.cols + 1;
-	while (taken.has(name(n)) && n < t.cols * 2 + 1) n++;
+	const names = Array.from({ length: t.cols }, (_, i) => i).filter((i) => !t.isX?.(i)).map((i) => t.name(i));
+	const taken = new Set(names);
+	let n = names.length + 1;
+	while (taken.has(name(n)) && n < names.length * 2 + 1) n++;
 	t.addCol(Math.max(0, Math.min(t.cols, c)), name(n));
 	return true;
 }

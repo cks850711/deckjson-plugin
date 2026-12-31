@@ -4,7 +4,7 @@
  * What is typed in a cell is written when the cell is left; typed-field.ts sees to it that saving, undo or a press
  * elsewhere does not lose it. */
 import { addCol, addRow, cellText, CHART_PASTE_MAX_ROWS, dropCol, dropRow, pasteGrid, setCell } from "../core/model/chart-table-edit";
-import { tableOf, type ChartTable } from "../core/model/chart-table";
+import { tableFor, type ChartTable } from "../core/model/chart-table";
 import { PASTE_TABLE_MAX_CHARS } from "../core/model/paste-table";
 import { isGrid, readGrid } from "../core/model/text-grid";
 import { drawData, goTo, syncTools } from "./chart-data";
@@ -24,7 +24,7 @@ const placeOf = (n: HTMLInputElement): CellAt => ({ r: Number(n.dataset.r), c: N
 /** The table of the option as it is now, not as it was drawn: an undo or a change elsewhere may have come between. */
 function tableNow(ed: EditorInstance, ui: ChartUi): ChartTable | null {
 	const el = chartTarget(ed, ui);
-	const found = el && tableOf(optionOf(el));
+	const found = el && tableFor(optionOf(el), ui.data.apart === el.id);
 	return found && "table" in found ? found.table : null;
 }
 
@@ -97,10 +97,23 @@ function keyPressed(ed: EditorInstance, ui: ChartUi, box: HTMLInputElement, e: K
 	goTo(ed, ui.data, there ? to : placeOf(box));
 }
 
+/** Gives each series of a scatter chart its own column of X values, or back one for all; the chart stays as it is. */
+function setApart(ed: EditorInstance, ui: ChartUi): void {
+	const { data } = ui;
+	leaveTyped(ed);
+	data.apart = data.port?.kind === "xy" ? (chartTarget(ed, ui)?.id ?? null) : null;
+	data.at = null;
+	drawData(ed, ui);
+}
+
 const seriesName = (ed: EditorInstance) => (n: number): string => ed.t("數列 {0}", n);
 
 /** A button above the table was pressed; false when the role is none of theirs. */
 export function toolPressed(ed: EditorInstance, ui: ChartUi, role: string): boolean {
+	if (role === "chart-x-apart") {
+		setApart(ed, ui);
+		return true;
+	}
 	if (!/^chart-(row|col)-(add|del)$/.test(role)) return false;
 	leaveTyped(ed);
 	let to: CellAt = ui.data.at ?? { r: 0, c: 0 };
@@ -113,8 +126,12 @@ export function toolPressed(ed: EditorInstance, ui: ChartUi, role: string): bool
 			return true;
 		}
 		if (role === "chart-col-add") {
-			to = { r: 0, c: (c || t.cols) + 1 };
-			return addCol(t, to.c - 1, seriesName(ed));
+			/* A new series of a scatter chart can be two columns, X and Y: it goes behind both of the one that is selected,
+			   and its name stands above the second. */
+			const last = c ? c + Number(!!t.isX?.(c - 1)) : t.cols;
+			if (!addCol(t, last, seriesName(ed))) return false;
+			to = { r: 0, c: last + 1 + Number(!!t.isX?.(last)) };
+			return true;
 		}
 		const gone = role === "chart-row-del" ? dropRow(t, r) : dropCol(t, c);
 		to = { r: Math.min(r, t.rows), c: Math.min(c, t.cols) };

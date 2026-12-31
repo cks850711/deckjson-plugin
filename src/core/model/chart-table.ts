@@ -6,6 +6,7 @@ import { seriesList } from "./chart";
 import type { Text } from "./chart-edit";
 import { isScalar, scalarOf } from "./chart-number";
 import { catTable, itemTable, pairOf, radarTable, xyTable, type ChartTable } from "./chart-table-kinds";
+import { pairsTable } from "./chart-table-pairs";
 import { arr, isObj, isRec, own, text, type Rec } from "./util";
 
 export type { ChartTable } from "./chart-table-kinds";
@@ -101,7 +102,16 @@ function kindReason(type: string): { reason: Text } {
 	return no([NO_TABLE.kind, known === undefined ? type || "?" : [known]]);
 }
 
-/** The table of a chart option, or why it has none. */
+/** The table of a chart as the data page shows it: that of tableOf(), and for a scatter chart whose series have X values
+ *  of their own two columns for each series (C04). `apart` asks for those although the X values are the same. */
+export function tableFor(op: Rec, apart: boolean): TableResult {
+	const one = tableOf(op);
+	if ("reason" in one ? one.reason !== NO_TABLE.otherX : !apart || one.table.kind !== "xy") return one;
+	const ss = seriesList(op.series).filter(isRec);
+	return points(ss).every((p) => isScalar(pairOf(p)[0])) ? { table: pairsTable(op, ss) } : one;
+}
+
+/** The table of a chart option with one column of names or X values, or why it has none. */
 export function tableOf(op: Rec): TableResult {
 	if (["baseOption", "options", "timeline"].some((k) => op[k] !== undefined)) return no(NO_TABLE.parts);
 	const ss = seriesList(op.series).filter(isRec);

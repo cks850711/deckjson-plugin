@@ -48,16 +48,20 @@ export function legendSection({ op }: Part): Section {
 }
 
 const PIE_POS: readonly (readonly [string, Text])[] = [["outside", "外側"], ["inside", "內側"], ["center", "中央"]];
+const XY_POS: readonly (readonly [string, Text])[] = [["top", "上方"], ["bottom", "下方"], ["left", "左側"], ["right", "右側"], ["inside", "內部"]];
 const CAT_POS: readonly (readonly [string, Text])[] = [["top", "上方"], ["inside", "內部"], ["insideTop", "內部上"], ["insideBottom", "內部下"]];
 
 export function labelSection({ op, sh }: Part): Section {
 	const ss = seriesOf(op);
+	const [places, usual] = sh.kind === "pie" ? [PIE_POS, "outside"] : sh.kind === "xy" ? [XY_POS, ss[0]?.type === "scatter" ? "inside" : "top"] : [CAT_POS, "top"];
 	const locked = ss.some((x) => isRec(x.label) && x.label.formatter !== undefined && x.label.formatter !== null);
 	const on = ss.some((x) => isRec(x.label) && !!x.label.show);
 	const each = (o: Rec, path: string, v: unknown): void => indexed(o).forEach(([, i]) => cvSet(o, `series.${String(i)}.${path}`, v));
 	const row: Item[] = [
 		checkF("顯示", on, (o, v) => {
 			indexed(o).forEach(([x, i]) => {
+				/* A number inside a point is hardly to be read, and that is where a scatter series puts it by itself. */
+				if (v && sh.kind === "xy" && !get(x, "label.position")) cvSet(o, `series.${String(i)}.label.position`, "top");
 				if (v) cvSet(o, `series.${String(i)}.label.show`, true);
 				else if (isRec(x.label)) Reflect.deleteProperty(x.label, "show");
 			});
@@ -66,7 +70,7 @@ export function labelSection({ op, sh }: Part): Section {
 	if (on && !locked) {
 		const l0 = get(op, "series.0.label");
 		row.push(
-			selectF(text(get(l0, "position")) || (sh.kind === "pie" ? "outside" : "top"), sh.kind === "pie" ? PIE_POS : CAT_POS, (o, v) => each(o, "label.position", v)),
+			selectF(text(get(l0, "position")) || usual, places, (o, v) => each(o, "label.position", v)),
 			numberF("字級", get(l0, "fontSize"), (o, v) => each(o, "label.fontSize", v), { min: 6, max: 36, placeholder: "12", unit: "px" }),
 			colorF("標籤顏色", hexOf(get(l0, "color"), "333333"), (o, h) => each(o, "label.color", `#${h}`)),
 		);
@@ -161,7 +165,7 @@ function catSeries({ op, kind, ctx }: Part): Item[][] {
 
 export function seriesSection(p: Part): Section {
 	if (p.sh.kind === "pie") return section("各項顏色", pieSeries(p));
-	if (p.sh.kind === "cat") return section("系列外觀", catSeries(p));
+	if (p.sh.kind !== "none") return section("系列外觀", catSeries(p));
 	return section("系列外觀", [], [{ cls: "lock", parts: [["🔒 {0}。標題、圖例等其餘設定仍可調整。", typeof p.sh.reason === "string" ? [p.sh.reason] : p.sh.reason]] }]);
 }
 
@@ -175,7 +179,7 @@ const NOTE_ON: Note = {
 
 export function layoutSection({ op, sh, ctx }: Part): Section {
 	const rows: Item[][] = [];
-	if (sh.kind === "cat") {
+	if (sh.kind === "cat" || sh.kind === "xy") {
 		rows.push([
 			hint("繪圖區留白"),
 			...([["left", "左"], ["right", "右"], ["top", "上"], ["bottom", "下"]] as const).map(([k, name]) => numberF(name, typeof get(op, `grid.${k}`) === "number" ? get(op, `grid.${k}`) : null, (o, v) => cvSet(o, `grid.${k}`, v), { min: 0, max: 300, placeholder: AUTO, unit: "px", width: 60 })),

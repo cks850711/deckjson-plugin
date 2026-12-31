@@ -5,8 +5,8 @@
  * Only the rows and columns in view are in the page: 500 rows of 10 series are 5,000 boxes otherwise. A cell keeps
  * its box while it stays in view, and the one used last always stays, so a draw never takes the focus or half a
  * number away. The sizes below are those of the stylesheet; nothing is measured, a draw follows each scroll. */
-import { tableOf, type ChartTable } from "../core/model/chart-table";
-import { cellText } from "../core/model/chart-table-edit";
+import { tableFor, tableOf, type ChartTable } from "../core/model/chart-table";
+import { cellText, isFixed } from "../core/model/chart-table-edit";
 import { chartTarget, formKey, optionOf, type CellAt, type ChartUi, type DataPage } from "./chart-state";
 import { tr } from "./chart-visual";
 import { h } from "./dom";
@@ -28,18 +28,18 @@ const MORE_COLS = 2;
 export function buildDataPage(ed: EditorInstance): DataPage {
 	const d = ed.doc;
 	const btn = (role: string, text: string): HTMLButtonElement => h(d, "button", { cls: "dje-json-btn", role, text: ed.t(text), attrs: { type: "button" } });
-	const tools = { rowAdd: btn("chart-row-add", "加列"), colAdd: btn("chart-col-add", "加欄"), rowDel: btn("chart-row-del", "刪列"), colDel: btn("chart-col-del", "刪欄") };
+	const tools = { rowAdd: btn("chart-row-add", "加列"), colAdd: btn("chart-col-add", "加欄"), rowDel: btn("chart-row-del", "刪列"), colDel: btn("chart-col-del", "刪欄"), apart: btn("chart-x-apart", "X 分開") };
 	const cols = h(d, "colgroup");
 	const head = h(d, "tr");
 	const body = h(d, "tbody");
 	const table = h(d, "table", { attrs: { "aria-label": ed.t("圖表的資料") } }, [cols, h(d, "thead", {}, [head]), body]);
 	const grid = h(d, "div", { cls: "dje-chart-grid", role: "chart-grid" }, [table]);
 	const hint = h(d, "div", { cls: "dje-chart-note", text: ed.t("可以貼上從 Excel 複製的範圍，從點選的那一格開始填。Enter 往下、Tab 往右，清空數字就是沒有資料。") });
-	const sheet = h(d, "div", { cls: "dje-chart-sheet" }, [h(d, "div", { cls: "dje-chart-tools" }, [tools.rowAdd, tools.colAdd, tools.rowDel, tools.colDel]), grid, hint]);
+	const sheet = h(d, "div", { cls: "dje-chart-sheet" }, [h(d, "div", { cls: "dje-chart-tools" }, [tools.rowAdd, tools.colAdd, tools.rowDel, tools.colDel, tools.apart]), grid, hint]);
 	const why = h(d, "p", { cls: "dje-chart-why", role: "chart-data-why", attrs: { hidden: "" } });
 	const toJson = h(d, "button", { cls: "dje-json-btn", role: "chart-data-json", text: ed.t("到「option JSON」分頁"), attrs: { type: "button", hidden: "" } });
 	const page = h(d, "div", { cls: "dje-chart-data", role: "chart-data", attrs: { hidden: "" } }, [sheet, why, toJson]);
-	const data: DataPage = { page, sheet, grid, table, cols, head, body, tools, why, toJson, rows: new Map(), cells: new Map(), port: null, at: null };
+	const data: DataPage = { page, sheet, grid, table, cols, head, body, tools, why, toJson, rows: new Map(), cells: new Map(), port: null, apart: null, ownX: false, at: null };
 	ed.listen(grid, "scroll", () => drawGrid(ed, data));
 	return data;
 }
@@ -64,13 +64,20 @@ function place(parent: HTMLElement, nodes: readonly HTMLElement[]): void {
 	}
 }
 
-const FIRST = { cat: "類別 {0}", items: "項目 {0}", radar: "指標 {0}", xy: "第 {0} 點的 X" } as const;
+const FIRST = { cat: "類別 {0}", items: "項目 {0}", radar: "指標 {0}", xy: "第 {0} 點的 X", pairs: "第 {0} 點的 X" } as const;
 
 const rowName = (ed: EditorInstance, t: ChartTable, r: number): string => ed.t(FIRST[t.kind], r);
-const colName = (ed: EditorInstance, t: ChartTable, c: number): string => ed.t(t.kind === "items" ? "數值" : "數列 {0}", c);
+/** The number of the series a column belongs to. */
+const seriesNo = (t: ChartTable, c: number): number => (t.isX ? Math.floor(c / 2) + 1 : c);
+
+function colName(ed: EditorInstance, t: ChartTable, c: number): string {
+	if (t.isX?.(c - 1)) return ed.t("系列 {0} 的 X", seriesNo(t, c));
+	return ed.t(t.kind === "items" ? "數值" : "數列 {0}", seriesNo(t, c));
+}
 
 function labelOf(ed: EditorInstance, t: ChartTable, r: number, c: number): string {
-	if (r === 0) return c === 0 ? ed.t("表格左上角，可以從這裡貼上整張表格") : ed.t("系列 {0} 的名稱", c);
+	if (r === 0) return c === 0 ? ed.t("表格左上角，可以從這裡貼上整張表格") : isFixed(t, r, c) ? colName(ed, t, c) : ed.t("系列 {0} 的名稱", seriesNo(t, c));
+	if (c > 0 && t.isX) return ed.t("{0}，{1}", ed.t("第 {0} 點", r), cellText(t, 0, c) || colName(ed, t, c));
 	return c === 0 ? rowName(ed, t, r) : ed.t("{0}，{1}", cellText(t, r, 0) || rowName(ed, t, r), cellText(t, 0, c) || colName(ed, t, c));
 }
 
@@ -81,15 +88,16 @@ function cellNode(ed: EditorInstance, data: DataPage, t: ChartTable, r: number, 
 	let box = data.cells.get(keyOf(r, c));
 	if (!box) {
 		box = h(d, "input", { cls: "dje-chart-cell", role: "chart-cell", attrs: { type: "text", autocomplete: "off", spellcheck: "false", "data-r": String(r), "data-c": String(c) } });
-		if (r + c === 0) box.readOnly = true;
 		const cell = r === 0 || c === 0 ? h(d, "th", { attrs: { scope: r === 0 ? "col" : "row" } }) : h(d, "td");
 		cell.appendChild(box);
 		data.cells.set(keyOf(r, c), box);
 	}
+	const fixed = isFixed(t, r, c);
+	if (box.readOnly !== fixed) box.readOnly = fixed;
 	showValue(ed, box, cellText(t, r, c));
 	const label = labelOf(ed, t, r, c);
 	if (box.getAttribute("aria-label") !== label) box.setAttribute("aria-label", label);
-	const empty = r + c === 0 ? "" : r === 0 ? colName(ed, t, c) : c === 0 ? rowName(ed, t, r) : "";
+	const empty = fixed ? (c > 0 || t.kind === "xy" || t.kind === "pairs" ? "X" : "") : r === 0 ? colName(ed, t, c) : c === 0 ? rowName(ed, t, r) : "";
 	if (box.placeholder !== empty) box.placeholder = empty;
 	return box.parentElement as HTMLElement;
 }
@@ -163,7 +171,10 @@ export function syncTools(ed: EditorInstance, data: DataPage): void {
 	const row = t.rows <= 1 ? "至少要留一列" : at?.r ? "" : "先點一格，再刪它那一列";
 	setTool(ed, tools.rowDel, row || "刪除點選的那一列", row === "");
 	const col = t.fixedCols ? "這種圖只有一欄數值" : t.cols <= 1 ? "至少要留一欄" : at?.c ? "" : "先點一格，再刪它那一欄";
-	setTool(ed, tools.colDel, col || "刪除點選的那一欄", col === "");
+	setTool(ed, tools.colDel, col || (t.isX ? "刪除點選的那個系列（X 和 Y 兩欄）" : "刪除點選的那一欄"), col === "");
+	tools.apart.hidden = t.kind !== "xy" && t.kind !== "pairs";
+	tools.apart.setAttribute("aria-pressed", String(t.kind === "pairs"));
+	setTool(ed, tools.apart, data.ownX ? "各系列的 X 不一樣，所以各有一欄 X" : t.kind === "pairs" ? "各系列的 X 相同，可以改回共用一欄 X" : "讓每個系列有自己的一欄 X", !data.ownX);
 }
 
 /** Draws the page again from the chart the window is for. A cell that has the focus and is gone (an added row was
@@ -173,10 +184,12 @@ export function drawData(ed: EditorInstance, ui: ChartUi): void {
 	const { data } = ui;
 	if (!el) return;
 	ui.key = formKey(el);
-	const found = tableOf(optionOf(el));
+	const found = tableFor(optionOf(el), data.apart === el.id);
 	const t = "table" in found ? found.table : null;
 	const had = data.grid.contains(ed.viewDoc.activeElement);
 	data.port = t;
+	data.ownX = t?.kind === "pairs" && "reason" in tableOf(optionOf(el));
+	if (t) data.apart = t.kind === "pairs" ? el.id : null;
 	if (!t) data.at = null;
 	else if (data.at && (data.at.r > t.rows || data.at.c > t.cols)) data.at = had ? { r: Math.min(data.at.r, t.rows), c: Math.min(data.at.c, t.cols) } : null;
 	data.sheet.hidden = !t;

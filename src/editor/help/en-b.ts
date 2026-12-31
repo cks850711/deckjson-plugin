@@ -72,7 +72,7 @@ export const HELP_EN_B = String.raw`      <h4 data-tab="Custom geometry">Custom 
       <details class="hAdv">
         <summary>Which charts have a data table</summary>
         <ul>
-          <li>Column, bar, line and area: one column for each series. Pie, doughnut, funnel and gauge: a name and a value. Radar: one row for each indicator. Scatter: X in the first column, when all series share the same X.</li>
+          <li>Column, bar, line and area: one column for each series. Pie, doughnut, funnel and gauge: a name and a value. Radar: one row for each indicator. Scatter: X in the first column and one column of Y for each series; when the series have different X values, or after “Separate X”, each series has its own X and Y columns.</li>
           <li>Maps, heat maps, candlesticks, trees and other charts with more than one number for each item have no table; the tab says why and leads you to the option JSON tab.</li>
           <li>Numbers can be written as 1,234 or full-width; 12% is stored as 12. What is not a number is not written, and a notice says so.</li>
         </ul>

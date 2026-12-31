@@ -26,7 +26,7 @@ export const axes = (sh: ChartShape): [string, string] => (sh.kind === "cat" ? [
 
 function askBeforePie(o: Rec, v: string): Text | null {
 	const now = chartShape(o);
-	if ((v !== "pie" && v !== "doughnut") || now.kind !== "cat" || now.ss.length < 2) return null;
+	if ((v !== "pie" && v !== "doughnut") || (now.kind !== "cat" && now.kind !== "xy") || now.ss.length < 2) return null;
 	const first = now.ss[0]?.name;
 	return ["圓餅圖只能畫一個系列。轉換後只保留第一個系列「{0}」，其餘 {1} 個會被移除。要繼續嗎？", first ? text(first) : ["數列 {0}", 1], now.ss.length - 1];
 }
@@ -88,6 +88,7 @@ export function titleSection({ op, sh }: Part): Section {
 		],
 	];
 	if (sh.kind === "cat") rows.push([...axisTitle(op, sh.catKey, "類別軸標題"), ...axisTitle(op, sh.valKey, "數值軸標題")]);
+	if (sh.kind === "xy") rows.push([...axisTitle(op, "xAxis", "X 軸標題"), ...axisTitle(op, "yAxis", "Y 軸標題")]);
 	return section("標題", rows);
 }
 
@@ -98,7 +99,7 @@ const both = (cat: string, val: string, path: string, v: unknown, o: Rec): void 
 /** Whether the axis part `sub` of a key is shown (only `show: false` hides it). */
 const shown = (op: Rec, key: string, sub: string): boolean => get(op, `${key}.${sub}.show`) !== false;
 
-function axisLineRow({ op }: Part, cat: string, val: string): Item[] {
+export function axisLineRow({ op }: Part, cat: string, val: string): Item[] {
 	return [
 		checkF("軸線", shown(op, cat, "axisLine") && shown(op, val, "axisLine"), (o, v) => both(cat, val, "axisLine.show", v ? undefined : false, o)),
 		colorF("軸線顏色", hexOf(get(op, `${cat}.axisLine.lineStyle.color`), "888888"), (o, h) => both(cat, val, "axisLine.lineStyle.color", `#${h}`, o)),
@@ -107,13 +108,14 @@ function axisLineRow({ op }: Part, cat: string, val: string): Item[] {
 	];
 }
 
-function axisLabelRow({ op }: Part, cat: string, val: string): Item[] {
+/** `names` are those of the two ticks and of the angle. */
+export function axisLabelItems({ op }: Part, cat: string, val: string, names: readonly [Text, Text, Text]): Item[] {
 	return [
-		checkF("類別軸標籤", shown(op, cat, "axisLabel"), (o, v) => cvSet(o, `${cat}.axisLabel.show`, v ? undefined : false)),
-		checkF("數值軸標籤", shown(op, val, "axisLabel"), (o, v) => cvSet(o, `${val}.axisLabel.show`, v ? undefined : false)),
+		checkF(names[0], shown(op, cat, "axisLabel"), (o, v) => cvSet(o, `${cat}.axisLabel.show`, v ? undefined : false)),
+		checkF(names[1], shown(op, val, "axisLabel"), (o, v) => cvSet(o, `${val}.axisLabel.show`, v ? undefined : false)),
 		numberF("字級", get(op, `${cat}.axisLabel.fontSize`), (o, v) => both(cat, val, "axisLabel.fontSize", v, o), { min: 6, max: 36, placeholder: "12", unit: "px" }),
 		colorF("軸標籤顏色", hexOf(get(op, `${cat}.axisLabel.color`), "666666"), (o, h) => both(cat, val, "axisLabel.color", `#${h}`, o)),
-		numberF("類別傾斜", get(op, `${cat}.axisLabel.rotate`), (o, v) => cvSet(o, `${cat}.axisLabel.rotate`, v), { min: -90, max: 90, placeholder: "0", unit: "°" }),
+		numberF(names[2], get(op, `${cat}.axisLabel.rotate`), (o, v) => cvSet(o, `${cat}.axisLabel.rotate`, v), { min: -90, max: 90, placeholder: "0", unit: "°" }),
 	];
 }
 
@@ -125,12 +127,12 @@ export function axisSection(p: Part): Section | null {
 	const num = (name: Text, key: string): Item => numberF(name, get(p.op, `${val}.${key}`), (o, v) => cvSet(o, `${val}.${key}`, v), { placeholder: AUTO, width: 72 });
 	return section("座標軸", [
 		axisLineRow(p, cat, val),
-		axisLabelRow(p, cat, val),
+		axisLabelItems(p, cat, val, ["類別軸標籤", "數值軸標籤", "類別傾斜"]),
 		[num("數值軸最小", "min"), num("最大", "max"), num("刻度間隔", "interval"), checkF("數值軸反轉", !!get(p.op, `${val}.inverse`), (o, v) => cvSet(o, `${val}.inverse`, v || undefined))],
 	]);
 }
 
-const LINE_TYPES: readonly (readonly [string, Text])[] = [["solid", "實線"], ["dashed", "虛線"], ["dotted", "點線"]];
+export const LINE_TYPES: readonly (readonly [string, Text])[] = [["solid", "實線"], ["dashed", "虛線"], ["dotted", "點線"]];
 
 export function gridSection({ op, sh }: Part): Section | null {
 	if (sh.kind !== "cat") return null;

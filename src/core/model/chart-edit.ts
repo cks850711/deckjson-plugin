@@ -3,6 +3,7 @@
  * tooltip, a colour map) stays exactly as it was. Free of the DOM; chart-form.ts describes the
  * controls and uses these. */
 import { seriesList } from "./chart";
+import { catToXy, isXyChart, xyToCat } from "./chart-xy";
 import { isObj, isRec, own, setOwn, text, type Rec } from "./util";
 
 /** A text of the window as its Chinese source with `{0}` places and what fills them; the editor
@@ -11,13 +12,14 @@ export type Arg = string | number | Text;
 export type Text = string | readonly [string, ...Arg[]];
 
 /** The kinds the panel can turn a chart into. */
-export type ChartKind = "bar" | "barH" | "line" | "area" | "pie" | "doughnut";
+export type ChartKind = "bar" | "barH" | "line" | "area" | "pie" | "doughnut" | "scatter";
 
-/** What of an option the panel can edit: category charts (bars, lines, areas) and one pie; anything
+/** What of an option the panel can edit: category charts (bars, lines, areas), one pie and scatter charts; anything
  *  else leaves the data to the JSON page and gives the reason. */
 export type ChartShape =
 	| { kind: "none"; reason: Text }
 	| { kind: "pie"; ss: Rec[] }
+	| { kind: "xy"; ss: Rec[] }
 	| { kind: "cat"; ss: Rec[]; catKey: "xAxis" | "yAxis"; valKey: "xAxis" | "yAxis" };
 
 export const CHART_KINDS: readonly (readonly [ChartKind, string])[] = [
@@ -27,6 +29,7 @@ export const CHART_KINDS: readonly (readonly [ChartKind, string])[] = [
 	["area", "區域圖"],
 	["pie", "圓餅圖"],
 	["doughnut", "環圈圖"],
+	["scatter", "散布圖"],
 ];
 
 /** Writes `val` at a dotted path ("series.0.itemStyle.color"), making the objects on the way (a list
@@ -54,8 +57,10 @@ export function chartShape(op: Rec): ChartShape {
 	if (ss.every((s) => s.type === "bar" || s.type === "line")) {
 		const xCat = isCatAxis(op.xAxis);
 		if (xCat || isCatAxis(op.yAxis)) return { kind: "cat", ss, catKey: xCat ? "xAxis" : "yAxis", valKey: xCat ? "yAxis" : "xAxis" };
+		if (isXyChart(op, ss)) return { kind: "xy", ss };
 		return { kind: "none", reason: "找不到類別軸（xAxis.data 或 yAxis.data）" };
 	}
+	if (isXyChart(op, ss)) return { kind: "xy", ss };
 	return { kind: "none", reason: ["{0} 的資料結構面板未涵蓋，請用 JSON 編輯", ss.map((s) => String(s.type)).join(" / ")] };
 }
 
@@ -63,6 +68,7 @@ export function chartKind(_op: Rec, sh: ChartShape): ChartKind | null {
 	const s0 = sh.kind === "none" ? undefined : sh.ss[0];
 	if (!s0) return null;
 	if (sh.kind === "pie") return Array.isArray(s0.radius) && parseFloat(String(s0.radius[0])) > 0 ? "doughnut" : "pie";
+	if (sh.kind === "xy") return "scatter";
 	if (sh.kind !== "cat") return null;
 	if (s0.type === "bar") return sh.catKey === "yAxis" ? "barH" : "bar";
 	return sh.ss.some((s) => s.areaStyle) ? "area" : "line";
@@ -107,11 +113,16 @@ function fromPie(op: Rec, sh: Extract<ChartShape, { kind: "pie" }>, itemName: (n
 
 /** Turns the chart into `kind`. Within a family (bar and horizontal bar, bar line and area, pie and
  *  doughnut) the data stays as it is; between a category chart and a pie it changes shape, which loses
- *  nothing but every series after the first. `itemName(n)` names a slice that has no name. A chart the
+ *  nothing but every series after the first. From and to a scatter chart, see chart-xy.ts. `itemName(n)` names a slice that has no name. A chart the
  *  panel does not cover is left alone. */
 export function setChartKind(op: Rec, kind: ChartKind, itemName: (n: number) => string): void {
 	let sh = chartShape(op);
 	const toPieKind = kind === "pie" || kind === "doughnut";
+	if (sh.kind === "xy" && kind !== "scatter") {
+		if (toPieKind) op.series = sh.ss.slice(0, 1);
+		xyToCat(op, seriesList(op.series).filter(isRec));
+		sh = chartShape(op);
+	}
 	if (sh.kind === "cat" && toPieKind) {
 		toPie(op, sh);
 		sh = chartShape(op);
@@ -119,6 +130,12 @@ export function setChartKind(op: Rec, kind: ChartKind, itemName: (n: number) => 
 		fromPie(op, sh, itemName);
 		sh = chartShape(op);
 	}
+	if (sh.kind === "cat" && kind === "scatter") catToXy(op, sh.ss, sh.catKey);
+	else applyKind(op, sh, kind);
+}
+
+/** What is left to do once the data has the shape the kind needs. */
+function applyKind(op: Rec, sh: ChartShape, kind: ChartKind): void {
 	if (sh.kind === "pie") {
 		const s0 = sh.ss[0] as Rec;
 		if (kind === "doughnut") {

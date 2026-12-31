@@ -8,6 +8,7 @@ Draft of the next version.
 - “Slide sorter”, under the slide list, shows all slides at once as larger thumbnails. Drag a slide to change the order; double-click one or press Enter to open it, press Esc to go back.
 - In the shape editor, points can be dragged out of the dashed frame, for example to pull one tip of a star higher. When you press OK the shape grows to fit, and the points you didn't drag stay where they are on the slide.
 - With several elements selected, the right panel can set the opacity of all of them at once, and has “Duplicate” and “Delete” buttons. A duplicated group is now a new group of its own, also with Cmd/Ctrl+D; before, the copies joined the original group.
+- “Edit chart” can make scatter charts. Type or paste the points in the Data tab: X in the first column and one column of Y for each series, or an X and a Y column for each series when their X values differ. Set the shape, size and color of the points, join them with straight or smoothed lines, and set the range of both axes. Points joined by a line look the same in an editable PowerPoint chart; without a line the points there are still circles of one size, and the right panel says so.
 
 **Improved**
 
@@ -35,6 +36,7 @@ Draft of the next version.
 - 縮圖欄下方的「光桌」把全部頁面用大縮圖攤開。拖曳就能改順序，雙擊或按 Enter 打開那一頁，按 Esc 離開。
 - 在圖形編輯器裡，點可以拖到虛線框外面，例如把星星的一角拉高。按「確定」後形狀跟著變大，沒拖的點在投影片上的位置不變。
 - 選多個元素時，右欄可以一次調整全部的不透明度，也有「複製一份」和「刪除」按鈕。複製群組會得到另一個新群組，按 Cmd/Ctrl+D 也一樣；以前複製品會混進原本的群組。
+- 「編輯圖表」可以做散布圖。在「資料」分頁輸入或貼上各點：第一欄是 X，其他欄是各系列的 Y；各系列的 X 不同時，每個系列各有 X、Y 兩欄。可以改點的形狀、大小、顏色，用直線或平滑線連起來，也可以設兩條軸的範圍。有連線的散布圖匯出成可編輯的 PowerPoint 圖表後和投影片一樣；沒有連線的，點在 PowerPoint 裡仍是同樣大小的圓點，右欄會提醒。
 
 **改進**
 

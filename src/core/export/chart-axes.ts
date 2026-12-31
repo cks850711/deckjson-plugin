@@ -10,6 +10,7 @@ import type { Report } from "./chart-losses";
 import type { PieText } from "./chart-pie";
 import type { SeriesPoints } from "./chart-points";
 import type { RowSpan } from "./chart-scatter";
+import type { ScatterLook } from "./chart-scatter-look";
 import { patchTurned, type TurnedAxes } from "./chart-turned";
 
 /** What a value axis of the native chart gets from the axis (or axes) of the option. */
@@ -98,6 +99,8 @@ export interface ChartExtras {
 	readonly pieTexts?: readonly (PieText | null)[];
 	/** Only for scatter charts: the rows of each series, null when all series share theirs. */
 	readonly rows?: readonly RowSpan[] | null;
+	/** Only for scatter charts: the points and the line of each series. */
+	readonly looks?: readonly ScatterLook[];
 }
 
 /** The chart part with the extras written into its axes. */

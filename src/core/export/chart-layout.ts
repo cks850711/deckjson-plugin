@@ -100,7 +100,8 @@ function legendSize(f: Free, side: Side, input: LayoutInput): { w: number; h: nu
 	const pie = input.type === "pie" || input.type === "doughnut";
 	const names = (pie ? (input.data[0]?.labels ?? []) : (input.type === "scatter" ? input.data.slice(1) : input.data).map((d) => d.name)).map(text);
 	// The key of a line is a piece of the line, the others are a small square
-	const key = size * (input.type === "line" ? 3.5 : 2);
+	const joined = input.type === "scatter" && seriesList(rec(input.option).series).some((s) => rec(s).type === "line");
+	const key = size * (input.type === "line" || joined ? 3.5 : 2);
 	const widest = Math.max(...names.map((n) => widthOf(n, size))) + key;
 	const row = size * 1.5;
 	if (side === "l" || side === "r") {

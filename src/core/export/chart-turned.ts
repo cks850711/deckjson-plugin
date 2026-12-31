@@ -5,7 +5,11 @@
  * and the line too, except that an axis goes to the 0 of a value axis that has one. So once an axis is turned, the place
  * of both is written out.
  *
- * Charts without a turned axis are not touched here: for them the export library writes the places. */
+ * Of the charts without a turned axis only scatter charts get here (X26): with values below 0 the line of an axis goes to
+ * the 0 of the other one, and in the native chart the labels would go with it, into the middle of the points. For all
+ * others the export library writes the places. */
+import { scatterPoint, seriesList } from "../model/chart";
+import { settingNumber } from "../model/option-number";
 import { isObj, type Rec } from "../model/util";
 import { axisRanges } from "./chart-steps";
 import type { Opts } from "./runs";
@@ -62,15 +66,37 @@ function acrossCategories(far: boolean, other: Rec): AxisStand {
 	return edge.crosses === "max" ? edge : { ...edge, crosses: "autoZero" };
 }
 
-/** The places of both axes, or null when none is turned. `catKey` is the axis the native chart has first. */
+/** Whether the places of the axes are those of the canvas, whichever side they are at. */
+export const isPlaced = (op: Rec, type: unknown): boolean => isTurned(op) || (type === "scatter" && !Array.isArray(op.xAxis) && !Array.isArray(op.yAxis));
+
+/** Whether the canvas may have a scatter chart's 0 somewhere else than at the left and the bottom. Asked first, because
+ *  the ranges have to be asked from ECharts. */
+function mayMove(op: Rec): boolean {
+	const given = ["min", "max", "scale", "boundaryGap", "position", "axisLine"];
+	if ([op.xAxis, op.yAxis].some((ax) => given.some((k) => rec(ax)[k] !== undefined) || !["value", undefined].includes(rec(ax).type as string))) return true;
+	const data = seriesList(op.series).flatMap((s) => (Array.isArray(rec(s).data) ? (rec(s).data as unknown[]) : []));
+	return data.some((d) => scatterPoint(d).some((v) => v !== null && v < 0));
+}
+
+/** The option with the ends of its axes as the native chart gets them: ECharts reads no number in "14px". */
+function withEnds(op: Rec): Rec {
+	const fix = (ax: Rec): Rec => ({ ...ax, ...Object.fromEntries(["min", "max"].filter((k) => settingNumber(ax[k]) !== undefined).map((k) => [k, settingNumber(ax[k])])) });
+	return { ...op, xAxis: fix(rec(op.xAxis)), yAxis: fix(rec(op.yAxis)) };
+}
+
+/** Where the export library puts an axis: at the 0 of the other one, which is at the left or the bottom. */
+const isUsual = (at: AxisStand): boolean => at.labels === "low" && at.crosses === "autoZero" && at.line === 0;
+
+/** The places of both axes, or null when they need not be written. `catKey` is the axis the native chart has first. */
 export function turnedAxes(op: Rec, catKey: Key, type: string): TurnedAxes | null {
-	if (!isTurned(op)) return null;
+	if (!isPlaced(op, type) || (!isTurned(op) && !mayMove(op))) return null;
 	const valKey = catKey === "xAxis" ? "yAxis" : "xAxis";
 	const [cat, value] = [rec(op[catKey]), rec(op[valKey])];
-	const ranges = axisRanges(op);
+	const ranges = axisRanges(isTurned(op) ? op : withEnds(op));
 	const first = acrossValues(cat, isFar(catKey, cat), value, ranges?.[valKey] ?? null, type === "bar" || type === "area");
 	const far = isFar(valKey, value);
-	return [first, type === "scatter" ? acrossValues(value, far, cat, ranges?.[catKey] ?? null, false) : acrossCategories(far, cat)];
+	const both: TurnedAxes = [first, type === "scatter" ? acrossValues(value, far, cat, ranges?.[catKey] ?? null, false) : acrossCategories(far, cat)];
+	return !isTurned(op) && both.every(isUsual) ? null : both;
 }
 
 /** Whether the canvas shows the line of the category axis where the native chart cannot have it. */

@@ -3,6 +3,7 @@
  * editor draws it; the window's keys, the tests and the language check read it. */
 import { chartKind, chartShape } from "./chart-edit";
 import type { ChartForm, ChartFormCtx } from "./chart-form-base";
+import { joinItems, xyAxisSection, xyGridSection, xySeriesSection } from "./chart-form-xy";
 import { labelSection, layoutSection, legendSection, seriesSection } from "./chart-form-rest";
 import { axisSection, gridSection, kindSection, titleSection, type Part } from "./chart-form-top";
 import type { Rec } from "./util";
@@ -12,6 +13,9 @@ export * from "./chart-form-base";
 export function buildChartForm(op: Rec, ctx: ChartFormCtx): ChartForm {
 	const sh = chartShape(op);
 	const p: Part = { op, sh, kind: chartKind(op, sh), ctx };
-	const all = [kindSection(p), titleSection(p), axisSection(p), gridSection(p), legendSection(p), labelSection(p), seriesSection(p), layoutSection(p)];
+	const xy = sh.kind === "xy";
+	const kind = kindSection(p);
+	if (xy) kind.rows[0]?.push(...joinItems(op));
+	const all = [kind, titleSection(p), xy ? xyAxisSection(p) : axisSection(p), xy ? xyGridSection(p) : gridSection(p), legendSection(p), labelSection(p), xy ? xySeriesSection(p) : seriesSection(p), layoutSection(p)];
 	return { sections: all.filter((s) => s !== null) };
 }

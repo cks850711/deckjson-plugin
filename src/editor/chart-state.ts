@@ -28,12 +28,17 @@ export interface DataPage {
 	cols: HTMLElement;
 	head: HTMLElement;
 	body: HTMLElement;
-	tools: Record<"rowAdd" | "colAdd" | "rowDel" | "colDel", HTMLButtonElement>;
+	tools: Record<"rowAdd" | "colAdd" | "rowDel" | "colDel" | "apart", HTMLButtonElement>;
 	/** The rows and the cells that are in the page now, by number and by "row,column". */
 	rows: Map<number, HTMLElement>;
 	cells: Map<string, HTMLInputElement>;
 	/** The chart's data as drawn last; null when it does not fit a table. */
 	port: ChartTable | null;
+	/** The scatter chart (by element id) whose series each have a column of X values, also while those are all the same:
+	 *  the columns must not come and go with the numbers typed into them. */
+	apart: string | null;
+	/** Whether those X values differ now, so that one column cannot hold them. */
+	ownX: boolean;
 	/** The cell used last: rows and columns come and go beside it. */
 	at: CellAt | null;
 }

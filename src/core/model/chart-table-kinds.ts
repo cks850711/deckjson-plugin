@@ -9,13 +9,15 @@ import { addToLegend, dropFromLegend, renameInLegend, shiftSeriesIndex } from ".
 import { arr, cloneJson, isRec, text, type Rec } from "./util";
 
 export interface ChartTable {
-	readonly kind: "cat" | "items" | "radar" | "xy";
+	readonly kind: "cat" | "items" | "radar" | "xy" | "pairs";
 	readonly rows: number;
 	readonly cols: number;
 	/** The first column holds numbers, not names. */
 	readonly numericFirst: boolean;
 	/** There is one column of values and there can be no other. */
 	readonly fixedCols: boolean;
+	/** Whether column `c` holds the X of the series whose values are in the next one; such a column has no name. */
+	isX?(c: number): boolean;
 	first(r: number): unknown;
 	setFirst(r: number, to: string | number | null): void;
 	name(c: number): string;
@@ -31,7 +33,7 @@ export interface ChartTable {
 }
 
 /** The list under `key`, made when there is none. */
-function listAt(o: Rec, key: string): unknown[] {
+export function listAt(o: Rec, key: string): unknown[] {
 	if (!Array.isArray(o[key])) o[key] = [];
 	return o[key] as unknown[];
 }
@@ -79,7 +81,7 @@ function another(last: unknown, name: string): Rec {
 }
 
 /** Steps on the series that are the columns, the same for categories and for points. */
-function seriesCols(op: Rec, ss: Rec[]): { name: (c: number) => string; setName: (c: number, name: string) => void; put: (at: number, name: string, data: unknown[]) => void; dropCol: (at: number) => void } {
+export function seriesCols(op: Rec, ss: Rec[]): { name: (c: number) => string; setName: (c: number, name: string) => void; put: (at: number, name: string, data: unknown[]) => void; dropCol: (at: number) => void } {
 	const name = (c: number): string => text(ss[c]?.name);
 	return {
 		name,

@@ -8,7 +8,7 @@ const kindOf = (op: Rec): string | null => chartKind(op, chartShape(op));
 const first = (op: Rec): Rec => (op.series as Rec[])[0] as Rec;
 
 describe("the kinds the panel offers", () => {
-	it("S3b-mut C02 the six kinds are offered in this order with their names", () => {
+	it("S3b-mut C02 the seven kinds are offered in this order with their names", () => {
 		expect(CHART_KINDS).toEqual([
 			["bar", "直條圖"],
 			["barH", "橫條圖"],
@@ -16,6 +16,7 @@ describe("the kinds the panel offers", () => {
 			["area", "區域圖"],
 			["pie", "圓餅圖"],
 			["doughnut", "環圈圖"],
+			["scatter", "散布圖"],
 		]);
 	});
 });

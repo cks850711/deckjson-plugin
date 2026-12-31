@@ -4,6 +4,7 @@
  * exports as native. Reasons and dropped settings are codes; the UI words for them belong to the
  * language packs. */
 import { seriesList } from "../model/chart";
+import { isNativeXy, looksWritten } from "../model/chart-xy";
 import { axisStep, dataNumber, degrees, fontPoints, lineWidth, PT_PER_PX, settingNumber, TEXT_PT, TITLE_PT } from "../model/option-number";
 import { isObj, own, str, type Rec } from "../model/util";
 import { valueAxisExtras, type AxisExtras, type ChartExtras } from "./chart-axes";
@@ -18,6 +19,7 @@ import { sliceColors, seriesColors } from "./chart-palette";
 import { holeSize } from "./chart-pie-room";
 import { areaLine, linePoints } from "./chart-points";
 import { scatterRows } from "./chart-scatter";
+import { scatterLooks } from "./chart-scatter-look";
 import { canvasStep, type Plotted } from "./chart-steps";
 import { barsTurned, lineMoved, orientation, turnedAxes, type TurnedAxes } from "./chart-turned";
 import { blanksAs, isBlank } from "./chart-values";
@@ -78,6 +80,9 @@ function gridLine(ax: Rec, on: boolean): Opts {
 
 const LABEL_POS: Readonly<Record<string, string>> = { top: "t", inside: "ctr", insideTop: "inEnd", insideBottom: "inBase", outside: "outEnd", center: "ctr" };
 type PlaceOf = (position: unknown) => string | undefined;
+/** The label of a point can stand at each of its sides; one inside a bar has no counterpart there. */
+const POINT_POS: Readonly<Record<string, string>> = { top: "t", bottom: "b", left: "l", right: "r", inside: "ctr", insideTop: "ctr", insideBottom: "ctr" };
+const placeAt = (ss: readonly Rec[]): PlaceOf => (p) => own(POINT_POS, p ?? (ss[0]?.type === "line" ? "top" : looksWritten(ss) ? "inside" : undefined));
 const SWAPPED: Readonly<Record<string, string>> = { insideTop: "insideBottom", insideBottom: "insideTop" };
 /** The place of a label for a position of the option. Stacked bars may not have theirs outside: [MS-OI29500] on
  *  dLblPos allows ctr, inEnd and inBase there, and the library lets outEnd through. Bars that hang down have their end
@@ -170,21 +175,23 @@ function scatterChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, dr
 	if (ys.every((y) => y.every(isBlank))) return { ok: false, reason: "scatterData" };
 	const axes = [valueAxis(op, "xAxis", drop, { values: [x] }), valueAxis(op, "yAxis", drop, { values: ys })] as const;
 	const turned = turnedAxes(op, "xAxis", "scatter");
+	const joined = ss.map((s) => s.type === "line");
+	const blanks = blanksAs("line", ss.filter((_s, i) => joined[i]), ys.filter((_y, i) => joined[i]), reporter(drop));
 	return {
 		ok: true,
 		drop,
 		lineSeries: null,
-		extras: { axes, turned, labels: ss.map((s) => seriesLabels(s, nvHex)), rows: spans },
+		extras: { axes, turned, labels: ss.map((s) => seriesLabels(s, nvHex)), rows: spans, ...(looksWritten(ss) ? { looks: scatterLooks(op, ss, nvHex) } : {}) },
 		type: "scatter",
 		data: [{ name: "X", values: x }, ...ss.map((s, i) => ({ name: s.name || labels.series(i + 1), values: ys[i] ?? [] }))],
-		opts: { ...common, ...scatterAxisOpts(rec(op.xAxis), rec(op.yAxis), axes) },
+		opts: { ...common, ...scatterAxisOpts(rec(op.xAxis), rec(op.yAxis), axes), ...(blanks ? { displayBlanksAs: blanks } : {}) },
 	};
 }
 
 /** Both axes of a scatter chart are value axes; the library calls the x axis the category axis here too. */
 function scatterAxisOpts(x: Rec, y: Rec, [xExtra, yExtra]: readonly [AxisExtras, AxisExtras]): Opts {
 	return {
-		// No line from point to point
+		// No line from point to point: a series that has one gets it later (chart-scatter-look.ts)
 		lineSize: 0,
 		catGridLine: gridLine(x, true),
 		valGridLine: gridLine(y, true),
@@ -226,14 +233,15 @@ export function nativeMap(option: unknown, labels: ExportLabels, size?: ChartSiz
 	if (!s0) return { ok: false, reason: "noSeries" };
 	const bad = all.find((s) => own(UNSUPPORTED, s.type));
 	if (bad) return { ok: false, reason: "unsupported", seriesType: String(bad.type) };
-	if (all.some((s) => s.type !== s0.type)) return { ok: false, reason: "mixedTypes" };
-	const { op, ss, lost } = s0.type === "bar" || s0.type === "line" ? fitCategories(option, all) : { op: option, ss: all, lost: false };
-	const placeOf = placeIn(s0.type === "bar" && ss.some((s) => s.stack), isCat(op.xAxis) && barsTurned(op, s0.type, false));
+	const xy = isNativeXy(option, all);
+	if (!xy && all.some((s) => s.type !== s0.type)) return { ok: false, reason: "mixedTypes" };
+	const { op, ss, lost } = !xy && (s0.type === "bar" || s0.type === "line") ? fitCategories(option, all) : { op: option, ss: all, lost: false };
+	const placeOf = xy ? placeAt(ss) : placeIn(s0.type === "bar" && ss.some((s) => s.stack), isCat(op.xAxis) && barsTurned(op, s0.type, false));
 	const drop = lostSettings(op, ss, nvHex, placeOf);
 	if (lost) drop.push("extraData");
 	const common = commonOpts(op, ss, placeOf);
 	if (s0.type === "pie") return pieChart(op, ss, common, labels, drop, size);
-	if (s0.type === "scatter") return scatterChart(op, ss, common, labels, drop);
+	if (xy) return scatterChart(op, ss, common, labels, drop);
 	return categoryChart(op, ss, common, labels, drop);
 }
 
