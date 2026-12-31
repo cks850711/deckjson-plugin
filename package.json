@@ -1,6 +1,6 @@
 {
   "name": "deckjson",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Obsidian plugin: edit .deck slide files in place.",
   "license": "GPL-3.0-or-later",
   "private": true,
