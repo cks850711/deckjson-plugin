@@ -18,7 +18,7 @@ export type LossCode =
 	| "lineStack" | "lineType" | "step" | "areaLine" | "areaMixed" | "areaGap" | "connectNulls" | "secondAxis" | "axisList" | "axisHidden"
 	| "axisPosition" | "axisLineEdge" | "axisType" | "axisFormatter" | "minorTick" | "minorGrid" | "minorGridInterval" | "hiddenValueLabels" | "titlePosition"
 	| "subtitle" | "legendPosition" | "textSize" | "graphic" | "dataset" | "extraData" | "dataZoom" | "emphasis" | "tooltip"
-	| "radarArea" | "radarCircle" | "radarHole" | "radarNames" | "radarNumbers" | "radarPoints" | "radarRange";
+	| "bubbleCut" | "radarArea" | "radarCircle" | "radarHole" | "radarNames" | "radarNumbers" | "radarPoints" | "radarRange";
 
 export type Report = (code: LossCode) => void;
 type Hex = (c: unknown) => string | null;

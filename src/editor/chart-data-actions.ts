@@ -3,6 +3,7 @@
  *
  * What is typed in a cell is written when the cell is left; typed-field.ts sees to it that saving, undo or a press
  * elsewhere does not lose it. */
+import { fitBubbleRoom } from "../core/export/chart-bubble-room";
 import { addCol, addRow, cellText, CHART_PASTE_MAX_ROWS, dropCol, dropRow, pasteGrid, setCell } from "../core/model/chart-table-edit";
 import { tableFor, type ChartTable } from "../core/model/chart-table";
 import { PASTE_TABLE_MAX_CHARS } from "../core/model/paste-table";
@@ -33,6 +34,8 @@ function edit(ed: EditorInstance, ui: ChartUi, change: (t: ChartTable) => boolea
 	const before = ed.snapshot();
 	const t = tableNow(ed, ui);
 	if (!t || !change(t)) return false;
+	const el = chartTarget(ed, ui);
+	if (el) fitBubbleRoom(optionOf(el), el);
 	ed.commitUndo(before);
 	void ed.render();
 	return true;

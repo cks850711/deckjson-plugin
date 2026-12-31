@@ -56,6 +56,7 @@ const WORDS: Readonly<Record<LossCode, string>> = {
 	dataZoom: "縮放資料範圍的控制列",
 	emphasis: "滑鼠移到圖上時的提示與變化",
 	tooltip: "滑鼠移到圖上時的提示與變化",
+	bubbleCut: "泡泡圖超出繪圖區的圓（超出的部分會被切掉）",
 	radarArea: "雷達圖各圈的底色",
 	radarCircle: "圓形的雷達外形（會變成多邊形）",
 	radarHole: "雷達圖中間的空心",

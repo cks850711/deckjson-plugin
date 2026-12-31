@@ -70,6 +70,41 @@ export function largestPx(op: Rec, ss: readonly Rec[]): number | null {
 	return points.every((p) => (p.size > 0 ? Math.abs(p.px - diameter(p.size, top, px)) <= ROUNDED_PX : !p.bare || p.px === 0)) ? px : null;
 }
 
+/** Where the circles are, in the numbers of the axes, and their diameters in px. */
+export const circlesOf = (ss: readonly Rec[]): { x: number; y: number; px: number }[] =>
+	ss.flatMap((s) => arr(s.data).flatMap((d) => {
+		const [x, y] = valuesOf(d).map(dataNumber);
+		return typeof x === "number" && typeof y === "number" && shownSize(d) > 0 ? [{ x, y, px: pxOf(d, s) }] : [];
+	}));
+
+/* The room at the ends of the axes that keeps whole circles in the plot area. An axis nobody has set a range for gets
+ * it, as in PowerPoint, through the boundaryGap of ECharts. How much depends on the size of the chart, so
+ * chart-bubble-room.ts works it out; here an axis is only marked with `bubbleRoom`, which is also what was given to it
+ * last: a boundaryGap that somebody has changed since is theirs. */
+
+const AXES = ["xAxis", "yAxis"] as const;
+
+/** The axes that are marked, and whose boundaryGap is still the one given to them. */
+export const roomAxes = (op: Rec): Rec[] =>
+	AXES.map((k) => op[k]).filter(isRec).filter((ax) => Array.isArray(ax.bubbleRoom) ? JSON.stringify(ax.bubbleRoom) === JSON.stringify(ax.boundaryGap) : ax.bubbleRoom === true && ax.boundaryGap === undefined);
+
+/** Whether the axis finds its ends by itself. */
+export const isFree = (ax: Rec): boolean => ax.type === "value" && [ax.min, ax.max].every((v) => v === undefined || v === null);
+
+/** Marks the axes of a new bubble chart that get the room. */
+export function askRoom(op: Rec): void {
+	for (const k of AXES) {
+		const ax = op[k];
+		if (isRec(ax) && isFree(ax) && ax.boundaryGap === undefined) ax.bubbleRoom = true;
+	}
+}
+
+/** Takes the room and the marks away again. */
+export function dropRoom(op: Rec): void {
+	for (const ax of roomAxes(op)) without(ax, ["boundaryGap"]);
+	for (const k of AXES) if (isRec(op[k])) without(op[k], ["bubbleRoom"]);
+}
+
 /** Gives every point the diameter of its size; the largest one gets `px`. A point without a bubble is no symbol at all,
  *  so that its label goes too. */
 export function setLargest(ss: readonly Rec[], px: number): void {

@@ -49,6 +49,7 @@ export const EN_CHARTLOSS: LanguagePack = {
 	"比類別多出來的資料": "Data beyond the last category",
 	"縮放資料範圍的控制列": "Zoom control for the data",
 	"滑鼠移到圖上時的提示與變化": "What shows when the pointer is over the chart",
+	"泡泡圖超出繪圖區的圓（超出的部分會被切掉）": "Bubbles that reach out of the plot area (that part is cut off)",
 	"雷達圖各圈的底色": "Shading of the rings of a radar chart",
 	"圓形的雷達外形（會變成多邊形）": "Round shape of a radar chart (it becomes a polygon)",
 	"雷達圖中間的空心": "Hole in the middle of a radar chart",

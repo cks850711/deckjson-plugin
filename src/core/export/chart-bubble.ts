@@ -1,8 +1,8 @@
-/* Native bubble charts (X27). PowerPoint works out the circles by itself: the largest number of the chart gets a quarter
- * of the shorter side of the plot area, times c:bubbleScale, and the areas of the others are in proportion. So the
- * scale is worked out here from the diameter on the canvas and the plot area that is written. That area and the ends of
- * the axes are those of the canvas, else the circles would not be at their places. A size that is empty, 0 or below 0
- * has no circle on either side. The export library leaves out the scale and the look of single circles. */
+/* Native bubble charts (X27). PowerPoint works out the circles by itself, from c:bubbleScale and the size of the chart
+ * (chart-bubble-size.ts), and the areas are in proportion to the numbers. So the scale is worked out from the diameter on
+ * the canvas. The plot area and the ends of the axes are those of the canvas, else the circles would not be at their
+ * places. A size that is empty, 0 or below 0 has no circle on either side; a circle that reaches out of the plot area is
+ * cut off there and not on the canvas. The export library leaves out the scale and the look of single circles. */
 import { isBubbles, isUndrawn, largestPx } from "../model/chart-bubble";
 import { dataNumber } from "../model/option-number";
 import { scalarOf } from "../model/chart-number";
@@ -16,13 +16,6 @@ import { canvasPlot, type CanvasPlot } from "./chart-steps";
 
 type Hex = (c: unknown) => string | null;
 const rec = (v: unknown): Rec => (isObj(v) ? v : {});
-
-/** The part of the shorter side of the plot area the largest circle has at a scale of 100. */
-const QUARTER = 0.25;
-/** The smallest one a new chart gets, however small it is. */
-const LEAST_PX = 4;
-/** The scales the format has; 0 would be no circle at all. */
-const [LEAST, MOST] = [1, 300];
 
 export interface Bubbles {
 	/** The diameter of the largest circle on the canvas in px. */
@@ -42,19 +35,6 @@ export function bubblesOf(op: Rec, ss: readonly Rec[], size: { readonly w: numbe
 	const most = isBubbles(ss) ? largestPx(op, ss) : null;
 	const plot = most === null ? null : canvasPlot(op, size);
 	return most === null || !plot ? null : { most, plot };
-}
-
-/** The diameter PowerPoint gives the largest circle of a new chart of this size; undefined when the canvas is not known. */
-export function usualLargest(op: Rec, size: { readonly w: number; readonly h: number }): number | undefined {
-	const area = canvasPlot(op, size)?.area;
-	return area && Math.max(LEAST_PX, Math.round(QUARTER * Math.min(area.w * size.w, area.h * size.h)));
-}
-
-/** The scale at which PowerPoint draws the largest circle `most` px wide, in a plot area of this size. */
-export function bubbleScale(most: number, w: number, h: number, lost: Report): number {
-	const scale = Math.round((100 * most) / (QUARTER * Math.min(w, h)));
-	if (scale < LEAST || scale > MOST) lost("symbolSize");
-	return Math.max(LEAST, Math.min(MOST, scale));
 }
 
 /** The sizes of each series, as long as the columns of the sheet. A point without a place has none there: it would

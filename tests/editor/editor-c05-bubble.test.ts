@@ -40,11 +40,33 @@ describe("C05 the chart window with a bubble chart", () => {
 		expect(JSON.stringify(optionOf(h, "b"))).toBe(before);
 	});
 
-	it("C05 the largest bubble of a new chart is a quarter of the shorter side of its plot area, as in PowerPoint", async () => {
+	it("C05 the largest bubble of a new chart is as large as PowerPoint makes it at a scale of 100", async () => {
 		const h = await openDeck([{ ...plot("b", "scatter", [[1, 2]]), w: 600, h: 330 }]);
 		await openChart(h, "b");
 		await kind(h, "bubble");
-		expect(circles(h, "b")).toEqual([[50]]);
+		expect(circles(h, "b")).toEqual([[73]]);
+	});
+
+	it("X27 the axes leave room for whole circles, also after numbers change; with an end set by hand a cut circle is on the list", async () => {
+		const h = await openDeck([{ ...plot("b", "scatter", [[1, 10], [2, 20], [3, 30]]), native: true }]);
+		await openChart(h, "b");
+		await kind(h, "bubble");
+		const losses = (): string[] => Array.from(h.root.querySelectorAll('[data-role="chart-loss"]')).map((n) => n.textContent ?? "");
+		const x = (): Rec => optionOf(h, "b").xAxis as Rec;
+		const room = JSON.stringify(x().boundaryGap);
+		expect([x().boundaryGap, losses()]).toEqual([[expect.stringMatching(/^\d+%$/), expect.stringMatching(/^\d+%$/)], []]);
+		await tab(h, "data");
+		await put(h, 3, 0, "3000");
+		expect(losses()).toEqual([]);
+		await put(h, 3, 0, "3");
+		expect(JSON.stringify(x().boundaryGap)).toBe(room);
+		await tab(h, "vis");
+		const most = Array.from(h.root.querySelectorAll<HTMLInputElement>('[data-role="chart-field"]')).filter((n) => n.dataset.key?.includes("最大"))[0];
+		if (!most) throw new Error("no field for the end of the X axis");
+		most.value = "3";
+		most.dispatchEvent(new Event("change", { bubbles: true }));
+		await settle(h);
+		expect([x().max, x().boundaryGap, losses()]).toEqual([3, undefined, ["泡泡圖超出繪圖區的圓（超出的部分會被切掉）"]]);
 	});
 
 	it("C05 three columns for each series; the ones for X and the size say what they are", async () => {

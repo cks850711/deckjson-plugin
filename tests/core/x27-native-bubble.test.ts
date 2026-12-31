@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 import { exportLabelsFor } from "../../src/core/export/labels";
 import { nativeMap } from "../../src/core/export/native-chart";
 import { nativeChartOk } from "../../src/core/model/chart";
-import { setLargest } from "../../src/core/model/chart-bubble";
+import { fitBubbleRoom } from "../../src/core/export/chart-bubble-room";
+import { askRoom, setLargest } from "../../src/core/model/chart-bubble";
 import { chart, deckOf, exportZip, page, type Rec } from "./export-zip-helpers";
 
 const [W, H] = [410, 290];
@@ -34,11 +35,18 @@ const dropped = (option: Rec): string[] => {
 };
 
 const num = { type: "value" };
-/** A chart as the window makes it, with a largest circle of `px`. */
+/** A chart with a largest circle of `px`, without the room the window gives its axes. */
 function bubbles(lists: unknown[][], px = 40, more: Rec = {}): Rec {
 	const series = lists.map((data, i): Rec => ({ type: "scatter", name: `S${String(i + 1)}`, data: (JSON.parse(JSON.stringify(data)) as unknown[]) }));
 	setLargest(series, px);
 	return { xAxis: { ...num }, yAxis: { ...num }, series, ...more };
+}
+/** A chart as the window makes it. */
+function roomy(...args: Parameters<typeof bubbles>): Rec {
+	const op = bubbles(...args);
+	askRoom(op);
+	fitBubbleRoom(op, { w: W, h: H });
+	return op;
 }
 const first = (op: Rec): Rec => (op.series as Rec[])[0] as Rec;
 const THREE = [[1, 10, 100], [2, 20, 25], [3, 30, 4]];
@@ -55,14 +63,15 @@ interface Drawn {
 	/** In px; null for none. */
 	d: number | null;
 }
-/** What PowerPoint draws: the largest bubble at a scale of 100 is a quarter of the shorter side of the plot area, the areas of the others are in
- *  proportion, and a size that is not above 0 is not drawn. The places come from the ends of the axes. */
+/** What PowerPoint draws: the largest bubble as measured there (x27-bubble-size.test.ts; axis labels of 9 pt), the areas
+ *  of the others in proportion, and a size that is not above 0 is not drawn. The places come from the ends of the axes. */
 function inPowerPoint(doc: Document, w = W, h = H): Drawn[][] {
 	const box = kid(all(doc, "c:plotArea")[0], "c:layout", "c:manualLayout");
 	expect(val(box, "c:layoutTarget")).toBe("inner");
 	const [l, t, pw, ph] = ["c:x", "c:y", "c:w", "c:h"].map((k) => Number(val(box, k)));
 	const plot = { x: (l ?? 0) * w, y: (t ?? 0) * h, w: (pw ?? 0) * w, h: (ph ?? 0) * h };
 	const scale = Number(val(all(doc, "c:bubbleChart")[0], "c:bubbleScale")) / 100;
+	const largest = ((Math.min(w, h) * 0.75 - 10.4) * 3 * scale) / (10 + 3 * scale) / 0.75;
 	const [xa, ya] = all(doc, "c:valAx").map((a) => [Number(val(a, "c:scaling", "c:min")), Number(val(a, "c:scaling", "c:max"))] as const);
 	const ss = all(doc, "c:ser").map((s) => ({ x: range(s, "c:xVal").points, y: range(s, "c:yVal").points, size: range(s, "c:bubbleSize").points }));
 	const top = Math.max(...ss.flatMap((s) => Object.values(s.size)));
@@ -70,7 +79,7 @@ function inPowerPoint(doc: Document, w = W, h = H): Drawn[][] {
 	return ss.map((s) => Object.keys(s.y).map((i) => ({
 		x: plot.x + at(s.x[i], xa) * plot.w,
 		y: plot.y + (1 - at(s.y[i], ya)) * plot.h,
-		d: (s.size[i] ?? 1) > 0 ? 0.25 * Math.min(plot.w, plot.h) * scale * Math.sqrt((s.size[i] ?? 1) / top) : null,
+		d: (s.size[i] ?? 1) > 0 ? largest * Math.sqrt((s.size[i] ?? 1) / top) : null,
 	})));
 }
 const onCanvas = (op: Rec): (number | null)[][] => (op.series as Rec[]).map((s) => (s.data as Rec[]).map((d) => (d.symbol === "none" ? null : (d.symbolSize as number))));
@@ -199,12 +208,12 @@ describe("X27 the circles are those of the canvas", () => {
 	it("X27 larger than the format can say: as large as it goes, and that is on the list", async () => {
 		const op = bubbles([THREE], 250);
 		expect(val(all((await files(op)).doc, "c:bubbleChart")[0], "c:bubbleScale")).toBe("300");
-		expect(dropped(op)).toEqual(["symbolSize"]);
-		expect(dropped(bubbles([THREE], 100))).toEqual([]);
+		expect(dropped(op)).toEqual(["bubbleCut", "symbolSize"]);
+		expect(dropped(roomy([THREE], 100))).toEqual([]);
 	});
 
 	it("X27 colors, how solid, and borders, of a series and of a single point", async () => {
-		const op = bubbles([[[1, 2, 3], { value: [2, 3, 4], itemStyle: { color: "#FF0000", opacity: 1 } }], [[5, 6, 7]]]);
+		const op = roomy([[[1, 2, 3], { value: [2, 3, 4], itemStyle: { color: "#FF0000", opacity: 1 } }], [[5, 6, 7]]]);
 		Object.assign((op.series as Rec[])[1] as Rec, { itemStyle: { color: "#112233", opacity: 0.5, borderColor: "#445566", borderWidth: 2 } });
 		const { doc } = await files(op);
 		const look = (el: Element | undefined): unknown[] => {
@@ -218,7 +227,7 @@ describe("X27 the circles are those of the canvas", () => {
 	});
 
 	it("X27 labels show Y in the middle of the circle, and none where there is no circle", async () => {
-		const op = bubbles([[[1, 2, 3], [2, 3, -4]]]);
+		const op = roomy([[[1, 2, 3], [2, 3, -4]]]);
 		first(op).label = { show: true, fontSize: 16 };
 		const { doc } = await files(op);
 		const labels = kid(all(doc, "c:ser")[0], "c:dLbls");
@@ -284,13 +293,13 @@ describe("X27 circles that do not follow a size", () => {
 	});
 
 	it("X27 bubbles in a form the format does not have are circles, and that is on the list", () => {
-		const op = bubbles([THREE]);
+		const op = roomy([THREE]);
 		first(op).symbol = "diamond";
 		expect([kindOf(op), dropped(op)]).toEqual(["bubble", ["symbolShape"]]);
 	});
 
 	it("X27 a color the format does not have is on the list, also that of one point", () => {
-		const op = bubbles([[[1, 1, 1], { value: [2, 2, 2], itemStyle: { color: { type: "radial", colorStops: [] } } }]]);
+		const op = roomy([[[1, 1, 1], { value: [2, 2, 2], itemStyle: { color: { type: "radial", colorStops: [] } } }]]);
 		expect(dropped(op)).toEqual(["gradient"]);
 	});
 

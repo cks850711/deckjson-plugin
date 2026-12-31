@@ -3,7 +3,7 @@
  * tooltip, a colour map) stays exactly as it was. Free of the DOM; chart-form.ts describes the
  * controls and uses these. */
 import { seriesList } from "./chart";
-import { isBubbles, toBubbles, toPoints } from "./chart-bubble";
+import { askRoom, dropRoom, isBubbles, toBubbles, toPoints } from "./chart-bubble";
 import { catToRadar, radarParts, radarToCat } from "./chart-radar";
 import { catToXy, isXyChart, xyToCat } from "./chart-xy";
 import { isObj, isRec, own, setOwn, text, type Rec } from "./util";
@@ -135,7 +135,10 @@ export function setChartKind(op: Rec, kind: ChartKind, itemName: (n: number) => 
 		radarToCat(op, radar);
 		sh = chartShape(op);
 	}
-	if (now === "bubble" && sh.kind === "xy") toPoints(op, sh.ss);
+	if (now === "bubble" && sh.kind === "xy") {
+		dropRoom(op);
+		toPoints(op, sh.ss);
+	}
 	const toPieKind = kind === "pie" || kind === "doughnut";
 	const points = kind === "scatter" || kind === "bubble";
 	if (sh.kind === "xy" && !points) {
@@ -153,7 +156,10 @@ export function setChartKind(op: Rec, kind: ChartKind, itemName: (n: number) => 
 	if (sh.kind === "cat" && points) catToXy(op, sh.ss, sh.catKey);
 	else if (sh.kind === "cat" && kind === "radar") catToRadar(op, sh.ss, sh.catKey);
 	else applyKind(op, sh, kind);
-	if (kind === "bubble" && sh.kind !== "none") toBubbles(seriesList(op.series).filter(isRec), bubble?.(op));
+	if (kind === "bubble" && sh.kind !== "none") {
+		toBubbles(seriesList(op.series).filter(isRec), bubble?.(op));
+		askRoom(op);
+	}
 }
 
 /** What is left to do once the data has the shape the kind needs. */

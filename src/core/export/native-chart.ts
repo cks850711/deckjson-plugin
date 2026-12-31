@@ -9,7 +9,9 @@ import { axisStep, dataNumber, degrees, fontPoints, lineWidth, PT_PER_PX, settin
 import { isObj, own, str, type Rec } from "../model/util";
 import { valueAxisExtras, type AxisExtras, type ChartExtras } from "./chart-axes";
 import { fitCategories, isCat } from "./chart-beyond";
-import { bubbleLooks, bubbleScale, bubblesOf, labelled, lostOfBubbles, sizeColumns, type Bubbles } from "./chart-bubble";
+import { bubbleLooks, bubblesOf, labelled, lostOfBubbles, sizeColumns, type Bubbles } from "./chart-bubble";
+import { isCutOff } from "./chart-bubble-room";
+import { bubbleScale } from "./chart-bubble-size";
 import { areaFill, barFill, pieFill } from "./chart-fills";
 import { chartFontOpts } from "./chart-fonts";
 import { seriesLabels } from "./chart-labels";
@@ -210,7 +212,8 @@ function bubbleChart(op: Rec, ss: Rec[], { most, plot }: Bubbles, labels: Export
 	const data = [{ name: "X", values: x }, ...ss.map((s, i) => ({ name: s.name || labels.series(i + 1), values: ys[i] ?? [], sizes: sizes[i] ?? [] }))];
 	const opts = { ...commonOpts(op, ss, placeOnBubble), ...scatterAxisOpts(xAxis, yAxis, axes), dataLabelFormatCode: "General" };
 	const layout = chartLayout({ w, h, option: op, type: "bubble", data, opts, turned, area: plot.area });
-	const bubbles = { scale: bubbleScale(most, layout.plot.w * w, layout.plot.h * h, reporter(drop)), looks: bubbleLooks(op, ss, nvHex) };
+	if (isCutOff(ss, { w: layout.plot.w * w, h: layout.plot.h * h }, plot)) drop.push("bubbleCut");
+	const bubbles = { scale: bubbleScale(op, most, { w, h }, reporter(drop)), looks: bubbleLooks(op, ss, nvHex) };
 	const extras = { axes, turned, labels: labelled(ss).map((s) => seriesLabels(s, nvHex)), rows: spans, bubbles, layout };
 	return { ok: true, drop, lineSeries: null, extras, type: "bubble", data, opts };
 }

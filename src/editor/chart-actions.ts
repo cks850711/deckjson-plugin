@@ -3,6 +3,7 @@
  * drawn again, and the page is drawn again after a tick, a list or a colour (typed text and numbers
  * leave it as it is, as in the reference: a field that only appears after a title is typed shows up at
  * the next draw). */
+import { fitBubbleRoom } from "../core/export/chart-bubble-room";
 import type { Field } from "../core/model/chart-form";
 import { isRec, type Rec } from "../core/model/util";
 import type { EditorInstance } from "./instance";
@@ -41,6 +42,7 @@ export function applyWrite(ed: EditorInstance, ui: ChartUi, write: (op: Rec) => 
 	ed.commitUndo();
 	if (!isRec(el.option)) el.option = {};
 	write(optionOf(el));
+	fitBubbleRoom(optionOf(el), el);
 	void ed.render();
 	if (again) drawVisual(ed, ui);
 	else ui.key = formKey(el);
