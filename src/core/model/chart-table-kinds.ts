@@ -5,6 +5,7 @@
  * empty points only where a later one has to be reached. Rows and columns count from 0 here, without
  * the names. chart-table.ts decides which charts get here. */
 import { readNumber, scalarOf } from "./chart-number";
+import { isBeyond, waitingOf } from "./chart-radar";
 import { addToLegend, dropFromLegend, renameInLegend, shiftSeriesIndex } from "./chart-refs";
 import { arr, cloneJson, isRec, text, type Rec } from "./util";
 
@@ -25,6 +26,8 @@ export interface ChartTable {
 	/** Whether the point of a cell has no bubble because of its size, and how many of them there are. */
 	isOff?(r: number, c: number): boolean;
 	readonly undrawn?: number;
+	/** How many numbers of a radar chart lie beyond the ends of their spokes; isOff() is true for those. */
+	readonly beyond?: number;
 	/** Whether the circles of a bubble chart follow the sizes (chart-bubble.ts). */
 	readonly follows?: boolean;
 	/** To be called after the last of the steps that belong together. */
@@ -85,7 +88,7 @@ function uncolour(o: Rec): void {
  *  points or lines belongs to the data of the other one. */
 function another(last: unknown, name: string): Rec {
 	const o: Rec = isRec(last) ? cloneJson(last) : {};
-	for (const key of ["id", "data", "value", "markLine", "markPoint", "markArea"]) Reflect.deleteProperty(o, key);
+	for (const key of ["id", "data", "value", "markLine", "markPoint", "markArea", "catPoints"]) Reflect.deleteProperty(o, key);
 	uncolour(o);
 	o.name = name;
 	return o;
@@ -208,6 +211,24 @@ export function itemTable(op: Rec, s: Rec): ChartTable {
 /** The list of values of one shape of a radar chart, which may be written as nothing but that list. */
 const spokes = (shape: unknown): unknown[] => arr(isRec(shape) ? shape.value : shape);
 
+/** Adding and deleting a spoke, with its value in each shape and what waits there for a chart of another kind. */
+const spokeRows = (marks: Rec[], shapes: unknown[]): Pick<ChartTable, "addRow" | "dropRow"> => ({
+	addRow(at) {
+		/* The new spoke gets the scale of the one before it: without one ECharts makes it up from the values. */
+		const last = marks[at - 1] ?? marks[at];
+		marks.splice(at, 0, { name: "", ...(last?.max !== undefined ? { max: last.max } : {}), ...(last?.min !== undefined ? { min: last.min } : {}) });
+		for (const x of shapes) {
+			open(spokes(x), at, null);
+			fill(spokes(x), marks.length, null);
+			open(waitingOf(x) ?? [], at, null);
+		}
+	},
+	dropRow(at) {
+		marks.splice(at, 1);
+		for (const x of shapes) for (const list of [spokes(x), waitingOf(x)]) list?.splice(at, 1);
+	},
+});
+
 export function radarTable(op: Rec, s: Rec, radar: Rec): ChartTable {
 	const marks = listAt(radar, "indicator") as Rec[];
 	const shapes = listAt(s, "data");
@@ -215,8 +236,14 @@ export function radarTable(op: Rec, s: Rec, radar: Rec): ChartTable {
 	const key = (mark: Rec | undefined): string => (mark && mark.name === undefined && mark.text !== undefined ? "text" : "name");
 	const nameOf = (c: number): string => (isRec(shapes[c]) ? text(shapes[c].name) : "");
 	const used = (name: string): boolean => shapes.some((_x, c) => nameOf(c) === name);
+	const isOff = (r: number, c: number): boolean => isBeyond(marks[r], spokes(shapes[c])[r]);
+	const rows = spokeRows(marks, shapes);
 	return {
 		kind: "radar",
+		isOff,
+		get beyond() {
+			return shapes.reduce<number>((n, _x, c) => n + marks.filter((_m, r) => isOff(r, c)).length, 0);
+		},
 		numericFirst: false,
 		fixedCols: false,
 		get rows() {
@@ -244,17 +271,8 @@ export function radarTable(op: Rec, s: Rec, radar: Rec): ChartTable {
 			fill(list, r, null);
 			list[r] = n;
 		},
-		addRow(at) {
-			/* The new spoke gets the scale of the one before it: without one ECharts makes it up from the values. */
-			const last = marks[at - 1] ?? marks[at];
-			marks.splice(at, 0, { name: "", ...(last?.max !== undefined ? { max: last.max } : {}), ...(last?.min !== undefined ? { min: last.min } : {}) });
-			for (const x of shapes) open(spokes(x), at, null);
-			for (const x of shapes) fill(spokes(x), marks.length, null);
-		},
-		dropRow(at) {
-			marks.splice(at, 1);
-			for (const x of shapes) spokes(x).splice(at, 1);
-		},
+		addRow: rows.addRow,
+		dropRow: rows.dropRow,
 		addCol(at, name) {
 			const shape = another(shapes[at - 1] ?? shapes[0], name);
 			shape.value = marks.map(() => null);

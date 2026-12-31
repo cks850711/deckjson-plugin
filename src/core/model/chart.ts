@@ -1,6 +1,7 @@
 /* Chart data checks. The chart option is an ECharts option and is handed to ECharts unchanged,
  * except for the repairs below. Map registration with ECharts belongs to drawing; here only the
  * data is checked. */
+import { radarRefusal } from "./chart-radar";
 import { isNativeXy } from "./chart-xy";
 import { dataNumber } from "./option-number";
 import { hasOwn, isObj, isRec, own, setOwn, str, type Rec } from "./util";
@@ -182,6 +183,7 @@ export function nativeChartOk(op: unknown): boolean {
 	// Scatter series among series with lines from point to point: one kind of chart in PowerPoint
 	if (isNativeXy(op, ss)) return ss.some(hasScatterPoint);
 	if (ss.some((s) => s.type !== t0)) return false;
+	if (t0 === "radar") return radarRefusal(op, ss) === null;
 	if (t0 === "pie") return truthyLength(s0.data || []);
 	if (!isCategoryAxis(op.xAxis) && !isCategoryAxis(op.yAxis)) return false;
 	return t0 === "bar" || t0 === "line";

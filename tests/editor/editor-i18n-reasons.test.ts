@@ -24,7 +24,7 @@ describe("I02 why a chart cannot be exported as a native chart", () => {
 		noAxis: { xAxis: val, yAxis: val, series: [{ type: "bar", data: [1, 2] }] },
 		gauge: { series: [{ type: "gauge", data: [{ value: 40 }] }] },
 		mixed: { xAxis: cat, yAxis: val, series: [{ type: "bar", data: [1, 2] }, { type: "scatter", data: [1, 2] }] },
-		radar: { radar: { indicator: [{ name: "a", max: 5 }] }, series: [{ type: "radar", data: [{ value: [1] }] }] },
+		heatmap: { xAxis: cat, yAxis: cat, series: [{ type: "heatmap", data: [[0, 0, 5]] }] },
 	};
 	const deck = (): Rec => ({
 		format: "deckjson",
@@ -78,7 +78,7 @@ describe("I02 why a chart cannot be exported as a native chart", () => {
 			click(role(h.root, "chart-close"));
 		}
 		/* A reason is shown for every chart whose data the panel cannot edit, and each is its own sentence. */
-		expect(Array.from(reasons.keys()).sort()).toEqual(["gauge", "mixed", "none", "noAxis", "radar", "twoPies"].sort());
+		expect(Array.from(reasons.keys()).sort()).toEqual(["gauge", "heatmap", "mixed", "none", "noAxis", "twoPies"].sort());
 		expect(new Set(reasons.values()).size).toBeGreaterThan(3);
 		expect(reasons.get("none")).toMatch(/series/);
 		expect(reasons.get("gauge")).toContain("gauge");

@@ -10,6 +10,7 @@ import type { ChartLayout } from "./chart-layout";
 import type { Report } from "./chart-losses";
 import type { PieText } from "./chart-pie";
 import type { SeriesPoints } from "./chart-points";
+import type { RadarLooks } from "./chart-radar";
 import type { RowSpan } from "./chart-scatter";
 import type { ScatterLook } from "./chart-scatter-look";
 import { patchTurned, type TurnedAxes } from "./chart-turned";
@@ -104,6 +105,8 @@ export interface ChartExtras {
 	readonly looks?: readonly ScatterLook[];
 	/** Only for bubble charts: their scale and the look of each series. */
 	readonly bubbles?: BubbleLooks;
+	/** Only for radar charts: the look of each shape. */
+	readonly radar?: RadarLooks;
 }
 
 /** The chart part with the extras written into its axes. */

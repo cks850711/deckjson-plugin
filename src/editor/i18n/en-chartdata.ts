@@ -44,6 +44,7 @@ export const EN_CHART_DATA: LanguagePack = {
 	"這種圖只有一欄數值，多出的 {0} 欄沒有貼上": "This kind of chart has only one column of values; columns not pasted: {0}",
 	"這張圖的資料放不進表格：{0}。請到「option JSON」分頁改。": "The data of this chart does not fit a table: {0}. Change it on the “option JSON” tab.",
 	"到「option JSON」分頁": "Go to the “option JSON” tab",
+	"有 {0} 個數字超出最大值或最小值（框起來的格子），會畫到雷達外面。到「視覺編輯」改最大值。": "{0} numbers are beyond the maximum or minimum (the framed cells) and are drawn outside the radar. Change the maximum under “Visual edit”.",
 	/* Why a chart has no table */
 	"這張圖還沒有系列": "the chart has no series yet",
 	"設定分成好幾份（時間軸，或依大小切換）": "its settings come in several parts (a timeline, or one for each size)",

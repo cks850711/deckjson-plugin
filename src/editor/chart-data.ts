@@ -183,10 +183,11 @@ export function syncTools(ed: EditorInstance, data: DataPage): void {
 	setTool(ed, tools.apart, data.ownX ? "各系列的 X 不一樣，所以各有一欄 X" : t.kind === "pairs" ? "各系列的 X 相同，可以改回共用一欄 X" : "讓每個系列有自己的一欄 X", !data.ownX);
 }
 
-/** Says which numbers of a bubble chart the canvas does not show. */
+/** Says which numbers of a bubble chart the canvas does not show, and which ones of a radar chart it shows outside. */
 function drawNote(ed: EditorInstance, { note }: DataPage, t: ChartTable): void {
 	const lines = [
 		...(t.undrawn ? [ed.t("有 {0} 顆泡泡沒有畫出來：大小要大於 0（框起來的格子）。", t.undrawn)] : []),
+		...(t.beyond ? [ed.t("有 {0} 個數字超出最大值或最小值（框起來的格子），會畫到雷達外面。到「視覺編輯」改最大值。", t.beyond)] : []),
 		...(t.follows === false ? [ed.t("圓的大小是手寫的，改這裡的大小不會變；到「視覺編輯」設定泡泡大小就會跟著。")] : []),
 	];
 	note.hidden = !lines.length;

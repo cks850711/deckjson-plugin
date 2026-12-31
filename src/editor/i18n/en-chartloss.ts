@@ -49,4 +49,11 @@ export const EN_CHARTLOSS: LanguagePack = {
 	"比類別多出來的資料": "Data beyond the last category",
 	"縮放資料範圍的控制列": "Zoom control for the data",
 	"滑鼠移到圖上時的提示與變化": "What shows when the pointer is over the chart",
+	"雷達圖各圈的底色": "Shading of the rings of a radar chart",
+	"圓形的雷達外形（會變成多邊形）": "Round shape of a radar chart (it becomes a polygon)",
+	"雷達圖中間的空心": "Hole in the middle of a radar chart",
+	"雷達圖各項目名稱自己的顏色": "Colors of single names in a radar chart",
+	"雷達圖每條軸上的數字（只留正上方那條）": "Numbers on every axis of a radar chart (only the ones straight up stay)",
+	"填色雷達圖的資料點": "Points of a filled radar chart",
+	"雷達圖超出範圍的數值與空白資料的位置": "Place of missing values and values out of range in a radar chart",
 };

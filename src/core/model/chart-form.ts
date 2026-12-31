@@ -4,6 +4,7 @@
 import { chartKind, chartShape } from "./chart-edit";
 import type { ChartForm, ChartFormCtx } from "./chart-form-base";
 import { bubbleItems, bubbleSeriesSection } from "./chart-form-bubble";
+import { radarAxisSection, radarGridSection, radarSeriesSection } from "./chart-form-radar";
 import { joinItems, xyAxisSection, xyGridSection, xySeriesSection } from "./chart-form-xy";
 import { labelSection, layoutSection, legendSection, seriesSection } from "./chart-form-rest";
 import { axisSection, gridSection, kindSection, titleSection, type Part } from "./chart-form-top";
@@ -18,7 +19,10 @@ export function buildChartForm(op: Rec, ctx: ChartFormCtx): ChartForm {
 	const kind = kindSection(p);
 	const bubble = p.kind === "bubble";
 	if (xy) kind.rows[0]?.push(...(bubble ? bubbleItems(p) : joinItems(op)));
-	const look = bubble ? bubbleSeriesSection : xy ? xySeriesSection : seriesSection;
-	const all = [kind, titleSection(p), xy ? xyAxisSection(p) : axisSection(p), xy ? xyGridSection(p) : gridSection(p), legendSection(p), labelSection(p), look(p), layoutSection(p)];
+	const radar = sh.kind === "radar";
+	const axis = radar ? radarAxisSection : xy ? xyAxisSection : axisSection;
+	const grid = radar ? radarGridSection : xy ? xyGridSection : gridSection;
+	const look = radar ? radarSeriesSection : bubble ? bubbleSeriesSection : xy ? xySeriesSection : seriesSection;
+	const all = [kind, titleSection(p), axis(p), grid(p), legendSection(p), labelSection(p), look(p), layoutSection(p)];
 	return { sections: all.filter((s) => s !== null) };
 }

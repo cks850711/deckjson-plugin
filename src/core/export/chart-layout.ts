@@ -105,7 +105,7 @@ function legendSize(f: Free, side: Side, input: LayoutInput): { w: number; h: nu
 	const joined = input.type === "scatter" ? seriesList(rec(input.option).series).map(rec).filter((s) => s.type === "line") : [];
 	// LibreOffice draws that of a dashed line twice as long, and leaves out the last name when there is no room for it
 	const dashed = joined.some((s) => ![undefined, "solid"].includes(rec(s.lineStyle).type as string | undefined));
-	const key = size * (dashed ? 7 : input.type === "line" || joined.length ? 3.5 : 2);
+	const key = size * (dashed ? 7 : input.type === "line" || (input.type === "radar" && input.opts.radarStyle !== "filled") || joined.length ? 3.5 : 2);
 	const widest = Math.max(...names.map((n) => widthOf(n, size))) + key;
 	const row = size * 1.5;
 	if (side === "l" || side === "r") {
@@ -217,6 +217,22 @@ function innerPlot(f: Free, area: Place, outer: Box, room: LabelRoom): Box {
 	return { x: l, y: t, w: Math.max(W * 0.05, r - l), h: Math.max(H * 0.05, b - t) };
 }
 
+/** The square around the outer ring of a radar chart: the one of the canvas, moved and made smaller only as far as the
+ *  title and the legend need. The names of the spokes stand around it. */
+function radarPlot(f: Free, { opts, data }: LayoutInput, area: Place): Place {
+	const { W, H } = f;
+	const size = opts.catAxisLabelPos === "none" ? 0 : px(opts.catAxisLabelFontSize);
+	const names = (data[0]?.labels ?? []).map(text);
+	// The first name is above the ring, the others are beside it: half of them right, half of them left
+	const [high, wide] = [size * LINE * 1.5, size ? Math.min(W * MOST.nameWide, Math.max(0, ...names.map((n) => widthOf(n, size)))) : 0];
+	const [taken, beside] = [f.t > 0 || f.b < H, f.l > 0 || f.r < W];
+	const [w, h] = [area.w * W, area.h * H];
+	const most = Math.min(taken ? f.b - f.t - 2 * high : h, beside ? f.r - f.l - 2 * wide : w);
+	const side = Math.max(Math.min(W, H) * 0.05, Math.min(w, most));
+	const at = (from: number, length: number, lo: number, hi: number, moved: boolean): number => (moved ? clamp(from + (length - side) / 2, lo, hi - side) : from + (length - side) / 2);
+	return { x: at(area.x * W, w, f.l + wide, f.r - wide, beside) / W, y: at(area.y * H, h, f.t + high, f.b - high, taken) / H, w: side / W, h: side / H };
+}
+
 /** Moves a name that is over the axis labels out by the empty edge of its box, which may lie over what is next to it. */
 function clearOfLabels(p: { x: number; y: number }, n: AxisName, inner: Box, room: LabelRoom): void {
 	const out = (over: number, inset: number): number => clamp(over, 0, inset);
@@ -233,6 +249,7 @@ export function chartLayout(input: LayoutInput): ChartLayout {
 	const op = rec(input.option);
 	const flat = opts.barDir === "bar";
 	const pie = type === "pie" || type === "doughnut";
+	const radar = type === "radar";
 	const [xAx, yAx] = [rec(op.xAxis), rec(op.yAxis)];
 	// Only bars can lie down in a native chart: a line over a category axis on the left comes out upright
 	const [catAx, valAx] = type !== "scatter" && type !== "bubble" && yAx.type === "category" && xAx.type !== "category" ? [yAx, xAx] : [xAx, yAx];
@@ -241,15 +258,15 @@ export function chartLayout(input: LayoutInput): ChartLayout {
 	const sides = [catSide ?? NEAR, valSide ?? NEAR] as const;
 	const [low, upright] = flat ? [sides[1], sides[0]] : sides;
 	const f: Free = { W, H, l: 0, t: 0, r: W, b: H, top: [] };
-	const names = pie
+	const names = pie || radar
 		? []
 		: [axisName(f, catAx, 0, flat, sides[0], px(opts.catAxisTitleFontSize)), axisName(f, valAx, 1, !flat, sides[1], px(opts.valAxisTitleFontSize))].filter((n) => n !== null);
-	if (type !== "pie" && !opts.showLegend && !names.length) return { plot: g, outer: false, legend: null, names: [null, null] };
+	if (type !== "pie" && !radar && !opts.showLegend && !names.length) return { plot: g, outer: false, legend: null, names: [null, null] };
 	takeTitle(f, opts);
 	const box = takeLegend(f, input);
 	const share = (b: Box): Place => ({ x: b.x / W, y: b.y / H, w: b.w / W, h: b.h / H });
 	const legend = box && share(box);
-	if (pie) return { plot: piePlot(f, input, g), outer: false, legend, names: [null, null] };
+	if (pie || radar) return { plot: radar ? radarPlot(f, input, g) : piePlot(f, input, g), outer: false, legend, names: [null, null] };
 
 	const room = labelRoom(input, below, beside, flat, low, upright);
 	const at = takeNames(f, names, g.x * W, g.w * W, g.y * H - room.t);

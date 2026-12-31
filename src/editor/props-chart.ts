@@ -2,8 +2,10 @@
  * native chart" tick (a flag on the same element, so the option is untouched and switching loses
  * nothing), a note on what the export will be and the settings a native chart loses (X20). The tick is
  * off and disabled for a chart that cannot be exported natively. */
-import { nativeChartOk } from "../core/model/chart";
+import { nativeChartOk, seriesList } from "../core/model/chart";
+import { radarRefusal, type RadarRefusal } from "../core/model/chart-radar";
 import type { ChartElement } from "../core/model/types";
+import { isObj, own } from "../core/model/util";
 import { lossList } from "./chart-losses";
 import { openChart } from "./chart-modal";
 import type { EditorInstance } from "./instance";
@@ -13,8 +15,20 @@ import { button, checkField, row, unit, type Builder } from "./props-widgets";
 
 const asChart = (el: { type: unknown }): ChartElement => el as ChartElement;
 
+/** What keeps a radar chart from being a native one, and what to do about it. */
+const RADAR_NOTES: Readonly<Partial<Record<RadarRefusal, string>>> = {
+	radarScale: "這張圖走 PNG，因為 PowerPoint 的雷達圖全部項目只能共用一組最大值和最小值，這張圖各項目不同或沒有設定。到「編輯圖表」的「視覺編輯」設定全部共用的最大值，就能匯出為原生圖表。",
+	radarAngle: "這張圖走 PNG，因為 PowerPoint 的雷達圖一定有一個項目在正上方，這張圖轉了別的角度。",
+	radarOther: "這張圖走 PNG，因為 PowerPoint 的雷達圖只能有一個雷達、一組資料，這張圖不是這樣。",
+};
+const radarReason = (option: unknown): RadarRefusal | null => {
+	if (!isObj(option)) return null;
+	const ss = seriesList(option.series).filter(isObj);
+	return ss.length && ss.every((s) => s.type === "radar") ? radarRefusal(option, ss) : null;
+};
+
 function noteText(ed: EditorInstance, el: ChartElement): string {
-	if (!nativeChartOk(el.option)) return ed.t("這張圖走 PNG，因為面板無法把它對應成 PowerPoint 的原生圖表。");
+	if (!nativeChartOk(el.option)) return ed.t(own(RADAR_NOTES, radarReason(el.option)) ?? "這張圖走 PNG，因為面板無法把它對應成 PowerPoint 的原生圖表。");
 	return ed.t(el.native ? "匯出為原生圖表，在 PowerPoint 裡可以改資料；外觀由 PowerPoint 排版，與畫布不會完全一致。" : "目前以 3 倍解析度 PNG 匯出（外觀與畫布一致，PPT 內不可改資料）。可勾選改為原生圖表。");
 }
 

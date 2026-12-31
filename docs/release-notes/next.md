@@ -2,6 +2,7 @@ Draft of the next version.
 
 **New**
 
+- “Edit chart” can make radar charts: the first column of the Data tab holds the items, the other columns the series. Set one maximum for all items or one for each, and the line, fill, opacity and points of each series. A radar chart whose items share one maximum can be exported as an editable PowerPoint chart, with every item in the same direction as on the slide; otherwise it is exported as a picture, and the right panel says why.
 - “Edit chart” can make bubble charts: each series has an X, a Y and a size column in the Data tab, and the area of a circle is in proportion to its size. Set how large the largest bubble is, and the color, opacity and border of each series. An editable PowerPoint chart has the same circles at the same places, and the sizes can be changed there.
 - The bar under the canvas names every note in a few words, not only the first one. Point at one to read all of it, or click it to go to the spot or open the details.
 - Drag a PNG or JPEG from Obsidian's file list onto a slide. It goes where you let go, as when you drag it from Finder.
@@ -31,6 +32,7 @@ Draft of the next version.
 
 **新功能**
 
+- 「編輯圖表」可以做雷達圖：「資料」分頁的第一欄是項目，其他欄是各系列。最大值可以全部項目共用，也可以各自設定；每個系列可以改線、填色、不透明度和資料點。全部項目共用同一個最大值時，可以匯出成可編輯的 PowerPoint 圖表，每個項目的方向和投影片上一樣；不能的時候匯出成圖片，右欄會說明原因。
 - 「編輯圖表」可以做泡泡圖：在「資料」分頁，每個系列各有 X、Y、大小三欄，圓的面積照大小的比例。可以設最大那顆泡泡有多大，以及各系列的顏色、不透明度、邊框。匯出成可編輯的 PowerPoint 圖表後，圓的位置和大小與投影片相同，在 PowerPoint 裡也能改大小。
 - 畫布下方那一行用短句列出每一則提醒，不再只露出第一則。滑鼠停上去看全文，按一下就跳到那一處或展開說明。
 - 可以從 Obsidian 的檔案列表把 PNG、JPEG 圖片拖進投影片，放在放開的位置，和從 Finder 拖一樣。

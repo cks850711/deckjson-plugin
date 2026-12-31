@@ -65,7 +65,7 @@ export function scatterLooks(op: Rec, ss: readonly Rec[], hex: Hex): ScatterLook
 	});
 }
 
-function markerXml(p: DotLook): string {
+export function markerXml(p: DotLook): string {
 	if (p.symbol === "none") return '<c:marker><c:symbol val="none"/></c:marker>';
 	const alpha = p.opacity < 1 ? `<a:alpha val="${Math.round(p.opacity * 100000)}"/>` : "";
 	const fill = `<a:solidFill><a:srgbClr val="${p.hollow ? "FFFFFF" : p.color}"${alpha ? `>${alpha}</a:srgbClr>` : "/>"}</a:solidFill>`;

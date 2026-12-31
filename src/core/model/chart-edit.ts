@@ -4,6 +4,7 @@
  * controls and uses these. */
 import { seriesList } from "./chart";
 import { isBubbles, toBubbles, toPoints } from "./chart-bubble";
+import { catToRadar, radarParts, radarToCat } from "./chart-radar";
 import { catToXy, isXyChart, xyToCat } from "./chart-xy";
 import { isObj, isRec, own, setOwn, text, type Rec } from "./util";
 
@@ -13,14 +14,15 @@ export type Arg = string | number | Text;
 export type Text = string | readonly [string, ...Arg[]];
 
 /** The kinds the panel can turn a chart into. */
-export type ChartKind = "bar" | "barH" | "line" | "area" | "pie" | "doughnut" | "scatter" | "bubble";
+export type ChartKind = "bar" | "barH" | "line" | "area" | "pie" | "doughnut" | "radar" | "scatter" | "bubble";
 
-/** What of an option the panel can edit: category charts (bars, lines, areas), one pie, scatter and bubble charts; anything
- *  else leaves the data to the JSON page and gives the reason. */
+/** What of an option the panel can edit: category charts (bars, lines, areas), one pie, a radar chart, scatter and bubble
+ *  charts; anything else leaves the data to the JSON page and gives the reason. */
 export type ChartShape =
 	| { kind: "none"; reason: Text }
 	| { kind: "pie"; ss: Rec[] }
 	| { kind: "xy"; ss: Rec[] }
+	| { kind: "radar"; ss: Rec[] }
 	| { kind: "cat"; ss: Rec[]; catKey: "xAxis" | "yAxis"; valKey: "xAxis" | "yAxis" };
 
 export const CHART_KINDS: readonly (readonly [ChartKind, string])[] = [
@@ -30,6 +32,7 @@ export const CHART_KINDS: readonly (readonly [ChartKind, string])[] = [
 	["area", "區域圖"],
 	["pie", "圓餅圖"],
 	["doughnut", "環圈圖"],
+	["radar", "雷達圖"],
 	["scatter", "散布圖"],
 	["bubble", "泡泡圖"],
 ];
@@ -63,6 +66,7 @@ export function chartShape(op: Rec): ChartShape {
 		return { kind: "none", reason: "找不到類別軸（xAxis.data 或 yAxis.data）" };
 	}
 	if (isXyChart(op, ss)) return { kind: "xy", ss };
+	if (radarParts(op, ss)) return { kind: "radar", ss };
 	return { kind: "none", reason: ["{0} 的資料結構面板未涵蓋，請用 JSON 編輯", ss.map((s) => String(s.type)).join(" / ")] };
 }
 
@@ -70,6 +74,7 @@ export function chartKind(_op: Rec, sh: ChartShape): ChartKind | null {
 	const s0 = sh.kind === "none" ? undefined : sh.ss[0];
 	if (!s0) return null;
 	if (sh.kind === "pie") return Array.isArray(s0.radius) && parseFloat(String(s0.radius[0])) > 0 ? "doughnut" : "pie";
+	if (sh.kind === "radar") return "radar";
 	if (sh.kind === "xy") return isBubbles(sh.ss) ? "bubble" : "scatter";
 	if (sh.kind !== "cat") return null;
 	if (s0.type === "bar") return sh.catKey === "yAxis" ? "barH" : "bar";
@@ -118,13 +123,18 @@ function fromPie(op: Rec, sh: Extract<ChartShape, { kind: "pie" }>, itemName: (n
 
 /** Turns the chart into `kind`. Within a family (bar and horizontal bar, bar line and area, pie and
  *  doughnut) the data stays as it is; between a category chart and a pie it changes shape, which loses
- *  nothing but every series after the first. From and to a scatter chart, see chart-xy.ts; a bubble
- *  chart is one with sizes (chart-bubble.ts). `itemName(n)` names a slice that has no name, `bubble` is the diameter of
+ *  nothing but every series after the first. From and to a scatter chart, see chart-xy.ts, a radar
+ *  chart, see chart-radar.ts; a bubble chart is a scatter chart with sizes (chart-bubble.ts). `itemName(n)` names a slice that has no name, `bubble` is the diameter of
  *  the largest bubble of a new chart. A chart the panel does not cover is left alone. */
 export function setChartKind(op: Rec, kind: ChartKind, itemName: (n: number) => string, bubble?: (op: Rec) => number | undefined): void {
 	let sh = chartShape(op);
 	const now = chartKind(op, sh);
-	if (now === "bubble" && kind === "bubble") return;
+	if (now === kind && (kind === "bubble" || kind === "radar")) return;
+	const radar = sh.kind === "radar" ? radarParts(op, sh.ss) : null;
+	if (radar) {
+		radarToCat(op, radar);
+		sh = chartShape(op);
+	}
 	if (now === "bubble" && sh.kind === "xy") toPoints(op, sh.ss);
 	const toPieKind = kind === "pie" || kind === "doughnut";
 	const points = kind === "scatter" || kind === "bubble";
@@ -141,6 +151,7 @@ export function setChartKind(op: Rec, kind: ChartKind, itemName: (n: number) => 
 		sh = chartShape(op);
 	}
 	if (sh.kind === "cat" && points) catToXy(op, sh.ss, sh.catKey);
+	else if (sh.kind === "cat" && kind === "radar") catToRadar(op, sh.ss, sh.catKey);
 	else applyKind(op, sh, kind);
 	if (kind === "bubble" && sh.kind !== "none") toBubbles(seriesList(op.series).filter(isRec), bubble?.(op));
 }

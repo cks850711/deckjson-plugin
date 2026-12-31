@@ -1,10 +1,11 @@
 /* The other sections of the chart window's visual page (C02): legend, data labels, series (or the
  * colours of the slices of a pie), layout, and the notes at the foot. */
 import { cvNum, cvSet } from "./chart-edit";
+import { allowLabels, radarParts } from "./chart-radar";
 import { checkF, colorF, get, hexOf, hint, numberF, rowName, section, selectF, type Item, type Note, type Section, type Text } from "./chart-form-base";
 import { AUTO, PNG_ONLY, indexed, seriesOf, type Part } from "./chart-form-top";
 import { CHART_PAL } from "../export/chart-palette";
-import { isRec, text, type Rec } from "./util";
+import { arr, isRec, text, type Rec } from "./util";
 
 const SIDES = ["top", "bottom", "left", "right"] as const;
 const SIDE_NAMES: readonly (readonly [string, Text])[] = [["top", "上"], ["bottom", "下"], ["left", "左"], ["right", "右"]];
@@ -51,12 +52,19 @@ const PIE_POS: readonly (readonly [string, Text])[] = [["outside", "外側"], ["
 const XY_POS: readonly (readonly [string, Text])[] = [["top", "上方"], ["bottom", "下方"], ["left", "左側"], ["right", "右側"], ["inside", "內部"]];
 const CAT_POS: readonly (readonly [string, Text])[] = [["top", "上方"], ["inside", "內部"], ["insideTop", "內部上"], ["insideBottom", "內部下"]];
 
+/** The shapes of a radar chart that have labels of their own. */
+const ownLabels = (op: Rec): Rec[] => seriesOf(op).filter((s) => s.type === "radar").flatMap((s) => arr(s.data)).filter(isRec).filter((x) => isRec(x.label));
+
 export function labelSection({ op, sh }: Part): Section {
 	const ss = seriesOf(op);
-	const [places, usual] = sh.kind === "pie" ? [PIE_POS, "outside"] : sh.kind === "xy" ? [XY_POS, ss[0]?.type === "scatter" ? "inside" : "top"] : [CAT_POS, "top"];
-	const locked = ss.some((x) => isRec(x.label) && x.label.formatter !== undefined && x.label.formatter !== null);
-	const on = ss.some((x) => isRec(x.label) && !!x.label.show);
-	const each = (o: Rec, path: string, v: unknown): void => indexed(o).forEach(([, i]) => cvSet(o, `series.${String(i)}.${path}`, v));
+	const labelled = [...ss, ...ownLabels(op)];
+	const [places, usual] = sh.kind === "pie" ? [PIE_POS, "outside"] : sh.kind === "xy" || sh.kind === "radar" ? [XY_POS, ss[0]?.type === "scatter" ? "inside" : "top"] : [CAT_POS, "top"];
+	const locked = labelled.some((x) => isRec(x.label) && x.label.formatter !== undefined && x.label.formatter !== null);
+	const on = labelled.some((x) => isRec(x.label) && !!x.label.show);
+	const each = (o: Rec, path: string, v: unknown): void => {
+		indexed(o).forEach(([, i]) => cvSet(o, `series.${String(i)}.${path}`, v));
+		ownLabels(o).forEach((x) => cvSet(x, path, v));
+	};
 	const row: Item[] = [
 		checkF("顯示", on, (o, v) => {
 			indexed(o).forEach(([x, i]) => {
@@ -65,10 +73,13 @@ export function labelSection({ op, sh }: Part): Section {
 				if (v) cvSet(o, `series.${String(i)}.label.show`, true);
 				else if (isRec(x.label)) Reflect.deleteProperty(x.label, "show");
 			});
+			ownLabels(o).forEach((x) => cvSet(x, "label.show", v || undefined));
+			const radar = v ? radarParts(o, seriesOf(o)) : null;
+			if (radar) allowLabels(radar);
 		}, locked ? { lock: "有自訂 formatter 樣板，請用 option JSON 分頁編輯" } : {}),
 	];
 	if (on && !locked) {
-		const l0 = get(op, "series.0.label");
+		const l0 = get(op, "series.0.label") ?? ownLabels(op)[0]?.label;
 		row.push(
 			selectF(text(get(l0, "position")) || usual, places, (o, v) => each(o, "label.position", v)),
 			numberF("字級", get(l0, "fontSize"), (o, v) => each(o, "label.fontSize", v), { min: 6, max: 36, placeholder: "12", unit: "px" }),

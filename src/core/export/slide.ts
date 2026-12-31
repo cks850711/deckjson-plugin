@@ -12,6 +12,7 @@ import { patchChartLabels } from "./chart-labels";
 import { patchChartLayout } from "./chart-layout";
 import { patchPieTexts } from "./chart-pie";
 import { patchChartPoints } from "./chart-points";
+import { patchRadar } from "./chart-radar";
 import { patchScatter } from "./chart-scatter";
 import { patchScatterLooks } from "./chart-scatter-look";
 import { dropBlankPoints } from "./chart-values";
@@ -135,7 +136,7 @@ async function patchCharts(zip: JSZip, name: string, part: SlidePart, s: string,
 		if (!lines && !extras) continue;
 		patches.set(el.id, (xml) => {
 			const own = extras?.rows === undefined ? xml : patchScatter(xml, extras.rows);
-			const placed = extras?.looks ? patchScatterLooks(own, extras.looks) : extras?.bubbles ? patchBubbles(own, extras.bubbles) : own;
+			const placed = extras?.looks ? patchScatterLooks(own, extras.looks) : extras?.bubbles ? patchBubbles(own, extras.bubbles) : extras?.radar ? patchRadar(own, extras.radar) : own;
 			const out = patchChartAxes(patchChartFills(patchChartPoints(patchChartSeries(placed, lines ?? []), extras?.points ?? []), extras?.fills ?? []), extras?.axes ?? [], extras?.turned);
 			const labelled = patchChartLabels(extras?.layout ? patchChartLayout(out, extras.layout) : out, extras?.labels ?? []);
 			return dropBlankPoints(extras?.pieTexts ? patchPieTexts(labelled, extras.pieTexts) : labelled);

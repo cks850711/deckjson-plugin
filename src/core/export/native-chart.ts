@@ -17,6 +17,7 @@ import { chartLayout, legendOf, legendSide } from "./chart-layout";
 import { lostSettings, type LossCode, type Report } from "./chart-losses";
 import { isRing, pieTexts } from "./chart-pie";
 import { sliceColors, seriesColors } from "./chart-palette";
+import { radarChart } from "./chart-radar";
 import { holeSize } from "./chart-pie-room";
 import { areaLine, linePoints } from "./chart-points";
 import { scatterRows } from "./chart-scatter";
@@ -251,7 +252,7 @@ function axisNameOpts(catAx: Rec, valAx: Rec): Opts {
 }
 
 /** Whether the option maps to a native chart, and the mapping: `{ ok, type, data, opts, drop }`. Only the hole of some
- *  doughnuts and the scale of bubbles depend on the size. */
+ *  doughnuts, the scale of bubbles and the place of a radar depend on the size. */
 export function nativeMap(option: unknown, labels: ExportLabels, size?: ChartSize): NativeMapResult {
 	if (!isObj(option)) return { ok: false, reason: "notObject" };
 	const all = seriesList(option.series).filter(isObj);
@@ -261,6 +262,7 @@ export function nativeMap(option: unknown, labels: ExportLabels, size?: ChartSiz
 	if (bad) return { ok: false, reason: "unsupported", seriesType: String(bad.type) };
 	const xy = isNativeXy(option, all);
 	if (!xy && all.some((s) => s.type !== s0.type)) return { ok: false, reason: "mixedTypes" };
+	if (s0.type === "radar") return radarChart(option, all, labels, size ?? USUAL_SIZE, { common: commonOpts, axisStyle: axisStyleOpts, grid: gridLine, hex: nvHex });
 	const bubbles = xy ? bubblesOf(option, all, size ?? USUAL_SIZE) : null;
 	if (bubbles) return bubbleChart(option, all, bubbles, labels, size ?? USUAL_SIZE);
 	const { op, ss, lost } = !xy && (s0.type === "bar" || s0.type === "line") ? fitCategories(option, all) : { op: option, ss: all, lost: false };

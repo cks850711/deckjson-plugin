@@ -3,7 +3,7 @@
 import { CHART_KINDS, chartShape, cvSet, setChartKind, type ChartKind, type ChartShape } from "./chart-edit";
 import { checkF, colorF, get, hexOf, hint, numberF, section, selectF, textF, type ChartFormCtx, type Item, type Section, type Text } from "./chart-form-base";
 import { seriesList } from "./chart";
-import { isRec, text, type Rec } from "./util";
+import { arr, isRec, text, type Rec } from "./util";
 
 /** The pieces every section is built from: the option, its shape and kind, and the language's names. */
 export interface Part {
@@ -26,9 +26,11 @@ export const axes = (sh: ChartShape): [string, string] => (sh.kind === "cat" ? [
 
 function askBeforePie(o: Rec, v: string): Text | null {
 	const now = chartShape(o);
-	if ((v !== "pie" && v !== "doughnut") || (now.kind !== "cat" && now.kind !== "xy") || now.ss.length < 2) return null;
-	const first = now.ss[0]?.name;
-	return ["圓餅圖只能畫一個系列。轉換後只保留第一個系列「{0}」，其餘 {1} 個會被移除。要繼續嗎？", first ? text(first) : ["數列 {0}", 1], now.ss.length - 1];
+	if ((v !== "pie" && v !== "doughnut") || (now.kind !== "cat" && now.kind !== "xy" && now.kind !== "radar")) return null;
+	const all = now.kind === "radar" ? arr(now.ss[0]?.data) : now.ss;
+	if (all.length < 2) return null;
+	const first = isRec(all[0]) ? all[0].name : undefined;
+	return ["圓餅圖只能畫一個系列。轉換後只保留第一個系列「{0}」，其餘 {1} 個會被移除。要繼續嗎？", first ? text(first) : ["數列 {0}", 1], all.length - 1];
 }
 
 export function kindSection({ op, sh, kind, ctx }: Part): Section {

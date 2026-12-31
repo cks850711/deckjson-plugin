@@ -56,6 +56,13 @@ const WORDS: Readonly<Record<LossCode, string>> = {
 	dataZoom: "縮放資料範圍的控制列",
 	emphasis: "滑鼠移到圖上時的提示與變化",
 	tooltip: "滑鼠移到圖上時的提示與變化",
+	radarArea: "雷達圖各圈的底色",
+	radarCircle: "圓形的雷達外形（會變成多邊形）",
+	radarHole: "雷達圖中間的空心",
+	radarNames: "雷達圖各項目名稱自己的顏色",
+	radarNumbers: "雷達圖每條軸上的數字（只留正上方那條）",
+	radarPoints: "填色雷達圖的資料點",
+	radarRange: "雷達圖超出範圍的數值與空白資料的位置",
 };
 
 /** More than this many are folded, so that the list does not push the rest of the panel away. */
