@@ -76,22 +76,27 @@ export function radarRefusal(op: Rec, ss: readonly Rec[]): RadarRefusal | null {
 const RINGS = 5;
 /* Rings this far apart, times a power of ten. */
 const STEPS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8];
+/** A scale is found within a few powers of ten, unless the numbers are at the limits of what a number can be. */
+const POWERS = 10;
 const exact = (n: number): number => Number(n.toPrecision(12));
 
-/** The smallest round scale with five even rings that holds all numbers. It has whole ends unless all are below 1. */
+/** The smallest round scale with five even rings that holds all numbers. It has whole ends unless all are below 1.
+ *  At the limits of what a number can be there is none: then it ends where the numbers do. */
 export function niceScale(numbers: readonly number[]): RadarScale {
 	const lo = numbers.reduce((a, b) => Math.min(a, b), 0);
 	const hi = numbers.reduce((a, b) => Math.max(a, b), 0);
 	if (hi === lo) return { min: 0, max: RINGS };
 	const whole = hi >= 1 || lo <= -1;
-	for (let power = Math.floor(Math.log10((hi - lo) / RINGS)) - 1; ; power++) {
+	const from = Math.floor(Math.log10((hi - lo) / RINGS)) - 1;
+	for (let power = from; power < from + POWERS; power++) {
 		for (const m of STEPS) {
 			const step = exact(m * 10 ** power);
 			const min = lo < 0 ? exact(Math.floor(exact(lo / step)) * step) : 0;
 			const max = exact(min + RINGS * step);
-			if (max >= hi && (!whole || (Number.isInteger(min) && Number.isInteger(max)))) return { min, max };
+			if (max >= hi && Number.isFinite(max) && (!whole || (Number.isInteger(min) && Number.isInteger(max)))) return { min, max };
 		}
 	}
+	return { min: lo, max: hi };
 }
 
 const numbersOf = (shapes: readonly unknown[]): number[] => shapes.flatMap(valuesOf).map(dataNumber).filter((n) => n !== null);
