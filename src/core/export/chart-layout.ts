@@ -11,7 +11,7 @@
 import { seriesList } from "../model/chart";
 import { fontPoints, settingNumber, TEXT_PT } from "../model/option-number";
 import { isObj, text, type Rec } from "../model/util";
-import { axisName, labelRoom, NEAR, takeNames, type AxisSide } from "./chart-names";
+import { axisName, labelRoom, NEAR, takeNames, type AxisName, type AxisSide, type LabelRoom } from "./chart-names";
 import { pieLabelTexts, sliceLabel, slicePlace } from "./chart-pie";
 import { pieRoom } from "./chart-pie-room";
 import { clamp, INSET_X, INSET_Y, LINE, linesOf, meetsAcross, middle, MOST, px, widthOf, type Box, type Free } from "./chart-text-room";
@@ -52,6 +52,8 @@ export interface LayoutInput {
 	readonly opts: Opts;
 	/** The places of the axes when one of them runs the other way. */
 	readonly turned?: TurnedAxes | null;
+	/** The plot area of the canvas without its labels; given, it is kept wherever nothing else needs the room. */
+	readonly area?: Place;
 }
 
 /** Between the legend and what is next to it, in a chart that is not tiny. */
@@ -98,7 +100,7 @@ function takeTitle(f: Free, o: Opts): void {
 function legendSize(f: Free, side: Side, input: LayoutInput): { w: number; h: number } {
 	const size = px(input.opts.legendFontSize);
 	const pie = input.type === "pie" || input.type === "doughnut";
-	const names = (pie ? (input.data[0]?.labels ?? []) : (input.type === "scatter" ? input.data.slice(1) : input.data).map((d) => d.name)).map(text);
+	const names = (pie ? (input.data[0]?.labels ?? []) : (input.type === "scatter" || input.type === "bubble" ? input.data.slice(1) : input.data).map((d) => d.name)).map(text);
 	// The key of a line is a piece of the line, the others are a small square
 	const joined = input.type === "scatter" ? seriesList(rec(input.option).series).map(rec).filter((s) => s.type === "line") : [];
 	// LibreOffice draws that of a dashed line twice as long, and leaves out the last name when there is no room for it
@@ -202,16 +204,38 @@ function piePlot(f: Free, input: LayoutInput, g: Place): Place {
 	return input.opts.showLegend ? clearOfLegend(f, input, g) : g;
 }
 
+/** The plot area without its labels: the one of the canvas, but for the sides where the legend, a name or the title
+ *  needed the room. Those boxes are empty at their edges, and what is missing up to that is no reason to move the
+ *  bubbles. `outer` is the plot area with its labels. */
+function innerPlot(f: Free, area: Place, outer: Box, room: LabelRoom): Box {
+	const { W, H } = f;
+	const side = (canvas: number, taken: boolean, free: number, slack: number): number => (taken && Math.abs(free - canvas) > slack ? free : canvas);
+	const l = side(area.x * W, f.l > 0, outer.x + room.l, 2 * INSET_X);
+	const t = side(area.y * H, f.t > 0, outer.y + room.t, 2 * INSET_Y);
+	const r = side((area.x + area.w) * W, f.r < W, outer.x + outer.w - room.r, 2 * INSET_X);
+	const b = side((area.y + area.h) * H, f.b < H, outer.y + outer.h - room.b, 2 * INSET_Y);
+	return { x: l, y: t, w: Math.max(W * 0.05, r - l), h: Math.max(H * 0.05, b - t) };
+}
+
+/** Moves a name that is over the axis labels out by the empty edge of its box, which may lie over what is next to it. */
+function clearOfLabels(p: { x: number; y: number }, n: AxisName, inner: Box, room: LabelRoom): void {
+	const out = (over: number, inset: number): number => clamp(over, 0, inset);
+	if (p.y >= inner.y + inner.h) p.y += out(inner.y + inner.h + room.b - p.y, INSET_Y);
+	else if (p.y + n.h <= inner.y) p.y -= out(p.y + n.h - (inner.y - room.t), INSET_Y);
+	else if (p.x >= inner.x + inner.w) p.x += out(inner.x + inner.w + room.r - p.x, INSET_X);
+	else if (p.x + n.w <= inner.x) p.x -= out(p.x + n.w - (inner.x - room.l), INSET_X);
+}
+
 /** Where everything stands in a native chart. */
 export function chartLayout(input: LayoutInput): ChartLayout {
 	const { w: W, h: H, opts, type } = input;
-	const g = gridArea(input);
+	const g = input.area ?? gridArea(input);
 	const op = rec(input.option);
 	const flat = opts.barDir === "bar";
 	const pie = type === "pie" || type === "doughnut";
 	const [xAx, yAx] = [rec(op.xAxis), rec(op.yAxis)];
 	// Only bars can lie down in a native chart: a line over a category axis on the left comes out upright
-	const [catAx, valAx] = type !== "scatter" && yAx.type === "category" && xAx.type !== "category" ? [yAx, xAx] : [xAx, yAx];
+	const [catAx, valAx] = type !== "scatter" && type !== "bubble" && yAx.type === "category" && xAx.type !== "category" ? [yAx, xAx] : [xAx, yAx];
 	const [below, beside] = flat ? [valAx, catAx] : [catAx, valAx];
 	const [catSide, valSide]: readonly AxisSide[] = input.turned ?? [];
 	const sides = [catSide ?? NEAR, valSide ?? NEAR] as const;
@@ -236,15 +260,17 @@ export function chartLayout(input: LayoutInput): ChartLayout {
 	if (plot.w < W * 0.05) Object.assign(plot, { x: f.l, w: f.r - f.l });
 	if (plot.h < H * 0.05) Object.assign(plot, { y: f.t, h: f.b - f.t });
 	const lineY = plot.y + plot.h - room.b - low.line * (plot.h - room.t - room.b);
+	const inner = input.area ? innerPlot(f, g, plot, room) : null;
 	const placed: [NamePlace | null, NamePlace | null] = [null, null];
 	for (const n of names) {
 		const p = at.get(n) ?? { x: 0, y: 0 };
 		if (n.at === "middle" && n.upright) p.y = clamp(plot.y + (plot.h - n.h) / 2, f.t, f.b - n.h);
 		else if (n.at === "middle") p.x = clamp(plot.x + (plot.w - n.w) / 2, f.l, f.r - n.w);
 		else if (!n.upright) p.y = clamp(lineY - n.h / 2, f.t, f.b - n.h);
+		if (inner) clearOfLabels(p, n, inner, room);
 		placed[n.index] = { x: clamp(p.x / W, 0, 1), y: clamp(p.y / H, 0, 1), turn: n.turn };
 	}
-	return { plot: share(plot), outer: true, legend, names: placed };
+	return inner ? { plot: share(inner), outer: false, legend, names: placed } : { plot: share(plot), outer: true, legend, names: placed };
 }
 
 const n6 = (v: number): string => String(Number(v.toFixed(6)));

@@ -13,6 +13,7 @@ import { labelsFor } from "../render/labels";
 import { isDataImage } from "../render/media";
 import type { ExportContext, ExportProblem, SlideSink } from "./context";
 import { addElToSlide, isInternalMediaPath } from "./elements";
+import { fixBubbleTable } from "./chart-bubble";
 import { dropBlankCells } from "./chart-values";
 import { exportLabelsFor, type ExportLabels } from "./labels";
 import type { MathmlRender } from "./math";
@@ -240,7 +241,10 @@ async function pack(zip: JSZip): Promise<Uint8Array> {
 		if (/^ppt\/embeddings\/.+\.xlsx$/i.test(name)) {
 			const inner = await JSZip.loadAsync(await entry.async("uint8array"));
 			const sheet = inner.file("xl/worksheets/sheet1.xml");
-			if (sheet) inner.file(sheet.name, dropBlankCells(await sheet.async("string")));
+			const cells = (await sheet?.async("string")) ?? "";
+			const table = inner.file("xl/tables/table1.xml");
+			if (sheet) inner.file(sheet.name, dropBlankCells(cells));
+			if (table) inner.file(table.name, fixBubbleTable(await table.async("string"), cells));
 			zip.file(name, await inner.generateAsync({ type: "uint8array", compression: "DEFLATE" }), { binary: true });
 		}
 		if (ALREADY_PACKED.test(name)) zip.file(name, await zip.files[name]!.async("uint8array"), { binary: true, compression: "STORE" });

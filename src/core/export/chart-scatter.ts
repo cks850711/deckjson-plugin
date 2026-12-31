@@ -38,7 +38,7 @@ export function scatterRows(ss: readonly Rec[]): ScatterRows {
 	return { x, ys: all.map((ps, i) => x.map((_x, row) => ps[row - (spans[i]?.first ?? 0)]?.[1] ?? null)), spans };
 }
 
-/** The values of one series (`<c:xVal>` or `<c:yVal>`) cut down to its rows; the first row of the sheet is the header. */
+/** The values of one series (`<c:xVal>`, `<c:yVal>` or `<c:bubbleSize>`) cut down to its rows; the first row of the sheet is the header. */
 function narrow(xml: string, { first, count }: RowSpan): string {
 	return xml
 		.replace(/(<c:f>[^<]*!\$[A-Z]+\$)\d+(:\$[A-Z]+\$)\d+/, `$1${first + 2}$2${first + count + 1}`)
@@ -49,13 +49,13 @@ function narrow(xml: string, { first, count }: RowSpan): string {
 		});
 }
 
-/** The part of a scatter chart with each series on its own rows and an x axis the format allows. */
+/** The part of a scatter or bubble chart with each series on its own rows and an x axis the format allows. */
 export function patchScatter(xml: string, spans: readonly RowSpan[] | null): string {
 	let i = 0;
 	const out = spans
 		? xml.replace(/<c:ser>[\s\S]*?<\/c:ser>/g, (ser) => {
 				const span = spans[i++];
-				return span ? ser.replace(/<c:(xVal|yVal)>[\s\S]*?<\/c:\1>/g, (v) => narrow(v, span)) : ser;
+				return span ? ser.replace(/<c:(xVal|yVal|bubbleSize)>[\s\S]*?<\/c:\1>/g, (v) => narrow(v, span)) : ser;
 			})
 		: xml;
 	return out.replace(/<c:auto val="\d"\/>\s*<c:lblAlgn val="\w+"\/>\s*<c:noMultiLvlLbl val="\d"\/>/, '<c:crossBetween val="midCat"/>');

@@ -3,6 +3,7 @@
  * tooltip, a colour map) stays exactly as it was. Free of the DOM; chart-form.ts describes the
  * controls and uses these. */
 import { seriesList } from "./chart";
+import { isBubbles, toBubbles, toPoints } from "./chart-bubble";
 import { catToXy, isXyChart, xyToCat } from "./chart-xy";
 import { isObj, isRec, own, setOwn, text, type Rec } from "./util";
 
@@ -12,9 +13,9 @@ export type Arg = string | number | Text;
 export type Text = string | readonly [string, ...Arg[]];
 
 /** The kinds the panel can turn a chart into. */
-export type ChartKind = "bar" | "barH" | "line" | "area" | "pie" | "doughnut" | "scatter";
+export type ChartKind = "bar" | "barH" | "line" | "area" | "pie" | "doughnut" | "scatter" | "bubble";
 
-/** What of an option the panel can edit: category charts (bars, lines, areas), one pie and scatter charts; anything
+/** What of an option the panel can edit: category charts (bars, lines, areas), one pie, scatter and bubble charts; anything
  *  else leaves the data to the JSON page and gives the reason. */
 export type ChartShape =
 	| { kind: "none"; reason: Text }
@@ -30,6 +31,7 @@ export const CHART_KINDS: readonly (readonly [ChartKind, string])[] = [
 	["pie", "圓餅圖"],
 	["doughnut", "環圈圖"],
 	["scatter", "散布圖"],
+	["bubble", "泡泡圖"],
 ];
 
 /** Writes `val` at a dotted path ("series.0.itemStyle.color"), making the objects on the way (a list
@@ -68,7 +70,7 @@ export function chartKind(_op: Rec, sh: ChartShape): ChartKind | null {
 	const s0 = sh.kind === "none" ? undefined : sh.ss[0];
 	if (!s0) return null;
 	if (sh.kind === "pie") return Array.isArray(s0.radius) && parseFloat(String(s0.radius[0])) > 0 ? "doughnut" : "pie";
-	if (sh.kind === "xy") return "scatter";
+	if (sh.kind === "xy") return isBubbles(sh.ss) ? "bubble" : "scatter";
 	if (sh.kind !== "cat") return null;
 	if (s0.type === "bar") return sh.catKey === "yAxis" ? "barH" : "bar";
 	return sh.ss.some((s) => s.areaStyle) ? "area" : "line";
@@ -83,6 +85,9 @@ export function cvNum(v: unknown): number {
 
 const itemStyleOf = (s: Rec): Rec | null => (isRec(s.itemStyle) ? s.itemStyle : null);
 
+/** The size a bubble had, which waits with its item for the way back (chart-bubble.ts). */
+const waiting = (v: unknown): Rec => (isRec(v) && v.bubbleSize !== undefined ? { bubbleSize: v.bubbleSize } : {});
+
 /** A category chart becomes a pie: labels and numbers are paired, the axes (which would draw as stray axes) go. */
 function toPie(op: Rec, sh: Extract<ChartShape, { kind: "cat" }>): void {
 	const axis = op[sh.catKey];
@@ -90,7 +95,7 @@ function toPie(op: Rec, sh: Extract<ChartShape, { kind: "cat" }>): void {
 	const s0 = sh.ss[0] as Rec;
 	const data = Array.isArray(s0.data) ? s0.data : [];
 	s0.type = "pie";
-	s0.data = labels.map((name, i) => ({ name, value: cvNum(data[i]) }));
+	s0.data = labels.map((name, i) => ({ name, value: cvNum(data[i]), ...waiting(data[i]) }));
 	for (const k of ["stack", "areaStyle", "smooth", "barWidth", "lineStyle", "symbol"]) Reflect.deleteProperty(s0, k);
 	const style = itemStyleOf(s0);
 	if (style) Reflect.deleteProperty(style, "borderRadius");
@@ -102,10 +107,10 @@ function toPie(op: Rec, sh: Extract<ChartShape, { kind: "cat" }>): void {
 /** A pie becomes a category chart: the slice names are the labels on a new category axis. */
 function fromPie(op: Rec, sh: Extract<ChartShape, { kind: "pie" }>, itemName: (n: number) => string): void {
 	const s0 = sh.ss[0] as Rec;
-	const rows = (Array.isArray(s0.data) ? s0.data : []).map((v, i) => ({ name: (isRec(v) && v.name ? text(v.name) : "") || itemName(i + 1), value: cvNum(v) }));
+	const rows = (Array.isArray(s0.data) ? s0.data : []).map((v, i) => ({ name: (isRec(v) && v.name ? text(v.name) : "") || itemName(i + 1), value: cvNum(v), rest: waiting(v) }));
 	for (const k of ["radius", "roseType", "center", "startAngle"]) Reflect.deleteProperty(s0, k);
 	s0.type = "bar";
-	s0.data = rows.map((x) => x.value);
+	s0.data = rows.map((x) => (Object.keys(x.rest).length ? { ...x.rest, value: x.value } : x.value));
 	op.xAxis = { type: "category", data: rows.map((x) => x.name) };
 	op.yAxis = { type: "value" };
 	op.series = [s0];
@@ -113,12 +118,17 @@ function fromPie(op: Rec, sh: Extract<ChartShape, { kind: "pie" }>, itemName: (n
 
 /** Turns the chart into `kind`. Within a family (bar and horizontal bar, bar line and area, pie and
  *  doughnut) the data stays as it is; between a category chart and a pie it changes shape, which loses
- *  nothing but every series after the first. From and to a scatter chart, see chart-xy.ts. `itemName(n)` names a slice that has no name. A chart the
- *  panel does not cover is left alone. */
-export function setChartKind(op: Rec, kind: ChartKind, itemName: (n: number) => string): void {
+ *  nothing but every series after the first. From and to a scatter chart, see chart-xy.ts; a bubble
+ *  chart is one with sizes (chart-bubble.ts). `itemName(n)` names a slice that has no name, `bubble` is the diameter of
+ *  the largest bubble of a new chart. A chart the panel does not cover is left alone. */
+export function setChartKind(op: Rec, kind: ChartKind, itemName: (n: number) => string, bubble?: (op: Rec) => number | undefined): void {
 	let sh = chartShape(op);
+	const now = chartKind(op, sh);
+	if (now === "bubble" && kind === "bubble") return;
+	if (now === "bubble" && sh.kind === "xy") toPoints(op, sh.ss);
 	const toPieKind = kind === "pie" || kind === "doughnut";
-	if (sh.kind === "xy" && kind !== "scatter") {
+	const points = kind === "scatter" || kind === "bubble";
+	if (sh.kind === "xy" && !points) {
 		if (toPieKind) op.series = sh.ss.slice(0, 1);
 		xyToCat(op, seriesList(op.series).filter(isRec));
 		sh = chartShape(op);
@@ -130,8 +140,9 @@ export function setChartKind(op: Rec, kind: ChartKind, itemName: (n: number) => 
 		fromPie(op, sh, itemName);
 		sh = chartShape(op);
 	}
-	if (sh.kind === "cat" && kind === "scatter") catToXy(op, sh.ss, sh.catKey);
+	if (sh.kind === "cat" && points) catToXy(op, sh.ss, sh.catKey);
 	else applyKind(op, sh, kind);
+	if (kind === "bubble" && sh.kind !== "none") toBubbles(seriesList(op.series).filter(isRec), bubble?.(op));
 }
 
 /** What is left to do once the data has the shape the kind needs. */

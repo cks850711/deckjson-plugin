@@ -6,7 +6,8 @@ import { seriesList } from "./chart";
 import type { Text } from "./chart-edit";
 import { isScalar, scalarOf } from "./chart-number";
 import { catTable, itemTable, pairOf, radarTable, xyTable, type ChartTable } from "./chart-table-kinds";
-import { pairsTable } from "./chart-table-pairs";
+import { isBubbles } from "./chart-bubble";
+import { bubbleTable, pairsTable } from "./chart-table-pairs";
 import { arr, isObj, isRec, own, text, type Rec } from "./util";
 
 export type { ChartTable } from "./chart-table-kinds";
@@ -103,11 +104,14 @@ function kindReason(type: string): { reason: Text } {
 }
 
 /** The table of a chart as the data page shows it: that of tableOf(), and for a scatter chart whose series have X values
- *  of their own two columns for each series (C04). `apart` asks for those although the X values are the same. */
+ *  of their own two columns for each series (C04), for a bubble chart three (C05). `apart` asks for those although the X values are the same. */
 export function tableFor(op: Rec, apart: boolean): TableResult {
 	const one = tableOf(op);
-	if ("reason" in one ? one.reason !== NO_TABLE.otherX : !apart || one.table.kind !== "xy") return one;
 	const ss = seriesList(op.series).filter(isRec);
+	if ("reason" in one && one.reason === NO_TABLE.many && isBubbles(ss) && ![op.xAxis, op.yAxis].some((ax) => recs(ax).some(hasNames))) {
+		return points(ss).every((p) => pairOf(p).every(isScalar)) ? { table: bubbleTable(op, ss) } : no(NO_TABLE.words);
+	}
+	if ("reason" in one ? one.reason !== NO_TABLE.otherX : !apart || one.table.kind !== "xy") return one;
 	return points(ss).every((p) => isScalar(pairOf(p)[0])) ? { table: pairsTable(op, ss) } : one;
 }
 

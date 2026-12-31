@@ -21,6 +21,8 @@ export interface DataPage {
 	/** The buttons and the table; hidden for a chart that has none, `why` and `toJson` are shown then. */
 	sheet: HTMLElement;
 	why: HTMLElement;
+	/** What there is to say about the circles of a bubble chart; hidden when there is nothing. */
+	note: HTMLElement;
 	toJson: HTMLElement;
 	/** The box that scrolls, and the parts of the table in it. */
 	grid: HTMLElement;

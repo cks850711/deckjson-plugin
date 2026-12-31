@@ -6,6 +6,7 @@ import { adjCustom, adjVals, geomDef, LINE_KINDS } from "../model/shapes";
 import type { DeckElement, Gradient, PageElement, Transition } from "../model/types";
 import { own } from "../model/util";
 import { patchChartAxes } from "./chart-axes";
+import { patchBubbles } from "./chart-bubble";
 import { patchChartFills } from "./chart-fills";
 import { patchChartLabels } from "./chart-labels";
 import { patchChartLayout } from "./chart-layout";
@@ -134,7 +135,7 @@ async function patchCharts(zip: JSZip, name: string, part: SlidePart, s: string,
 		if (!lines && !extras) continue;
 		patches.set(el.id, (xml) => {
 			const own = extras?.rows === undefined ? xml : patchScatter(xml, extras.rows);
-			const placed = extras?.looks ? patchScatterLooks(own, extras.looks) : own;
+			const placed = extras?.looks ? patchScatterLooks(own, extras.looks) : extras?.bubbles ? patchBubbles(own, extras.bubbles) : own;
 			const out = patchChartAxes(patchChartFills(patchChartPoints(patchChartSeries(placed, lines ?? []), extras?.points ?? []), extras?.fills ?? []), extras?.axes ?? [], extras?.turned);
 			const labelled = patchChartLabels(extras?.layout ? patchChartLayout(out, extras.layout) : out, extras?.labels ?? []);
 			return dropBlankPoints(extras?.pieTexts ? patchPieTexts(labelled, extras.pieTexts) : labelled);

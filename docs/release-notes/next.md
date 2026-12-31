@@ -2,6 +2,7 @@ Draft of the next version.
 
 **New**
 
+- “Edit chart” can make bubble charts: each series has an X, a Y and a size column in the Data tab, and the area of a circle is in proportion to its size. Set how large the largest bubble is, and the color, opacity and border of each series. An editable PowerPoint chart has the same circles at the same places, and the sizes can be changed there.
 - The bar under the canvas names every note in a few words, not only the first one. Point at one to read all of it, or click it to go to the spot or open the details.
 - Drag a PNG or JPEG from Obsidian's file list onto a slide. It goes where you let go, as when you drag it from Finder.
 - Click a slide in the slide list, then press the up or down arrow to go to the previous or next slide; the list scrolls along. After a click on the slide the arrows move the selected element, as before.
@@ -30,6 +31,7 @@ Draft of the next version.
 
 **新功能**
 
+- 「編輯圖表」可以做泡泡圖：在「資料」分頁，每個系列各有 X、Y、大小三欄，圓的面積照大小的比例。可以設最大那顆泡泡有多大，以及各系列的顏色、不透明度、邊框。匯出成可編輯的 PowerPoint 圖表後，圓的位置和大小與投影片相同，在 PowerPoint 裡也能改大小。
 - 畫布下方那一行用短句列出每一則提醒，不再只露出第一則。滑鼠停上去看全文，按一下就跳到那一處或展開說明。
 - 可以從 Obsidian 的檔案列表把 PNG、JPEG 圖片拖進投影片，放在放開的位置，和從 Finder 拖一樣。
 - 點了縮圖後按上下鍵，換到上一頁、下一頁，清單跟著捲動。點了投影片後，上下鍵仍是移動選取的元素。

@@ -9,7 +9,7 @@ import { addToLegend, dropFromLegend, renameInLegend, shiftSeriesIndex } from ".
 import { arr, cloneJson, isRec, text, type Rec } from "./util";
 
 export interface ChartTable {
-	readonly kind: "cat" | "items" | "radar" | "xy" | "pairs";
+	readonly kind: "cat" | "items" | "radar" | "xy" | "pairs" | "bubble";
 	readonly rows: number;
 	readonly cols: number;
 	/** The first column holds numbers, not names. */
@@ -18,6 +18,17 @@ export interface ChartTable {
 	readonly fixedCols: boolean;
 	/** Whether column `c` holds the X of the series whose values are in the next one; such a column has no name. */
 	isX?(c: number): boolean;
+	/** Whether column `c` holds the sizes of the series whose values are in the one before; it has no name either. */
+	isSize?(c: number): boolean;
+	/** How many columns of the sheet a series has, when each has an X of its own: X, Y and maybe a size. */
+	readonly stride?: 2 | 3;
+	/** Whether the point of a cell has no bubble because of its size, and how many of them there are. */
+	isOff?(r: number, c: number): boolean;
+	readonly undrawn?: number;
+	/** Whether the circles of a bubble chart follow the sizes (chart-bubble.ts). */
+	readonly follows?: boolean;
+	/** To be called after the last of the steps that belong together. */
+	settle?(): void;
 	first(r: number): unknown;
 	setFirst(r: number, to: string | number | null): void;
 	name(c: number): string;

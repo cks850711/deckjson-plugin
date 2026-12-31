@@ -3,6 +3,7 @@
  * option here and written into the axes of the finished chart part. */
 import { axisStep, lineWidth } from "../model/option-number";
 import { isObj, own, type Rec } from "../model/util";
+import type { BubbleLooks } from "./chart-bubble";
 import type { SeriesFill } from "./chart-fills";
 import type { SeriesLabels } from "./chart-labels";
 import type { ChartLayout } from "./chart-layout";
@@ -101,6 +102,8 @@ export interface ChartExtras {
 	readonly rows?: readonly RowSpan[] | null;
 	/** Only for scatter charts: the points and the line of each series. */
 	readonly looks?: readonly ScatterLook[];
+	/** Only for bubble charts: their scale and the look of each series. */
+	readonly bubbles?: BubbleLooks;
 }
 
 /** The chart part with the extras written into its axes. */

@@ -29,7 +29,7 @@ const given = (v: unknown): boolean => v !== undefined && v !== null;
 const above = (v: unknown, min: number): boolean => (settingNumber(v) ?? min) > min;
 
 /** A native chart takes plain colors; "inherit", "auto" and "transparent" are no colors to be lost. */
-function lostColor(c: unknown, hex: Hex, lost: Report): void {
+export function lostColor(c: unknown, hex: Hex, lost: Report): void {
 	const one = Array.isArray(c) ? (c as unknown[])[0] : c;
 	if (isObj(one)) lost("gradient");
 	else if (typeof one === "string" && one && !hex(one) && !/^(inherit|auto|transparent|none)$/.test(one)) lost("colorForm");

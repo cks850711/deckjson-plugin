@@ -4,6 +4,7 @@
  * (section, row, type and name in their Chinese source text, so a key is the same in any language),
  * and what it is. The page is drawn again whenever the option it shows was changed some other way. */
 import { buildChartForm, fillText, type Field, type Item, type Note, type NotePart, type Raw, type Section, type Text } from "../core/model/chart-form";
+import { usualLargest } from "../core/export/chart-bubble";
 import { nativeChartOk } from "../core/model/chart";
 import type { ChartElement } from "../core/model/types";
 import { h } from "./dom";
@@ -169,7 +170,7 @@ export function drawVisual(ed: EditorInstance, ui: ChartUi): void {
 }
 
 function fillVisual(ed: EditorInstance, ui: ChartUi, el: ChartElement): void {
-	const form = buildChartForm(optionOf(el), { nat: isNative(el), stack: ed.t("總計"), item: (n) => ed.t("項目 {0}", n) });
+	const form = buildChartForm(optionOf(el), { nat: isNative(el), stack: ed.t("總計"), item: (n) => ed.t("項目 {0}", n), bubble: (op) => usualLargest(op, el) });
 	ui.fields = new Map();
 	const seen = new Map<string, number>();
 	const scroll = ui.vis.scrollTop;

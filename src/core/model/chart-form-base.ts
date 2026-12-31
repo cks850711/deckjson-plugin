@@ -22,6 +22,8 @@ export interface ChartFormCtx {
 	stack: string;
 	/** The name of a slice that has none. */
 	item: (n: number) => string;
+	/** The diameter of the largest bubble in a new bubble chart. */
+	bubble?: (op: Rec) => number | undefined;
 }
 
 interface Common {

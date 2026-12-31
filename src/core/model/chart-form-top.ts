@@ -34,7 +34,7 @@ function askBeforePie(o: Rec, v: string): Text | null {
 export function kindSection({ op, sh, kind, ctx }: Part): Section {
 	const row: Item[] = [];
 	if (kind) {
-		row.push(selectF(kind, CHART_KINDS, (o, v) => setChartKind(o, v as ChartKind, ctx.item), { ask: askBeforePie }));
+		row.push(selectF(kind, CHART_KINDS, (o, v) => setChartKind(o, v as ChartKind, ctx.item, ctx.bubble), { ask: askBeforePie }));
 		if (sh.kind === "pie") row.push(hint("（圓餅與長條類互換會重排 data 的形狀，標籤與數值逐項保留）"));
 	} else {
 		const types = seriesOf(op).map((s) => s.type).filter(Boolean).join(" / ");

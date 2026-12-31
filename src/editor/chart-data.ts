@@ -6,7 +6,7 @@
  * its box while it stays in view, and the one used last always stays, so a draw never takes the focus or half a
  * number away. The sizes below are those of the stylesheet; nothing is measured, a draw follows each scroll. */
 import { tableFor, tableOf, type ChartTable } from "../core/model/chart-table";
-import { cellText, isFixed } from "../core/model/chart-table-edit";
+import { cellText, isFixed, isLastCol } from "../core/model/chart-table-edit";
 import { chartTarget, formKey, optionOf, type CellAt, type ChartUi, type DataPage } from "./chart-state";
 import { tr } from "./chart-visual";
 import { h } from "./dom";
@@ -35,11 +35,12 @@ export function buildDataPage(ed: EditorInstance): DataPage {
 	const table = h(d, "table", { attrs: { "aria-label": ed.t("圖表的資料") } }, [cols, h(d, "thead", {}, [head]), body]);
 	const grid = h(d, "div", { cls: "dje-chart-grid", role: "chart-grid" }, [table]);
 	const hint = h(d, "div", { cls: "dje-chart-note", text: ed.t("可以貼上從 Excel 複製的範圍，從點選的那一格開始填。Enter 往下、Tab 往右，清空數字就是沒有資料。") });
-	const sheet = h(d, "div", { cls: "dje-chart-sheet" }, [h(d, "div", { cls: "dje-chart-tools" }, [tools.rowAdd, tools.colAdd, tools.rowDel, tools.colDel, tools.apart]), grid, hint]);
+	const note = h(d, "div", { cls: "dje-chart-off-note", role: "chart-data-note", attrs: { hidden: "" } });
+	const sheet = h(d, "div", { cls: "dje-chart-sheet" }, [h(d, "div", { cls: "dje-chart-tools" }, [tools.rowAdd, tools.colAdd, tools.rowDel, tools.colDel, tools.apart]), grid, note, hint]);
 	const why = h(d, "p", { cls: "dje-chart-why", role: "chart-data-why", attrs: { hidden: "" } });
 	const toJson = h(d, "button", { cls: "dje-json-btn", role: "chart-data-json", text: ed.t("到「option JSON」分頁"), attrs: { type: "button", hidden: "" } });
 	const page = h(d, "div", { cls: "dje-chart-data", role: "chart-data", attrs: { hidden: "" } }, [sheet, why, toJson]);
-	const data: DataPage = { page, sheet, grid, table, cols, head, body, tools, why, toJson, rows: new Map(), cells: new Map(), port: null, apart: null, ownX: false, at: null };
+	const data: DataPage = { page, sheet, grid, table, cols, head, body, tools, why, note, toJson, rows: new Map(), cells: new Map(), port: null, apart: null, ownX: false, at: null };
 	ed.listen(grid, "scroll", () => drawGrid(ed, data));
 	return data;
 }
@@ -64,14 +65,15 @@ function place(parent: HTMLElement, nodes: readonly HTMLElement[]): void {
 	}
 }
 
-const FIRST = { cat: "類別 {0}", items: "項目 {0}", radar: "指標 {0}", xy: "第 {0} 點的 X", pairs: "第 {0} 點的 X" } as const;
+const FIRST = { cat: "類別 {0}", items: "項目 {0}", radar: "指標 {0}", xy: "第 {0} 點的 X", pairs: "第 {0} 點的 X", bubble: "第 {0} 點的 X" } as const;
 
 const rowName = (ed: EditorInstance, t: ChartTable, r: number): string => ed.t(FIRST[t.kind], r);
 /** The number of the series a column belongs to. */
-const seriesNo = (t: ChartTable, c: number): number => (t.isX ? Math.floor(c / 2) + 1 : c);
+const seriesNo = (t: ChartTable, c: number): number => (t.stride ? Math.floor(c / t.stride) + 1 : c);
 
 function colName(ed: EditorInstance, t: ChartTable, c: number): string {
 	if (t.isX?.(c - 1)) return ed.t("系列 {0} 的 X", seriesNo(t, c));
+	if (t.isSize?.(c - 1)) return ed.t("系列 {0} 的大小", seriesNo(t, c));
 	return ed.t(t.kind === "items" ? "數值" : "數列 {0}", seriesNo(t, c));
 }
 
@@ -80,6 +82,9 @@ function labelOf(ed: EditorInstance, t: ChartTable, r: number, c: number): strin
 	if (c > 0 && t.isX) return ed.t("{0}，{1}", ed.t("第 {0} 點", r), cellText(t, 0, c) || colName(ed, t, c));
 	return c === 0 ? rowName(ed, t, r) : ed.t("{0}，{1}", cellText(t, r, 0) || rowName(ed, t, r), cellText(t, 0, c) || colName(ed, t, c));
 }
+
+/** What stands in the empty cells of the first row that nobody can write in. */
+const fixedText = (ed: EditorInstance, t: ChartTable, c: number): string => (t.isSize?.(c - 1) ? ed.t("大小") : c > 0 || t.kind === "xy" || t.stride ? "X" : "");
 
 const keyOf = (r: number, c: number): string => `${String(r)},${String(c)}`;
 
@@ -97,7 +102,8 @@ function cellNode(ed: EditorInstance, data: DataPage, t: ChartTable, r: number, 
 	showValue(ed, box, cellText(t, r, c));
 	const label = labelOf(ed, t, r, c);
 	if (box.getAttribute("aria-label") !== label) box.setAttribute("aria-label", label);
-	const empty = fixed ? (c > 0 || t.kind === "xy" || t.kind === "pairs" ? "X" : "") : r === 0 ? colName(ed, t, c) : c === 0 ? rowName(ed, t, r) : "";
+	box.classList.toggle("dje-chart-off", r > 0 && c > 0 && !!t.isOff?.(r - 1, c - 1));
+	const empty = fixed ? fixedText(ed, t, c) : r === 0 ? colName(ed, t, c) : c === 0 ? rowName(ed, t, r) : "";
 	if (box.placeholder !== empty) box.placeholder = empty;
 	return box.parentElement as HTMLElement;
 }
@@ -170,11 +176,21 @@ export function syncTools(ed: EditorInstance, data: DataPage): void {
 	setTool(ed, tools.colAdd, t.fixedCols ? "這種圖只有一欄數值" : "在點選的那一欄右邊加一欄；沒有點選時加在最後", !t.fixedCols);
 	const row = t.rows <= 1 ? "至少要留一列" : at?.r ? "" : "先點一格，再刪它那一列";
 	setTool(ed, tools.rowDel, row || "刪除點選的那一列", row === "");
-	const col = t.fixedCols ? "這種圖只有一欄數值" : t.cols <= 1 ? "至少要留一欄" : at?.c ? "" : "先點一格，再刪它那一欄";
-	setTool(ed, tools.colDel, col || (t.isX ? "刪除點選的那個系列（X 和 Y 兩欄）" : "刪除點選的那一欄"), col === "");
+	const col = t.fixedCols ? "這種圖只有一欄數值" : isLastCol(t) ? "至少要留一欄" : at?.c ? "" : "先點一格，再刪它那一欄";
+	setTool(ed, tools.colDel, col || (t.kind === "bubble" ? "刪除點選的那個系列（X、Y、大小三欄）" : t.isX ? "刪除點選的那個系列（X 和 Y 兩欄）" : "刪除點選的那一欄"), col === "");
 	tools.apart.hidden = t.kind !== "xy" && t.kind !== "pairs";
 	tools.apart.setAttribute("aria-pressed", String(t.kind === "pairs"));
 	setTool(ed, tools.apart, data.ownX ? "各系列的 X 不一樣，所以各有一欄 X" : t.kind === "pairs" ? "各系列的 X 相同，可以改回共用一欄 X" : "讓每個系列有自己的一欄 X", !data.ownX);
+}
+
+/** Says which numbers of a bubble chart the canvas does not show. */
+function drawNote(ed: EditorInstance, { note }: DataPage, t: ChartTable): void {
+	const lines = [
+		...(t.undrawn ? [ed.t("有 {0} 顆泡泡沒有畫出來：大小要大於 0（框起來的格子）。", t.undrawn)] : []),
+		...(t.follows === false ? [ed.t("圓的大小是手寫的，改這裡的大小不會變；到「視覺編輯」設定泡泡大小就會跟著。")] : []),
+	];
+	note.hidden = !lines.length;
+	note.textContent = lines.join("\n");
 }
 
 /** Draws the page again from the chart the window is for. A cell that has the focus and is gone (an added row was
@@ -203,6 +219,7 @@ export function drawData(ed: EditorInstance, ui: ChartUi): void {
 		return;
 	}
 	drawGrid(ed, data);
+	if (t) drawNote(ed, data, t);
 	syncTools(ed, data);
 	if (had && !data.grid.contains(ed.viewDoc.activeElement)) goTo(ed, data, data.at ?? { r: 0, c: 0 });
 }

@@ -126,9 +126,9 @@ export function toolPressed(ed: EditorInstance, ui: ChartUi, role: string): bool
 			return true;
 		}
 		if (role === "chart-col-add") {
-			/* A new series of a scatter chart can be two columns, X and Y: it goes behind both of the one that is selected,
-			   and its name stands above the second. */
-			const last = c ? c + Number(!!t.isX?.(c - 1)) : t.cols;
+			/* A new series of a scatter or bubble chart can be two or three columns, X, Y and size: it goes behind all of the one
+			   that is selected, and its name stands above the second. */
+			const last = !c ? t.cols : t.stride ? (Math.floor(c / t.stride) + 1) * t.stride - 1 : c;
 			if (!addCol(t, last, seriesName(ed))) return false;
 			to = { r: 0, c: last + 1 + Number(!!t.isX?.(last)) };
 			return true;

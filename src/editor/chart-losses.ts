@@ -62,7 +62,7 @@ const WORDS: Readonly<Record<LossCode, string>> = {
 const SHOWN = 6;
 
 function lostWords(ed: EditorInstance, el: ChartElement): string[] {
-	const map = el.native ? nativeMap(el.option, exportLabelsFor(ed.lang)) : null;
+	const map = el.native ? nativeMap(el.option, exportLabelsFor(ed.lang), el) : null;
 	return map?.ok ? [...new Set(map.drop.map((code) => ed.t(WORDS[code])))] : [];
 }
 

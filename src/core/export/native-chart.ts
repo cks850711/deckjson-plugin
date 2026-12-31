@@ -9,10 +9,11 @@ import { axisStep, dataNumber, degrees, fontPoints, lineWidth, PT_PER_PX, settin
 import { isObj, own, str, type Rec } from "../model/util";
 import { valueAxisExtras, type AxisExtras, type ChartExtras } from "./chart-axes";
 import { fitCategories, isCat } from "./chart-beyond";
+import { bubbleLooks, bubbleScale, bubblesOf, labelled, lostOfBubbles, sizeColumns, type Bubbles } from "./chart-bubble";
 import { areaFill, barFill, pieFill } from "./chart-fills";
 import { chartFontOpts } from "./chart-fonts";
 import { seriesLabels } from "./chart-labels";
-import { legendOf, legendSide } from "./chart-layout";
+import { chartLayout, legendOf, legendSide } from "./chart-layout";
 import { lostSettings, type LossCode, type Report } from "./chart-losses";
 import { isRing, pieTexts } from "./chart-pie";
 import { sliceColors, seriesColors } from "./chart-palette";
@@ -20,7 +21,7 @@ import { holeSize } from "./chart-pie-room";
 import { areaLine, linePoints } from "./chart-points";
 import { scatterRows } from "./chart-scatter";
 import { scatterLooks } from "./chart-scatter-look";
-import { canvasStep, type Plotted } from "./chart-steps";
+import { canvasStep, type AxisEnds, type Plotted } from "./chart-steps";
 import { barsTurned, lineMoved, orientation, turnedAxes, type TurnedAxes } from "./chart-turned";
 import { blanksAs, isBlank } from "./chart-values";
 import type { LineSeriesStyle } from "./chart-xml";
@@ -37,6 +38,8 @@ export interface ChartSeriesData {
 	name: unknown;
 	labels?: unknown[];
 	values: unknown[];
+	/** Only in a bubble chart. */
+	sizes?: unknown[];
 }
 
 export type NativeMapResult =
@@ -48,6 +51,7 @@ interface ChartSize {
 	readonly w: number;
 	readonly h: number;
 }
+const USUAL_SIZE: ChartSize = { w: 480, h: 320 };
 
 const rec = (v: unknown): Rec => (isObj(v) ? v : {});
 
@@ -188,6 +192,28 @@ function scatterChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, dr
 	};
 }
 
+/** The place of the label of a bubble: in its middle unless the option says otherwise. */
+const placeOnBubble: PlaceOf = (p) => own(POINT_POS, p ?? "inside");
+
+/** A bubble chart (chart-bubble.ts). Its plot area and the ends of its axes are those of the canvas. */
+function bubbleChart(op: Rec, ss: Rec[], { most, plot }: Bubbles, labels: ExportLabels, { w, h }: ChartSize): NativeMapResult {
+	const { x, ys, spans } = scatterRows(ss);
+	if (ys.every((y) => y.every(isBlank))) return { ok: false, reason: "scatterData" };
+	const drop = lostOfBubbles(op, ss, nvHex, placeOnBubble);
+	const withEnds = (ax: unknown, ends: AxisEnds | null): Rec => ({ ...(Array.isArray(ax) ? {} : rec(ax)), ...ends });
+	const [xAxis, yAxis] = [withEnds(op.xAxis, plot.x), withEnds(op.yAxis, plot.y)];
+	const known = { ...op, xAxis: Array.isArray(op.xAxis) ? op.xAxis : xAxis, yAxis: Array.isArray(op.yAxis) ? op.yAxis : yAxis };
+	const axes = [valueAxis(known, "xAxis", drop, { values: [x] }), valueAxis(known, "yAxis", drop, { values: ys })] as const;
+	const turned = turnedAxes(op, "xAxis", "scatter");
+	const sizes = sizeColumns(ss, x.length, spans);
+	const data = [{ name: "X", values: x }, ...ss.map((s, i) => ({ name: s.name || labels.series(i + 1), values: ys[i] ?? [], sizes: sizes[i] ?? [] }))];
+	const opts = { ...commonOpts(op, ss, placeOnBubble), ...scatterAxisOpts(xAxis, yAxis, axes), dataLabelFormatCode: "General" };
+	const layout = chartLayout({ w, h, option: op, type: "bubble", data, opts, turned, area: plot.area });
+	const bubbles = { scale: bubbleScale(most, layout.plot.w * w, layout.plot.h * h, reporter(drop)), looks: bubbleLooks(op, ss, nvHex) };
+	const extras = { axes, turned, labels: labelled(ss).map((s) => seriesLabels(s, nvHex)), rows: spans, bubbles, layout };
+	return { ok: true, drop, lineSeries: null, extras, type: "bubble", data, opts };
+}
+
 /** Both axes of a scatter chart are value axes; the library calls the x axis the category axis here too. */
 function scatterAxisOpts(x: Rec, y: Rec, [xExtra, yExtra]: readonly [AxisExtras, AxisExtras]): Opts {
 	return {
@@ -225,7 +251,7 @@ function axisNameOpts(catAx: Rec, valAx: Rec): Opts {
 }
 
 /** Whether the option maps to a native chart, and the mapping: `{ ok, type, data, opts, drop }`. Only the hole of some
- *  doughnuts depends on the size. */
+ *  doughnuts and the scale of bubbles depend on the size. */
 export function nativeMap(option: unknown, labels: ExportLabels, size?: ChartSize): NativeMapResult {
 	if (!isObj(option)) return { ok: false, reason: "notObject" };
 	const all = seriesList(option.series).filter(isObj);
@@ -235,6 +261,8 @@ export function nativeMap(option: unknown, labels: ExportLabels, size?: ChartSiz
 	if (bad) return { ok: false, reason: "unsupported", seriesType: String(bad.type) };
 	const xy = isNativeXy(option, all);
 	if (!xy && all.some((s) => s.type !== s0.type)) return { ok: false, reason: "mixedTypes" };
+	const bubbles = xy ? bubblesOf(option, all, size ?? USUAL_SIZE) : null;
+	if (bubbles) return bubbleChart(option, all, bubbles, labels, size ?? USUAL_SIZE);
 	const { op, ss, lost } = !xy && (s0.type === "bar" || s0.type === "line") ? fitCategories(option, all) : { op: option, ss: all, lost: false };
 	const placeOf = xy ? placeAt(ss) : placeIn(s0.type === "bar" && ss.some((s) => s.stack), isCat(op.xAxis) && barsTurned(op, s0.type, false));
 	const drop = lostSettings(op, ss, nvHex, placeOf);

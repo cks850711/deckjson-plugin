@@ -31,8 +31,14 @@ interface Scale {
 	getTicks(): { value: number }[];
 	isBlank(): boolean;
 }
+interface Rect {
+	readonly x: number;
+	readonly y: number;
+	readonly width: number;
+	readonly height: number;
+}
 interface Model {
-	getComponent(key: string, index: number): { axis?: { scale: Scale } } | undefined;
+	getComponent(key: string, index: number): { axis?: { scale: Scale; grid?: { getRect(): Rect } } } | undefined;
 }
 
 /* Everything else of an option leaves the scale of an axis alone: titles, tooltips, colors, pictures. */
@@ -53,15 +59,15 @@ function discard(inst: ReturnType<typeof init>): void {
 }
 
 /** Reads something from the canvas: a chart with the parts of the option that can move its scales, or null when it is
- *  not known which version of the option is drawn, or when ECharts rejects it. Nothing here depends on the size. */
-function onCanvas<T>(op: Rec, read: (model: Model) => T): T | null {
+ *  not known which version of the option is drawn, or when ECharts rejects it. The scales do not depend on the size. */
+function onCanvas<T>(op: Rec, read: (model: Model) => T, { w, h } = { w: 480, h: 320 }): T | null {
 	if (VERSIONS.some((k) => op[k] !== undefined && op[k] !== null)) return null;
 	const part: Rec = { animation: false };
 	for (const k of KEYS) if (op[k] !== undefined) part[k] = op[k];
 	// Undisposed, a chart in this mode keeps a timer
 	let inst: ReturnType<typeof init> | undefined;
 	try {
-		inst = init(null, null, { renderer: "svg", ssr: true, width: 480, height: 320 });
+		inst = init(null, null, { renderer: "svg", ssr: true, width: w, height: h });
 		inst.setOption(chartSafeOption(cloneJson(part)) as Parameters<typeof inst.setOption>[0]);
 		return read((inst as unknown as { getModel(): Model }).getModel());
 	} catch {
@@ -100,6 +106,37 @@ export const axisRanges = (op: Rec): Readonly<Record<Key, Range | null>> | null 
 		};
 		return { xAxis: ends("xAxis"), yAxis: ends("yAxis") };
 	});
+
+/** The ends of an axis and the distance of its major lines. */
+export interface AxisEnds {
+	readonly min: number;
+	readonly max: number;
+	readonly interval: number | undefined;
+}
+
+/** Where the plot area is on the canvas, in shares of the chart, and how its two axes run. One that does not count in
+ *  equal steps has no ends here: a native chart has it another way. */
+export interface CanvasPlot {
+	readonly area: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+	readonly x: AxisEnds | null;
+	readonly y: AxisEnds | null;
+}
+
+const exact = (n: number): number => Number(n.toPrecision(12));
+
+function endsOf(scale: Scale): AxisEnds | null {
+	const [min, max] = scale.getExtent();
+	return scale.type === "interval" && isFinite(min) && isFinite(max) ? { min: exact(min), max: exact(max), interval: axisStep(exact(scale.getInterval())) } : null;
+}
+
+/** The plot area of a chart of this size whose axes both have numbers; null for any other, and when it is not known. */
+export const canvasPlot = (op: Rec, size: { readonly w: number; readonly h: number }): CanvasPlot | null =>
+	onCanvas(op, (model): CanvasPlot | null => {
+		const [x, y] = [model.getComponent("xAxis", 0)?.axis, model.getComponent("yAxis", 0)?.axis];
+		const rect = x?.grid?.getRect();
+		if (!x || !y || !rect || ![x, y].every((a) => ["interval", "log"].includes(a.scale.type))) return null;
+		return { area: { x: rect.x / size.w, y: rect.y / size.h, w: rect.width / size.w, h: rect.height / size.h }, x: endsOf(x.scale), y: endsOf(y.scale) };
+	}, size);
 
 const numbers = (list: readonly unknown[]): number[] => list.filter((v) => typeof v === "number");
 
