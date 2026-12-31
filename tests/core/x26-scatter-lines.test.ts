@@ -107,6 +107,14 @@ describe("X26 points joined by a line", () => {
 		expect(ss.map((s) => val(s, "c:smooth"))).toEqual(["0", "1", "0"]);
 	});
 
+	it("X26 the legend has room for the longer keys of dashed lines", async () => {
+		const wide = async (type: string): Promise<number> => {
+			const { doc } = await files({ ...plot([line(PTS, { name: "A", lineStyle: { type } }), line(PTS, { name: "B" })]), legend: { bottom: 5 } });
+			return Number(val(all(doc, "c:legend")[0], "c:layout", "c:manualLayout", "c:w"));
+		};
+		expect(await wide("dashed")).toBeGreaterThan((await wide("solid")) * 1.5);
+	});
+
 	it("X26 without a word each type has the points of the canvas", async () => {
 		const { doc } = await files(plot([line(PTS), { type: "scatter", data: PTS }]));
 		expect(all(doc, "c:ser").map((s) => marker(kid(s, "c:marker")))).toEqual([["circle", "3", "FFFFFF", null, ["19050", "5470C6"]], ["circle", "8", "91CC75", "80000", null]]);
