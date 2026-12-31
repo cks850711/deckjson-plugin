@@ -14,6 +14,7 @@ Draft of the next version.
 
 **Improved**
 
+- When a chart would lose something by changing its type, “Edit chart” now asks first and lists what goes: extra columns of the points, data in a `dataset`, a second axis, and the title, range, logarithmic scale, tick interval or direction of an axis. Before, only a pie chart with several series asked. Numbers written as pairs of a category and a value now stay with their category, and a chart with two value axes can still be drawn afterwards.
 - The help panel is easier to read: names such as vault, JSON and ECharts are explained where they first appear, and it no longer says the shape editor can be dragged out of the way.
 - In the Edit chart window every label stays on one line with its box, colour and unit, however narrow the tab is, and the boxes line up in columns.
 - Drag a slide to the top or bottom edge of the slide list and the list scrolls by itself, so the slide can go to a place that was out of sight.
@@ -45,6 +46,7 @@ Draft of the next version.
 
 **改進**
 
+- 換圖種會弄丟東西時，「編輯圖表」會先問，並列出哪些會不見：點上多出來的欄位、放在 `dataset` 的資料、第二條座標軸，以及座標軸的名稱、最小值和最大值、對數刻度、刻度間隔、反轉。以前只有多個系列換成圓餅圖會問。寫成「類別、數值」一對一對的資料，數字會留在原本的類別；有兩條數值軸的圖換圖種後也畫得出來。
 - 說明面板更好懂：vault、JSON、ECharts 等名稱在第一次出現時有一句解釋；拿掉「圖形編輯器可以拖走」這句與實際不符的話。
 - 「編輯圖表」視窗裡，標籤和它的輸入框、顏色格、單位一定在同一行，分頁再窄也不會拆開；各欄上下對齊。
 - 在縮圖欄把頁面拖到上下邊緣，清單會自動捲動，可以放到原本看不到的位置。

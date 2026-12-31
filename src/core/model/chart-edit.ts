@@ -4,6 +4,7 @@
  * controls and uses these. */
 import { seriesList } from "./chart";
 import { askRoom, dropRoom, isBubbles, toBubbles, toPoints } from "./chart-bubble";
+import { dropAxisRefs, flipSeries, placeAll, trimPoints } from "./chart-places";
 import { catToRadar, radarParts, radarToCat } from "./chart-radar";
 import { catToXy, isXyChart, xyToCat } from "./chart-xy";
 import { isObj, isRec, own, setOwn, text, type Rec } from "./util";
@@ -114,6 +115,7 @@ function fromPie(op: Rec, sh: Extract<ChartShape, { kind: "pie" }>, itemName: (n
 	const s0 = sh.ss[0] as Rec;
 	const rows = (Array.isArray(s0.data) ? s0.data : []).map((v, i) => ({ name: (isRec(v) && v.name ? text(v.name) : "") || itemName(i + 1), value: cvNum(v), rest: waiting(v) }));
 	for (const k of ["radius", "roseType", "center", "startAngle"]) Reflect.deleteProperty(s0, k);
+	dropAxisRefs(s0, "both");
 	s0.type = "bar";
 	s0.data = rows.map((x) => (Object.keys(x.rest).length ? { ...x.rest, value: x.value } : x.value));
 	op.xAxis = { type: "category", data: rows.map((x) => x.name) };
@@ -123,7 +125,8 @@ function fromPie(op: Rec, sh: Extract<ChartShape, { kind: "pie" }>, itemName: (n
 
 /** Turns the chart into `kind`. Within a family (bar and horizontal bar, bar line and area, pie and
  *  doughnut) the data stays as it is; between a category chart and a pie it changes shape, which loses
- *  nothing but every series after the first. From and to a scatter chart, see chart-xy.ts, a radar
+ * 
+ *  nothing but every series after the first; what else can get lost is asked before (chart-kind-losses.ts). From and to a scatter chart, see chart-xy.ts, a radar
  *  chart, see chart-radar.ts; a bubble chart is a scatter chart with sizes (chart-bubble.ts). `itemName(n)` names a slice that has no name, `bubble` is the diameter of
  *  the largest bubble of a new chart. A chart the panel does not cover is left alone. */
 export function setChartKind(op: Rec, kind: ChartKind, itemName: (n: number) => string, bubble?: (op: Rec) => number | undefined): void {
@@ -141,6 +144,8 @@ export function setChartKind(op: Rec, kind: ChartKind, itemName: (n: number) => 
 	}
 	const toPieKind = kind === "pie" || kind === "doughnut";
 	const points = kind === "scatter" || kind === "bubble";
+	if (now === "scatter" && sh.kind === "xy" && kind !== now) trimPoints(sh.ss);
+	if (sh.kind === "cat" && (points || toPieKind || kind === "radar")) placeAll(op, sh.ss, sh.catKey);
 	if (sh.kind === "xy" && !points) {
 		if (toPieKind) op.series = sh.ss.slice(0, 1);
 		xyToCat(op, seriesList(op.series).filter(isRec));
@@ -178,6 +183,7 @@ function applyKind(op: Rec, sh: ChartShape, kind: ChartKind): void {
 		const v = op[sh.valKey];
 		op[want] = c;
 		op[want === "xAxis" ? "yAxis" : "xAxis"] = v;
+		for (const s of sh.ss) flipSeries(s, true);
 	}
 	for (const s of sh.ss) {
 		const bars = kind === "bar" || kind === "barH";

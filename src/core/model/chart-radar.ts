@@ -4,6 +4,7 @@
  * that a radar chart does not have is told by radarRefusal(). */
 import { isScalar, scalarOf } from "./chart-number";
 import { dataNumber, settingNumber } from "./option-number";
+import { AXIS_REFS, labelsOf } from "./chart-places";
 import { arr, cloneJson, isRec, text, type Rec } from "./util";
 
 /** The parts of the option a radar chart is made of. */
@@ -125,10 +126,7 @@ export const waitingOf = (shape: unknown): unknown[] | null => (isRec(shape) && 
 
 function shapeOf(s: Rec, count: number): Rec {
 	const data = arr(s.data);
-	const value = Array.from({ length: count }, (_v, i) => {
-		const v = scalarOf(data[i]);
-		return dataNumber(Array.isArray(v) ? (v as unknown[])[1] : v);
-	});
+	const value = Array.from({ length: count }, (_v, i) => dataNumber(scalarOf(data[i])));
 	const rest = value.map((_v, i) => (isRec(data[i]) ? without(data[i], "value") : null));
 	const hidden = s.showSymbol === false ? ["symbol"] : [];
 	return { ...without(s, "type", "data", "id", "radarLook", ...hidden), value, ...(rest.some((r) => r && Object.keys(r).length) ? { [WAITING]: rest } : {}) };
@@ -147,9 +145,10 @@ function radarFor(names: readonly string[], shapes: readonly Rec[], before: unkn
 	return { ...(isRec(before) ? look : usual), indicator: same ? old : fresh };
 }
 
-/** A chart with categories becomes a radar chart: a spoke for each category, a shape for each series. */
+/** A chart with categories becomes a radar chart: a spoke for each category, a shape for each series. The numbers are in
+ *  the order of the categories. */
 export function catToRadar(op: Rec, ss: readonly Rec[], catKey: "xAxis" | "yAxis"): void {
-	const cats = arr((op[catKey] as Rec).data).map((v) => text(scalarOf(v)));
+	const cats = labelsOf(op[catKey]);
 	const count = ss.reduce((n, s) => Math.max(n, arr(s.data).length), cats.length);
 	const names = Array.from({ length: Math.max(1, count) }, (_n, i) => cats[i] ?? "");
 	const shapes = ss.map((s) => shapeOf(s, names.length));
@@ -196,7 +195,7 @@ export function radarToCat(op: Rec, { radar, marks, s, shapes }: RadarParts): vo
 		// That a radar chart has no points says nothing about another kind of chart, unless this shape says so itself
 		const ownPoints = isRec(shape) ? shape : {};
 		const unsaid = ["symbol", "symbolSize"].filter((k) => full[k] === undefined || (ownPoints[k] === undefined && !hasPoints(s)));
-		const plain = without(full, "value", WAITING, ...unsaid);
+		const plain = without(full, "value", WAITING, ...AXIS_REFS, ...unsaid);
 		return { ...plain, type: "line", data, ...(n === 0 ? { radarLook: look } : {}) };
 	});
 	Reflect.deleteProperty(op, "radar");

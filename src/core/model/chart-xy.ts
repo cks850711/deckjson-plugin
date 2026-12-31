@@ -3,6 +3,7 @@
  * draws the same points with one. So the type of a series says whether it is joined, and a chart of such series is
  * one kind here, whatever the mix. */
 import { readNumber, scalarOf } from "./chart-number";
+import { axesOf, dropAxisRefs, flipSeries, hasGrids, labelsOf, oneGrid } from "./chart-places";
 import { arr, isRec, text, type Rec } from "./util";
 
 /** How the points of a series are joined. */
@@ -56,8 +57,6 @@ export function setJoin(s: Rec, to: XyJoin): void {
 
 /* ---- from and to a chart with categories ---- */
 
-const nameOf = (label: unknown): string => text(scalarOf(label));
-
 /** The X of each category: the numbers they are, or 1, 2, 3 as in PowerPoint when one of them is none. `name` is what
  *  the number does not say; the point keeps it, so that going back brings the categories back. */
 function placesOf(labels: readonly string[], count: number): { x: number; name: string }[] {
@@ -76,8 +75,7 @@ function dotted(s: Rec, places: readonly { x: number; name: string }[]): void {
 	const data = arr(s.data);
 	s.data = places.map(({ x, name }, i) => {
 		const d = data[i];
-		const v = scalarOf(d);
-		const value = [x, (Array.isArray(v) ? (v as unknown[])[1] : v) ?? null];
+		const value = [x, scalarOf(d) ?? null];
 		return isRec(d) || name ? { ...(isRec(d) ? d : {}), ...(name ? { name } : {}), value } : value;
 	});
 	s.type = "scatter";
@@ -88,12 +86,15 @@ function dotted(s: Rec, places: readonly { x: number; name: string }[]): void {
 	if (line && !style.color) s.itemStyle = { ...style, color: line };
 }
 
-/** A chart with categories becomes a scatter chart. `catKey` is the axis with the names, which gives the X axis. */
+/** A chart with categories becomes a scatter chart; its numbers are in the order of the categories. `catKey` is the axis with the names, which gives the X axis. */
 export function catToXy(op: Rec, ss: readonly Rec[], catKey: "xAxis" | "yAxis"): void {
 	const cat = isRec(op[catKey]) ? op[catKey] : {};
 	const values = op[catKey === "xAxis" ? "yAxis" : "xAxis"];
-	const places = placesOf(arr(cat.data).map(nameOf), ss.reduce((n, s) => Math.max(n, arr(s.data).length), 0));
-	for (const s of ss) dotted(s, places);
+	const places = placesOf(labelsOf(cat), ss.reduce((n, s) => Math.max(n, arr(s.data).length), 0));
+	for (const s of ss) {
+		dotted(s, places);
+		if (catKey === "yAxis") flipSeries(s, false);
+	}
 	without(cat, ["data", "boundaryGap", "min", "max"]);
 	cat.type = "value";
 	op.xAxis = cat;
@@ -146,7 +147,15 @@ export function xyToCat(op: Rec, ss: readonly Rec[]): void {
 		s.data = data;
 		s.type = "line";
 	});
-	const axis: Rec = isRec(op.xAxis) ? op.xAxis : {};
+	// The categories are one axis for all series. In other plot areas there is none, so those go
+	const [axis = {}] = axesOf(op.xAxis);
+	const grids = hasGrids(op);
+	for (const s of ss) dropAxisRefs(s, grids ? "both" : "xAxis");
+	if (grids) {
+		op.yAxis = axesOf(op.yAxis)[0];
+		oneGrid(op);
+		for (const ax of [axis, op.yAxis as Rec]) without(ax, ["gridIndex", "gridId"]);
+	}
 	without(axis, ["min", "max", "interval", "minInterval", "maxInterval", "splitNumber", "scale", "logBase", "minorTick", "minorSplitLine"]);
 	axis.type = "category";
 	axis.data = rows.map((r) => r.name || text(r.x));
