@@ -101,7 +101,7 @@ export function savingView(api: SavingApi, viewType: string) {
 			return docsOf(api, { app: this.app, file: () => this.file, doc: () => this.contentEl.ownerDocument, mark: (dirty) => this.mark(dirty), endShow: () => this.endShow() }, signal);
 		}
 
-		private endShow(): void {
+		protected endShow(): void {
 			if (this.tab?.editor) endPresent(this.tab.editor);
 		}
 

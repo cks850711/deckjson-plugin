@@ -185,6 +185,25 @@ export function enterTyped(ed: EditorInstance): void {
  *  method is still composing. */
 export const typedUnfinished = (ed: EditorInstance): boolean => unwritten(ed) !== null;
 
+/** Whether a number box shows something typed that is no number ("-"); its value is empty then, as if it were. */
+function unreadable(ed: EditorInstance): boolean {
+	const v = visits.get(ed);
+	return !!v?.typed && v.node.validity.badInput && !v.node.closest("[hidden]");
+}
+
+/** Whether leaving the box now could give up something that is typed in it. */
+export const typedAtRisk = (ed: EditorInstance): boolean => typedUnfinished(ed) || unreadable(ed);
+
+/** Writes what is typed, as enterTyped() does. False when the deck does not take it: it is still in the box then, where
+ *  leaving the box would put the old value back. An emptied box has nothing to lose, and a composition is finished by
+ *  leaving the box. */
+export function tryTyped(ed: EditorInstance): boolean {
+	enterTyped(ed);
+	if (unreadable(ed)) return false;
+	const v = unwritten(ed);
+	return !v || v.composing !== null || v.node.value === "";
+}
+
 /** Writes what is typed, as leaving the box does, before what it writes to changes. The focus stays where it is. */
 export function leaveTyped(ed: EditorInstance): void {
 	const at = visits.get(ed);
@@ -324,8 +343,9 @@ export function listenTyped(ed: EditorInstance, container: HTMLElement, enter: E
 	});
 }
 
-/* Saving writes the box without leaving it; undo and redo leave it themselves (history-buttons.ts). */
-const STAY = '[data-role="tb-save"], [data-role="tb-undo"], [data-role="tb-redo"]';
+/* Saving writes the box without leaving it, and so does a slide show before it starts (present.ts); undo and
+ * redo leave it themselves (history-buttons.ts). */
+const STAY = '[data-role="tb-save"], [data-role="tb-undo"], [data-role="tb-redo"], [data-role="present-open"]';
 const BUTTONS = "button, input[type=checkbox]";
 
 /** A press outside the box leaves it before anything acts on the press: what the press does starts from the value,

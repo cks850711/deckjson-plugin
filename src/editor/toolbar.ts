@@ -10,7 +10,7 @@ import { toggleLayers } from "./layers";
 import { openHelp } from "./help/panel";
 import { openJsonView } from "./json-view";
 import { openSnapshot } from "./snapshot";
-import { present } from "./present";
+import { holdTyped, present } from "./present";
 import { openVideo } from "./video";
 import type { EditorInstance } from "./instance";
 
@@ -33,7 +33,10 @@ export function buildToolbar(ed: EditorInstance): void {
 	for (const [role, label, run, tip] of buttons) {
 		const text = ed.t(label);
 		const b = h(ed.doc, "button", { cls: "dje-tb", role, text, attrs: { title: tip ? ed.t(tip) : text, type: "button" } });
-		if (role === "present-open") b.prepend(h(ed.doc, "span", { cls: "dje-sign dje-present-sign", text: "\u25B6\uFE0E", attrs: { "aria-hidden": "true" } }));
+		if (role === "present-open") {
+			b.prepend(h(ed.doc, "span", { cls: "dje-sign dje-present-sign", text: "\u25B6\uFE0E", attrs: { "aria-hidden": "true" } }));
+			holdTyped(ed, b);
+		}
 		ed.listen(b, "click", run);
 		ed.layout.toolbar.appendChild(b);
 	}

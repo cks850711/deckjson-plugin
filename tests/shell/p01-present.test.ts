@@ -62,7 +62,7 @@ async function world() {
 	active = view;
 	const added: { id: string; name: string; hotkeys?: unknown; checkCallback(checking: boolean): boolean }[] = [];
 	registerPresentCommand({ app, addCommand: (c: (typeof added)[number]) => void added.push(c) } as never, { FileView: FileView as never, kit }, VIEW_TYPE_DECK);
-	const tab = (view as unknown as { tab: { onDiskChanged(): Promise<void>; editor: { services: { openLink?(url: string): void } } } }).tab;
+	const tab = (view as unknown as { tab: { onDiskChanged(): Promise<void>; editor: { services: { openLink?(url: string): void; confirm?(m: string, d: string): unknown; prompt?(m: string, d: string): unknown } } } }).tab;
 	return { view, tab, file, scopes, openLink, command: added[0] as (typeof added)[number], setActive: (v: unknown) => void (active = v) };
 }
 
@@ -131,6 +131,17 @@ describe("P01 the show ends with its deck", () => {
 		void w.tab.onDiskChanged();
 		await until(() => FakeModal.made.length > 0);
 		expect(show()).toBeNull();
+	});
+});
+
+describe("P01 a question of the editor", () => {
+	it.each(["confirm", "prompt"] as const)("P01 ends the show, which would cover it (%s)", async (ask) => {
+		const w = await world();
+		w.command.checkCallback(false);
+		void w.tab.editor.services[ask]?.("Go on?", "");
+		await until(() => FakeModal.made.length > 0);
+		expect([show(), w.scopes.length]).toEqual([null, 0]);
+		await w.view.onClose();
 	});
 });
 

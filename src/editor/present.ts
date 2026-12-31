@@ -9,6 +9,7 @@
  * shortcuts see them (`services.holdKeys`), and those that come anyway are caught on the show itself. */
 import { firstShown, lastShown, linkTarget, nextShown, previousShown, showTransition } from "../core/model/show";
 import type { Link } from "../core/model/types";
+import { applyTyped } from "./chart-json";
 import { geomOpen } from "./geom-state";
 import type { EditorInstance } from "./instance";
 import { focusPages, showPage } from "./page-keys";
@@ -17,6 +18,7 @@ import { isNode } from "./realm";
 import { dialogOpen, endWork } from "./sorter";
 import { sorterOpen } from "./sorter-state";
 import { drop, later, type Timer } from "./timers";
+import { tryTyped, typedAtRisk } from "./typed-field";
 
 interface Show {
 	readonly stage: PresentStage;
@@ -144,8 +146,24 @@ async function fullScreen(s: Show): Promise<void> {
 	}
 }
 
+/** The button takes no focus while something is typed in a field: leaving the field would give up what the deck does
+ *  not take, before present() could say so. */
+export function holdTyped(ed: EditorInstance, button: HTMLElement): void {
+	ed.listen(button, "pointerdown", (e) => {
+		if (typedAtRisk(ed)) e.preventDefault();
+	});
+}
+
+/** Whether nothing typed would be lost by a show: it is written, or comes back afterwards (endWork). Else the person is
+ *  told why there is no show, and the text stays where it is. */
+function typedSafe(ed: EditorInstance): boolean {
+	if (tryTyped(ed)) return applyTyped(ed);
+	ed.services.notify?.(ed.t("沒有開始放映：有一格輸入的內容不能用，請先改好"));
+	return false;
+}
+
 /** Starts the show on the open page. False when it cannot: it is on already, or something is open whose content is not
- *  in the deck yet (the shape editor, a dialog). */
+ *  in the deck yet and cannot be put there (the shape editor, a dialog, a text that is not finished). */
 export function present(ed: EditorInstance): boolean {
 	const doc = ed.viewDoc;
 	const win = doc.defaultView;
@@ -154,6 +172,7 @@ export function present(ed: EditorInstance): boolean {
 		ed.services.notify?.(ed.t("圖形編輯器開著時不能用，請先按「確定」或「取消」"));
 		return false;
 	}
+	if (!typedSafe(ed)) return false;
 	const { held, redraw } = endWork(ed);
 	const stage = new PresentStage(win, ed.deck, { idPrefix: `${ed.idPrefix}-show`, lang: ed.envLang, defaults: ed.defaults }, { name: ed.t("放映"), end: ed.t("放映結束，按任意鍵離開") });
 	const s: Show = { stage, doc, index: ed.pageIndex(), over: false, fresh: false, full: false, focus: null, held, release: () => undefined };

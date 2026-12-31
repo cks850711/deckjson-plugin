@@ -9,7 +9,7 @@ import { ChartTextError, parseMapText, parseOptionText, settleOption, type Chart
 import { setOwn, type Rec } from "../core/model/util";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
-import { chartTarget, type ChartUi } from "./chart-state";
+import { chartTarget, chartUis, type ChartUi } from "./chart-state";
 
 const MAP_NAME_MAX = 40;
 
@@ -54,7 +54,8 @@ export function writeMapList(ed: EditorInstance, ui: ChartUi): void {
 /** Reads the option of the chart the window is for into the text box, and the maps into the list. */
 export function readJsonPage(ed: EditorInstance, ui: ChartUi): void {
 	const el = chartTarget(ed, ui);
-	if (el) ui.area.value = JSON.stringify(el.option, null, 1);
+	/* The default value is what was read or applied last: another value was typed by the person. */
+	if (el) ui.area.value = ui.area.defaultValue = JSON.stringify(el.option, null, 1);
 	writeMapList(ed, ui);
 }
 
@@ -74,25 +75,34 @@ function colorCheck(ed: EditorInstance): ((v: string) => boolean) | undefined {
 }
 
 /** "Apply": writes the text into the chart's option and draws again; the window and the text stay as they are.
- *  False when the text is refused (the person is told why and nothing is written) or the chart is gone. */
-export function applyJson(ed: EditorInstance, ui: ChartUi): boolean {
+ *  False when the text is refused (the person is told why, in `refused`, and nothing is written) or the chart is gone. */
+export function applyJson(ed: EditorInstance, ui: ChartUi, refused = "option JSON 解析失敗：{0}"): boolean {
 	const el = chartTarget(ed, ui);
 	if (!el || ui.tab !== "json") return false;
 	let option: Rec;
 	try {
 		option = parseOptionText(ui.area.value);
 	} catch (err) {
-		ed.services.notify?.(ed.t("option JSON 解析失敗：{0}", reason(ed, err)));
+		ed.services.notify?.(ed.t(refused, reason(ed, err)));
 		return false;
 	}
 	const report = settleOption(option, ed.deck.maps ?? null, colorCheck(ed));
 	ed.commitUndo();
 	el.option = option;
 	if (el.native && !nativeChartOk(option)) delete el.native;
+	ui.area.defaultValue = ui.area.value;
 	void ed.render();
 	const told = issues(ed, report);
 	if (told) ed.services.notify?.(told);
 	return true;
+}
+
+/** Applies what is typed on the page and not applied yet, before a slide show (P01) covers the window or changes the
+ *  page, which closes it. Also when the slide sorter has the window out of sight. False when the text is refused. */
+export function applyTyped(ed: EditorInstance): boolean {
+	const ui = chartUis.get(ed);
+	if (!ui || ui.tab !== "json" || !chartTarget(ed, ui) || ui.area.value === ui.area.defaultValue) return true;
+	return applyJson(ed, ui, "沒有開始放映：圖表的 option JSON 還不能套用（{0}）。請先改好，或關掉「編輯圖表」視窗放棄修改");
 }
 
 /** "Import map": the person picks a GeoJSON file and names the map; it goes into the deck's maps as one undo step. */

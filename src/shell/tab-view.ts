@@ -43,7 +43,7 @@ export function tabView(api: ObsidianApi, viewType: string) {
 		/** Reads `file` into the view's editor, making the editor tab the first time. */
 		protected async showDeck(file: TFile): Promise<void> {
 			if (!this.tab) {
-				const made = tabSettings(api.settings, api.kit, { doc: () => this.contentEl.ownerDocument, deckPath: () => this.file?.path ?? null });
+				const made = tabSettings(api.settings, api.kit, { doc: () => this.contentEl.ownerDocument, deckPath: () => this.file?.path ?? null, asking: () => this.endShow() });
 				this.disposeServices = made?.dispose ?? null;
 				this.tab = new EditorTab(editorRoot(this.contentEl), {
 					lang: api.getLanguage(),

@@ -27,6 +27,8 @@ export interface TabContext {
 	doc(): Document;
 	/** The vault path of the deck the tab shows; null when it shows none. */
 	deckPath(): string | null;
+	/** Called before the editor asks something: a slide show would cover the question. */
+	asking?(): void;
 }
 
 export function reasonOf(problem: SaveProblemInfo, lang: string, configDir: string): string {
@@ -40,14 +42,15 @@ export function reasonOf(problem: SaveProblemInfo, lang: string, configDir: stri
 
 function shellServices(kit: ShellKit, store: SettingsStore | undefined, ctx: TabContext, signal: () => AbortSignal): EditorServices {
 	const where = () => ({ doc: ctx.doc(), signal: signal() });
+	const asked = () => (ctx.asking?.(), where());
 	const { draggedImage, holdKeys, openLink } = kit;
 	return {
 		...(draggedImage ? { draggedImage: (e: DragEvent) => draggedImage(e, ctx.doc()) } : {}),
 		...(holdKeys ? { holdKeys } : {}),
 		...(openLink ? { openLink } : {}),
 		notify: (message) => kit.notice(message),
-		confirm: (message) => kit.dialogs.confirm(where(), message),
-		prompt: (message, def) => kit.dialogs.prompt(where(), message, def),
+		confirm: (message) => kit.dialogs.confirm(asked(), message),
+		prompt: (message, def) => kit.dialogs.prompt(asked(), message, def),
 		pickFile: (accept) => pickFile(where(), accept, (file) => kit.notice(dialogStringsFor(kit.lang()).notAccepted(file.name, accept))),
 		async saveFile(name, blob) {
 			const s = dialogStringsFor(kit.lang());

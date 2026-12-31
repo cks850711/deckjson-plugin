@@ -4,6 +4,7 @@
 import { Window } from "happy-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { followWindow, mount, present, type EditorInstance, type MountOptions } from "../../src/editor/index";
+import { openGeomEditor } from "../../src/editor/geom-session";
 import { installFakeCanvas } from "../core/render-dom";
 
 installFakeCanvas();
@@ -29,7 +30,8 @@ const show = () => document.querySelector<HTMLElement>('[data-role="present"]');
 const layers = () => Array.from(document.querySelectorAll<HTMLElement>('[data-role="present-page"]'));
 /** The pages that are drawn in the show and not hidden, by the text on them. */
 const seen = () => layers().filter((n) => n.dataset.waiting === undefined).map((n) => n.textContent);
-const over = () => !document.querySelector<HTMLElement>('[data-role="present-end"]')?.hidden;
+/** The black page is on. Not without a show: a show that was left is not at its end. */
+const over = () => document.querySelector<HTMLElement>('[data-role="present-end"]')?.hidden === false;
 const button = (root: Element) => root.querySelector<HTMLButtonElement>('[data-role="present-open"]') as HTMLButtonElement;
 
 function press(k: string, more: KeyboardEventInit = {}): KeyboardEvent {
@@ -123,9 +125,12 @@ describe("P01 after the last page", () => {
 		press("ArrowRight");
 		press("Shift");
 		press("ArrowRight", { repeat: true });
+		press("ArrowRight", { repeat: true });
+		expect(show()).not.toBeNull();
 		expect(over()).toBe(true);
 		press("ArrowRight");
 		expect(show()).toBeNull();
+		expect(over()).toBe(false);
 		expect(ed.pageId).toBe("p5");
 	});
 
@@ -363,7 +368,15 @@ describe("P01 the screen and the keys of the program around it", () => {
 	});
 
 	it("P01 no show while the shape editor or a dialog is open; one show at a time", async () => {
-		const { ed, root } = await open();
+		const said: string[] = [];
+		const shape = { id: "g", type: "shape", shape: "custGeom", x: 10, y: 10, w: 100, h: 100, points: [{ x: 0, y: 0, moveTo: true }, { x: 100, y: 0 }, { x: 100, y: 100 }, { close: true }] };
+		const { ed, root } = await open({ deck: deck({ 1: { elements: [shape] } }), services: { notify: (m) => void said.push(m) } });
+		await openGeomEditor(ed, ed.deck.pages[0]?.elements[0] as never);
+		expect(ed.debugState().geom.open).toBe(true);
+		expect(present(ed)).toBe(false);
+		expect([show(), said, ed.debugState().geom.open]).toEqual([null, ["圖形編輯器開著時不能用，請先按「確定」或「取消」"], true]);
+		click(root.querySelector('[data-role="geom-cancel"]') as Element);
+		expect(ed.debugState().geom.open).toBe(false);
 		click(root.querySelector('[data-role="snap-open"]') as Element);
 		expect(present(ed)).toBe(false);
 		click(root.querySelector('[data-role="snap-close"]') as Element);
