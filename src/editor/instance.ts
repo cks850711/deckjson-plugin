@@ -11,6 +11,7 @@ import type { TextSel } from "../core/model/runs";
 import { liveSelection, modelSize, type SelectableElement } from "../core/model/selection";
 import type { CellSel } from "../core/model/table-cells";
 import type { Deck, Page, PageElement } from "../core/model/types";
+import { beforeStep } from "./before-step";
 import { attachCanvas, type DragState } from "./canvas";
 import { cropId, drawCrop } from "./crop";
 import { attachCellEdit, cellEditState, cellSelectionChanged, flushCellEdit, openCellEdit } from "./cell-edit";
@@ -232,14 +233,13 @@ export class EditorInstance extends EditorTarget {
 		this.history.commit(before);
 	}
 
-	/* What is typed in a field is a step of its own, the first one to go back. */
 	undo(): void {
-		leaveTyped(this);
+		beforeStep(this);
 		this.restore(this.history.undo(this.snapshot()));
 	}
 
 	redo(): void {
-		leaveTyped(this);
+		beforeStep(this);
 		this.restore(this.history.redo(this.snapshot()));
 	}
 
