@@ -2356,6 +2356,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Beside the name of a series it is the name that gets shorter. */
+.deckjson-editor .dje-chart-rowname ~ .dje-chart-select {
+  flex: none;
+}
 .deckjson-editor .dje-chart-select {
   min-width: 48px;
   padding: 2px 4px;

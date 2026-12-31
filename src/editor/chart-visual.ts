@@ -96,8 +96,8 @@ function noteNode(ed: EditorInstance, sec: string, n: Note): HTMLElement {
 /** Whether an item can be told from its own text. One that cannot (a colour, a list, a size after a title) is about what is before it. */
 const namesItself = (it: Item): boolean => it.type === "rowname" || (it.type === "color" ? !!it.labelled : it.type !== "hint" && fillText(it.name) !== "");
 
-/** Whether a group needs the whole width of the row: a text box, a sentence, or a list after a number. */
-const isWide = (g: readonly Item[]): boolean => g.some((it, i) => it.type === "text" || it.type === "hint" || (it.type === "select" && g[i - 1]?.type === "number"));
+/** Whether a group needs the whole width of the row: a text box, a sentence, or a list after a number or a colour. */
+const isWide = (g: readonly Item[]): boolean => g.some((it, i) => it.type === "text" || it.type === "hint" || (it.type === "select" && ["number", "color"].includes(g[i - 1]?.type ?? "")));
 
 /** The items of a row in the groups that stay on one line; the row wraps between them only (K91). */
 function groupsOf(items: readonly Item[]): Item[][] {
