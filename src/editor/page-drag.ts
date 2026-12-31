@@ -17,6 +17,8 @@ import { drop, later, type Timer } from "./timers";
 
 /** Time between two steps of the list scrolling by itself. */
 const STEP_MS = 16;
+/** How high the line is that shows where the row would land (editor.css). */
+const LINE_PX = 3;
 
 export interface PageDrag {
 	id: string;
@@ -44,17 +46,17 @@ function others(ed: EditorInstance, id: string): { mids: number[]; rects: DOMRec
 	return { mids: rects.map((r) => r.top + r.height / 2), rects };
 }
 
-/** Where the line for a drop into `slot` is, in the window. */
+/** Where the upper edge of the line for a drop into `slot` is, in the window. */
 const lineAt = (rects: readonly DOMRect[], slot: number): number => (slot < rects.length ? (rects[slot]?.top ?? 0) - 4 : (rects.at(-1)?.bottom ?? 0) + 4);
 
-/** `slot`, or the nearest one whose line can be seen: a page must not land where the list does not show it. A list
+/** `slot`, or the nearest one whose whole line can be seen: a page must not land where the list does not show it. A list
  *  that shows all its pages takes every slot. */
 function slotInSight(list: HTMLElement, rects: readonly DOMRect[], slot: number): number {
 	if (list.scrollHeight <= list.clientHeight) return slot;
 	const { top, bottom } = list.getBoundingClientRect();
 	let at = slot;
 	while (at < rects.length && lineAt(rects, at) < top) at++;
-	while (at > 0 && lineAt(rects, at) > bottom) at--;
+	while (at > 0 && lineAt(rects, at) + LINE_PX > bottom) at--;
 	return at;
 }
 
