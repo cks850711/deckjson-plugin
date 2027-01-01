@@ -9,3 +9,11 @@ describe("the keys the deck tab takes from Obsidian", () => {
 		}
 	});
 });
+
+describe("the keys of the slide sorter", () => {
+	/* Obsidian hands over only what is registered: in the program Cmd/Ctrl+A did nothing, while every editor test passed. */
+	it("G01 Mod+A is handed to the editor, without Shift or Alt", () => {
+		const taken = EDITOR_KEYS.filter((b) => b.key.toLowerCase() === "a").map((b) => b.mods);
+		expect(taken).toEqual([["Mod"]]);
+	});
+});

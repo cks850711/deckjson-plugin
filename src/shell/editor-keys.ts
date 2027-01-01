@@ -18,6 +18,8 @@ export const EDITOR_KEYS: readonly Binding[] = [
 	{ mods: ["Mod"], key: "d" },
 	{ mods: ["Mod"], key: "b" },
 	{ mods: ["Mod"], key: "i" },
+	/* All pages of the slide sorter (G01). Everywhere else it is handed back, so a field still selects its text. */
+	{ mods: ["Mod"], key: "a" },
 	{ mods: [], key: "Delete" },
 	{ mods: [], key: "Backspace" },
 	{ mods: [], key: "Escape" },
