@@ -49,6 +49,14 @@ describe("C04 which charts are scatter charts", () => {
 		expect(to(op, "bar")).toEqual(before);
 	});
 
+	it.each<[string, Rec, string | null]>([
+		["says nothing", {}, "scatter"],
+		["has names", { data: ["a", "b"] }, null],
+	])("C04 an axis without a type that %s, for X and for Y", (_what, axis, kind) => {
+		expect(kindOf({ ...apart(), xAxis: clone(axis) })).toBe(kind);
+		expect(kindOf({ ...apart(), yAxis: clone(axis) })).toBe(kind);
+	});
+
 	it("C04 joined points can be a native chart, a line without an X cannot", () => {
 		const op = apart();
 		for (const s of series(op)) setJoin(s, "straight");

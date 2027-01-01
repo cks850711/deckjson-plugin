@@ -16,6 +16,8 @@ const kind = async (h: Harness, value: string): Promise<void> => {
 	list.dispatchEvent(new Event("change", { bubbles: true }));
 	await settle(h);
 };
+/** What the lists of the window are set to. */
+const kinds = (h: Harness): string[] => Array.from(h.root.querySelectorAll<HTMLSelectElement>('[data-role="chart-modal"] select')).map((s) => s.value);
 
 afterEach(closeAll);
 
@@ -48,6 +50,23 @@ describe("C04 the chart window with a scatter chart", () => {
 		await put(h, 1, 2, "9");
 		expect(series(h, "s").map((s) => s.data)).toEqual([[[1, 2], [3, 4]], [[9, 5], [3, 6]]]);
 		expect(button(h, "chart-x-apart").disabled).toBe(true);
+	});
+
+	it("C04 axes that say no type count in numbers, so the points can be edited", async () => {
+		const h = await openDeck([chart("s", { xAxis: {}, yAxis: {}, series: [{ type: "scatter", name: "A", data: [[1, 2], [3, 4]] }] })]);
+		await openChart(h, "s");
+		expect(kinds(h)).toContain("scatter");
+		await tab(h, "data");
+		expect(shown(h)).toEqual([["", "A"], ["1", "2"], ["3", "4"]]);
+		expect(button(h, "chart-x-apart").hidden).toBe(false);
+		await put(h, 1, 0, "9");
+		expect(series(h, "s")[0]?.data).toEqual([[9, 2], [3, 4]]);
+	});
+
+	it("C04 an axis without a type that has names does not: it is no scatter chart", async () => {
+		const h = await openDeck([chart("s", { xAxis: { data: ["Jan", "Feb"] }, yAxis: {}, series: [{ type: "scatter", name: "A", data: [1, 2] }] })]);
+		await openChart(h, "s");
+		expect(kinds(h)).not.toContain("scatter");
 	});
 
 	it("C04 X values that become alike on the way do not take the columns away", async () => {
