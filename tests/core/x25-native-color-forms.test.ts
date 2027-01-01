@@ -63,4 +63,21 @@ describe("X25 the forms of a color", () => {
 		expect(drop(bar({ type: "linear", colorStops: [] }))).toEqual(["gradient"]);
 		expect(drop(bar("red"))).toEqual([]);
 	});
+
+	it("X25 a number too long to be one is no color, in all kinds of charts", async () => {
+		const color = `hsl(${"9".repeat(400)},50%,50%)`;
+		expect(nvHex(color)).toBeNull();
+		const op: Rec = { title: { text: "T", left: 3, textStyle: { color } }, backgroundColor: color, xAxis: { ...cat, axisLabel: { color } }, yAxis: {}, series: [{ type: "bar", data: [1, 2], itemStyle: { color, borderColor: color } }] };
+		const { zip } = await exportZip(deckOf([page("p1", [chart("c", op, { native: true })])]));
+		const xml = (await zip.file(/^ppt\/charts\/chart\d+\.xml$/)[0]?.async("string")) ?? "";
+		const written = [...xml.matchAll(/srgbClr val="([^"]*)"/g)].map((m) => m[1] ?? "");
+		expect(written.length).toBeGreaterThan(0);
+		expect(written.filter((c) => !/^[0-9A-F]{6}$/i.test(c))).toEqual([]);
+	});
+
+	it("X25 a very long text is turned down at once", () => {
+		const start = performance.now();
+		for (const text of [`rgb(${"1".repeat(600)}`, `hsl(1,${"2".repeat(600)}`, `rgb(${" ,".repeat(5000)}`]) expect(nvHex(text)).toBeNull();
+		expect(performance.now() - start).toBeLessThan(200);
+	});
 });

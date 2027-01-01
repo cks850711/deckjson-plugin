@@ -69,6 +69,9 @@ function hslHex(hue: number, saturation: number, lightness: number): string {
  *  for a color with an alpha below 1 and for what is no color. */
 export function solidHex(v: string): string | null {
 	const s = v.trim();
+	/* No color is this long. A longer text comes from a broken or a made-up file: its numbers can be too large to
+	   count with, and PARTS takes seconds to turn it down. */
+	if (s.length > 100) return null;
 	const hex = /^#?([0-9a-f]{3,8})$/i.exec(s)?.[1]?.toUpperCase();
 	if (hex) {
 		const full = hex.length < 5 ? [...hex].map((c) => c + c).join("") : hex;
