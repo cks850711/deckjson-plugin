@@ -537,6 +537,46 @@
 .deckjson-editor .dje-drop-line.dje-drop-in-grid {
   right: auto;
 }
+/* Several pages picked (G01): filled, with a check mark. The frame stays with the marked page, the one Enter opens;
+   while pages are picked only they are filled. */
+.deckjson-editor .dje-sorting .dje-pages.dje-picking .dje-page-item.dje-active {
+  background: none;
+}
+.deckjson-editor .dje-sorting .dje-pages.dje-picking .dje-page-item.dje-picked {
+  background: color-mix(in srgb, var(--interactive-accent, var(--dje-accent)) 35%, transparent);
+}
+.deckjson-editor .dje-sorting .dje-page-item.dje-picked::after {
+  position: absolute;
+  top: 8px;
+  right: 8px; /* titles mostly start at the left */
+  width: 20px;
+  height: 20px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  color: var(--text-on-accent, #fff);
+  text-align: center;
+  content: "✓";
+  content: "✓" / ""; /* a screen reader is told by aria-selected */
+  background: var(--interactive-accent, var(--dje-accent));
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff, 0 1px 4px 2px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+/* How many pages are dragged, beside the pointer. */
+.deckjson-editor .dje-drag-count {
+  position: absolute;
+  padding: 3px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-on-accent, #fff);
+  white-space: nowrap;
+  background: var(--interactive-accent, var(--dje-accent));
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  z-index: 4;
+}
 /* Shape gallery: a panel under the toolbar, scrolling inside itself. */
 /* Inside the area under the toolbar, so it never covers the buttons, however many rows they take. */
 .deckjson-editor .dje-gallery {

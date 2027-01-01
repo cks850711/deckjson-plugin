@@ -7,6 +7,7 @@
 import { closeChart } from "./chart-modal";
 import type { EditorInstance } from "./instance";
 import { isNode } from "./realm";
+import { showPicked } from "./sorter-pick";
 import { DOUBLE_CLICK_MS, sorterOpen } from "./sorter-state";
 import { drop, later } from "./timers";
 
@@ -25,6 +26,7 @@ function markPage(ed: EditorInstance): void {
 		item.dataset.active = String(id === ed.pageId);
 		item.classList.toggle("dje-active", id === ed.pageId);
 	}
+	showPicked(ed);
 }
 
 /** Gives up what revealLater() is waiting for. */

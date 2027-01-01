@@ -6,12 +6,14 @@
  *
  * Near the top or bottom edge of a list that does not show all its pages, the list scrolls by itself for as
  * long as the pointer is there, moving or not (K92). */
-import { dropSlot, edgeScroll, movePage } from "../core/model/pages";
+import { dropSlot, edgeScroll, movePages } from "../core/model/pages";
+import { isMenuPress } from "./context-menu";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import { watchPress } from "./press-watch";
 import { isElement } from "./realm";
 import { aimInGrid, farEnough, sorterPressed, watchGrid } from "./sorter-drag";
+import { dragged, keyHeld } from "./sorter-pick";
 import { sorterOpen } from "./sorter-state";
 import { drop, later, type Timer } from "./timers";
 
@@ -21,7 +23,9 @@ const STEP_MS = 16;
 const LINE_PX = 3;
 
 export interface PageDrag {
+	/** The page that was pressed, and once the drag has started all that go with it, in order (G01). */
 	id: string;
+	ids: readonly string[];
 	pointerId: number;
 	/** Where the pointer was pressed, and where it is now. */
 	x0: number;
@@ -29,9 +33,11 @@ export interface PageDrag {
 	x: number;
 	y: number;
 	started: boolean;
-	/** Where the row would land: the number of other pages before it. */
-	slot: number;
+	/** Where the row would land: the number of other pages before it. Null: nowhere. */
+	slot: number | null;
 	line: HTMLElement | null;
+	/** How many pages are dragged, beside the pointer; null for one. */
+	count: HTMLElement | null;
 	/** The next step of the list scrolling by itself; null while it stands still. */
 	step: Timer | null;
 	/** Tells when the slide sorter gets another size; null in the list. */
@@ -66,9 +72,9 @@ function lineOf(ed: EditorInstance, drag: PageDrag): HTMLElement {
 	return drag.line;
 }
 
-function placeLine(ed: EditorInstance, drag: PageDrag, rects: readonly DOMRect[]): void {
+function placeLine(ed: EditorInstance, drag: PageDrag, rects: readonly DOMRect[], slot: number): void {
 	const list = ed.layout.pages;
-	lineOf(ed, drag).style.top = `${String(lineAt(rects, drag.slot) - list.getBoundingClientRect().top + list.scrollTop)}px`;
+	lineOf(ed, drag).style.top = `${String(lineAt(rects, slot) - list.getBoundingClientRect().top + list.scrollTop)}px`;
 }
 
 /** Works out where the row would land now, and shows it. */
@@ -78,8 +84,9 @@ function aim(ed: EditorInstance, drag: PageDrag): void {
 		return;
 	}
 	const { mids, rects } = others(ed, drag.id);
-	drag.slot = slotInSight(ed.layout.pages, rects, dropSlot(mids, drag.y));
-	placeLine(ed, drag, rects);
+	const slot = slotInSight(ed.layout.pages, rects, dropSlot(mids, drag.y));
+	drag.slot = slot;
+	placeLine(ed, drag, rects, slot);
 }
 
 /** How far the list has to go now; 0 when the pointer is not near an edge or there is nothing more that way. */
@@ -116,6 +123,11 @@ function scrollOn(ed: EditorInstance, drag: PageDrag): void {
 	}, STEP_MS);
 }
 
+/** Shows the rows `ids`, and no others, as being dragged. */
+function dim(ed: EditorInstance, ids: readonly string[]): void {
+	for (const [id, { item }] of ed.pagesState.nodes) item.classList.toggle("dje-dragging", ids.includes(id));
+}
+
 /** Ends the drag in progress without moving anything. */
 export function endPageDrag(ed: EditorInstance): void {
 	const drag = ed.pagesState.drag;
@@ -123,8 +135,9 @@ export function endPageDrag(ed: EditorInstance): void {
 	drop(drag.step);
 	drag.watch?.disconnect();
 	drag.line?.remove();
+	drag.count?.remove();
 	if (drag.started) ed.pagesState.sorter.dragged = true;
-	ed.layout.pages.querySelector(".dje-dragging")?.classList.remove("dje-dragging");
+	dim(ed, []);
 	try {
 		if (drag.started) ed.layout.pages.releasePointerCapture(drag.pointerId);
 	} catch {
@@ -139,9 +152,10 @@ function dragMove(ed: EditorInstance, e: PointerEvent): void {
 	drag.x = e.clientX;
 	drag.y = e.clientY;
 	if (!drag.started) {
-		if (!farEnough(ed, drag)) return;
+		if (!farEnough(ed, drag, keyHeld(e))) return;
 		drag.started = true;
-		for (const n of Array.from(ed.layout.pages.querySelectorAll<HTMLElement>('[data-role="page-item"]'))) n.classList.toggle("dje-dragging", n.dataset.pageId === drag.id);
+		drag.ids = dragged(ed, drag.id);
+		dim(ed, drag.ids);
 		try {
 			ed.layout.pages.setPointerCapture(e.pointerId);
 		} catch {
@@ -160,7 +174,7 @@ function dragMove(ed: EditorInstance, e: PointerEvent): void {
 function dragEnd(ed: EditorInstance, e: PointerEvent, cancelled: boolean): void {
 	const drag = ed.pagesState.drag;
 	if (!drag || e.pointerId !== drag.pointerId) return;
-	const { started, id, slot } = drag;
+	const { started, ids, slot } = drag;
 	endPageDrag(ed);
 	if (!started) return;
 	/* The click the browser sends after the release must not open the page under the pointer. */
@@ -168,9 +182,9 @@ function dragEnd(ed: EditorInstance, e: PointerEvent, cancelled: boolean): void 
 	ed.win.setTimeout(() => {
 		ed.pagesState.swallowClick = false;
 	}, 0);
-	if (cancelled) return;
+	if (cancelled || slot === null) return;
 	const before = ed.snapshot();
-	if (movePage(ed.deck.pages, id, slot)) ed.commitUndo(before);
+	if (movePages(ed.deck.pages, ids, slot)) ed.commitUndo(before);
 	/* The slide under the sorter may take a second to be drawn; the order of the pages does not wait for it. */
 	if (sorterOpen(ed)) ed.pagesState.sorter.draw();
 	void ed.render();
@@ -180,13 +194,14 @@ export function attachPageDrag(ed: EditorInstance): void {
 	const list = ed.layout.pages;
 	watchPress(ed, list, () => ed.pagesState.drag, () => endPageDrag(ed));
 	ed.listen(list, "pointerdown", (e) => {
-		if (e.button !== 0 || ed.pagesState.drag) return;
+		if (e.button !== 0 || ed.pagesState.drag || (sorterOpen(ed) && isMenuPress(ed, e))) return;
+		ed.pagesState.sorter.dragged = false;
 		const target = isElement(e.target) ? e.target : null;
 		if (target?.closest(".dje-page-btn")) return;
 		const id = target?.closest<HTMLElement>('[data-role="page-item"]')?.dataset.pageId;
 		if (id === undefined) return;
 		sorterPressed(ed, id, e.timeStamp);
-		ed.pagesState.drag = { id, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, started: false, slot: 0, line: null, step: null, watch: null };
+		ed.pagesState.drag = { id, ids: [id], pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, started: false, slot: null, line: null, count: null, step: null, watch: null };
 	});
 	ed.listen(list, "pointermove", (e) => {
 		dragMove(ed, e);

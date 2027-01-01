@@ -23,11 +23,15 @@ export interface SorterState {
 	reveal: Timer | null;
 	/** Windows with something typed that is not in the deck, taken away while the sorter is open; each call brings one back. */
 	held: (() => void)[];
+	/** The pages picked to be moved together (sorter-pick.ts); empty when there is only the marked one. */
+	picked: Set<string>;
+	/** The page Shift+click counts from: the last one clicked with Cmd/Ctrl. Null: the marked page. */
+	anchor: string | null;
 	/** Draws the page list now, without waiting for the slide. */
 	draw: () => void;
 }
 
-export const newSorterState = (): SorterState => ({ open: false, button: null, dragged: false, press: { id: "", t: 0 }, reveal: null, held: [], draw: () => undefined });
+export const newSorterState = (): SorterState => ({ open: false, button: null, dragged: false, press: { id: "", t: 0 }, reveal: null, held: [], picked: new Set(), anchor: null, draw: () => undefined });
 
 export const sorterOpen = (ed: EditorInstance): boolean => ed.pagesState.sorter.open;
 

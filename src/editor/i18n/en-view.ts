@@ -5,6 +5,7 @@ import type { LanguagePack } from "../i18n";
 export const EN_VIEW: LanguagePack = {
 	"光桌": "Slide sorter",
 	"光桌：把全部頁面攤開來看，拖曳換順序，雙擊打開那一頁": "Slide sorter: see all slides at once, drag them into another order, double-click one to open it",
+	"{0} 頁": "{0} slides",
 	"回到投影片": "Back to slide",
 	"回到投影片，打開框起來的那一頁（Enter 或 Esc）": "Back to slide: opens the slide with the frame (Enter or Esc)",
 	"圖形編輯器開著時不能用，請先按「確定」或「取消」": "Not while the shape editor is open: press OK or Cancel there first",

@@ -4,14 +4,20 @@
  * The page lands where the line is, always: a place that cannot be had (between the bar of a section and its first
  * page) is not offered, nor one in a row that is out of sight (core/model/page-grid.ts). */
 import { gridDrop, type GridPage } from "../core/model/page-grid";
+import { slotAmongOthers } from "../core/model/pages";
+import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import type { PageDrag } from "./page-drag";
 import { DOUBLE_CLICK_MS, sorterOpen } from "./sorter-state";
 
 /** How far the pointer must travel before a press becomes a drag. */
 const DRAG_START_PX = 4;
-/** The same for the second press of a double-click: a hand that shakes means to open the page, not to move it. */
+/** The same for the second press of a double-click, and for one with a key held: a hand that shakes means to open the
+ *  page, or to pick it, not to move it. */
 const SECOND_PRESS_PX = 12;
+/** From the pointer to the number of pages that are dragged, and the least from that to the edge of the sorter. */
+const COUNT_OFF_PX = 16;
+const COUNT_EDGE_PX = 4;
 
 /** The pages as they are drawn now, in order. */
 export function gridPages(ed: EditorInstance): GridPage[] {
@@ -32,11 +38,11 @@ export function sorterPressed(ed: EditorInstance, id: string, now: number): void
 	st.press = { id, t: st.press.id === id && now - st.press.t < DOUBLE_CLICK_MS ? -Infinity : now };
 }
 
-/** Whether the pointer has gone far enough for the press to be a drag. */
-export function farEnough(ed: EditorInstance, drag: PageDrag): boolean {
+/** Whether the pointer, with the key `held` or not, has gone far enough for the press to be a drag. */
+export function farEnough(ed: EditorInstance, drag: PageDrag, held: boolean): boolean {
 	if (!sorterOpen(ed)) return Math.abs(drag.y - drag.y0) >= DRAG_START_PX;
 	const second = ed.pagesState.sorter.press.t === -Infinity;
-	return Math.hypot(drag.x - drag.x0, drag.y - drag.y0) >= (second ? SECOND_PRESS_PX : DRAG_START_PX);
+	return Math.hypot(drag.x - drag.x0, drag.y - drag.y0) >= (second || held ? SECOND_PRESS_PX : DRAG_START_PX);
 }
 
 /** Calls `moved` when the sorter gets another size during the drag: the pages then stand in other rows, under a pointer
@@ -49,18 +55,28 @@ export function watchGrid(ed: EditorInstance, moved: () => void): ResizeObserver
 	return watch;
 }
 
-/** Works out where the page would land now and puts `line` there. */
+/** Says beside the pointer how many pages are dragged, when they are several. Not inside the list: it would make the
+ *  list longer at its end, and be cut off at its side. */
+function placeCount(ed: EditorInstance, drag: PageDrag): void {
+	const host = ed.layout.pages.parentElement;
+	if (drag.ids.length < 2 || !host) return;
+	const label = (drag.count ??= h(ed.doc, "div", { cls: "dje-drag-count", role: "page-drag-count", text: ed.t("{0} 頁", drag.ids.length) }));
+	if (label.parentElement !== host) host.appendChild(label);
+	const box = host.getBoundingClientRect();
+	const at = (pointer: number, size: number, room: number): number => Math.max(COUNT_EDGE_PX, pointer + COUNT_OFF_PX + size + COUNT_EDGE_PX > room ? Math.min(pointer, room) - COUNT_OFF_PX - size : pointer + COUNT_OFF_PX);
+	label.style.left = `${String(at(drag.x - box.left, label.offsetWidth, box.width))}px`;
+	label.style.top = `${String(at(drag.y - box.top, label.offsetHeight, box.height))}px`;
+}
+
+/** Works out where the pages would land now and puts `line` there. */
 export function aimInGrid(ed: EditorInstance, drag: PageDrag, line: HTMLElement): void {
 	const list = ed.layout.pages;
 	const seen = list.getBoundingClientRect();
-	const from = ed.deck.pages.findIndex((p) => p.id === drag.id);
 	const at = gridDrop(gridPages(ed), drag.x, drag.y, seen);
+	placeCount(ed, drag);
 	line.hidden = !at;
-	if (!at) {
-		drag.slot = from; // no row in sight: the page stays where it is
-		return;
-	}
-	drag.slot = at.before > from ? at.before - 1 : at.before;
+	drag.slot = at && slotAmongOthers(ed.deck.pages, drag.ids, at.before);
+	if (!at) return; // no row in sight: the pages stay where they are
 	line.classList.add("dje-drop-in-grid");
 	line.style.left = `${String(at.line.left - seen.left)}px`;
 	line.style.top = `${String(at.line.top - seen.top + list.scrollTop)}px`;

@@ -1,7 +1,8 @@
 /* The slide sorter (K94): all pages at once, in rows. It is the page list itself, spread over the whole area under the
  * toolbar with larger thumbnails, so a page looks the same in both and is drawn once. The slide stays where it is
  * underneath, with its zoom and scroll position. A press marks a page, a double-click or Enter opens it, the arrows go
- * from page to page, Escape goes back; dragging changes the order (K95, page-drag.ts and sorter-drag.ts).
+ * from page to page, Escape goes back; dragging changes the order (K95, page-drag.ts and sorter-drag.ts), of several
+ * pages too when they are picked (G01, sorter-pick.ts).
  *
  * The slide, the bar under it and the property panel are covered, and nothing may change a page nobody can see. So
  * the way in puts everything down that was under way there; while it is open nothing is selected, those parts take
@@ -29,6 +30,7 @@ import { closePalette } from "./props";
 import { isElement, isNode } from "./realm";
 import { snapshotOpen } from "./snapshot";
 import { gridPages } from "./sorter-drag";
+import { clearPicked, keyHeld, pickAllKey } from "./sorter-pick";
 import { sorterOpen, syncSorterButton, thumbWidth } from "./sorter-state";
 import { templatesOpen } from "./templates";
 import { commitTextEdit } from "./text-edit";
@@ -100,6 +102,7 @@ export function closeSorter(ed: EditorInstance): boolean {
 	endPageDrag(ed);
 	st.open = false;
 	st.dragged = false;
+	clearPicked(ed);
 	show(ed);
 	for (const back of st.held.splice(0)) back();
 	return true;
@@ -116,6 +119,7 @@ export function syncSorter(ed: EditorInstance): void {
 
 function arrow(ed: EditorInstance, key: ArrowKey): void {
 	if (ed.pagesState.drag?.started) return;
+	clearPicked(ed);
 	const at = ed.pageIndex();
 	const next = ed.deck.pages[gridStep(gridPages(ed).map((p) => p.box), at, key)];
 	if (next && next.id !== ed.pageId) showPage(ed, next.id, true);
@@ -129,14 +133,18 @@ export function sorterKey(ed: EditorInstance, e: KeyboardEvent, field: boolean):
 	if (!sorterOpen(ed) || helpOpen(ed)) return null;
 	const mod = e.metaKey || e.ctrlKey;
 	if (mod && e.key.toLowerCase() === "z") return null;
+	if (!field && pickAllKey(ed, e)) {
+		e.preventDefault();
+		return true;
+	}
 	if (field || mod || e.altKey || e.shiftKey || e.isComposing) return false;
 	/* A button that Tab went to is pressed by Enter. */
 	if (e.key === "Enter" && ed.viewDoc.activeElement?.tagName === "BUTTON") return false;
 	if (isArrow(e.key)) arrow(ed, e.key);
 	else if (e.key === "Escape" && ed.pagesState.drag?.started) endPageDrag(ed);
 	else if (e.key !== "Enter" && e.key !== "Escape") return false;
-	/* The key that opened the sorter, still held, must not close it. */
-	else if (!e.repeat) closeSorter(ed);
+	/* The key that opened the sorter, still held, must not close it. Escape first lets go of the pages picked. */
+	else if (!e.repeat && !(e.key === "Escape" && clearPicked(ed))) closeSorter(ed);
 	e.preventDefault();
 	return true;
 }
@@ -184,7 +192,7 @@ export function attachSorter(ed: EditorInstance, draw: () => void): void {
 	});
 	ed.listen(ed.layout.pages, "dblclick", (e) => {
 		const id = isElement(e.target) ? e.target.closest<HTMLElement>('[data-role="page-item"]')?.dataset.pageId : undefined;
-		if (!st.open || st.dragged || id === undefined) return;
+		if (!st.open || st.dragged || id === undefined || keyHeld(e)) return;
 		showPage(ed, id);
 		closeSorter(ed);
 	});

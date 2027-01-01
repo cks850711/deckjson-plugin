@@ -18,6 +18,7 @@ import { attachPageFocus, dropReveal, focusPages, revealPage, showPage } from ".
 import { dropThumb, newThumbQueue, scheduleThumbs, sizeThumb, stopThumbs, type ThumbNode, type ThumbQueue } from "./page-thumbs";
 import { isElement } from "./realm";
 import { attachSorter } from "./sorter";
+import { pickClick, showPicked } from "./sorter-pick";
 import { newSorterState, sorterOpen, thumbWidth, type SorterState } from "./sorter-state";
 
 export { selectedNow } from "./page-keys";
@@ -129,6 +130,7 @@ export function drawPages(ed: EditorInstance): void {
 	/* A drag in progress keeps its drop line in the list: a slide that has only now been drawn must not take it away. */
 	const now = Array.from(ed.layout.pages.children).filter((c) => c !== st.drag?.line);
 	if (now.length !== children.length || children.some((c, i) => c !== now[i])) ed.layout.pages.replaceChildren(...children);
+	showPicked(ed);
 	ed.layout.pages.classList.toggle("dje-master-on", ed.masterEdit);
 	if (st.reveal) revealPage(ed);
 	st.reveal = false;
@@ -156,9 +158,9 @@ export function attachPages(ed: EditorInstance): void {
 		if (!c) return;
 		const page = pageOf(c.node);
 		const was = ed.pageId;
-		/* The sorter only marks a page, and has no buttons on the pages. */
+		/* The sorter marks a page or picks several, and has no buttons on the pages. */
 		if (sorterOpen(ed)) {
-			if (c.role === "page-item" && page && !ed.pagesState.sorter.dragged) showPage(ed, page.id);
+			if (!ed.pagesState.sorter.dragged && !pickClick(ed, e, page?.id) && page) showPage(ed, page.id);
 			return;
 		}
 		if (c.role === "add-page") addNewPage(ed);

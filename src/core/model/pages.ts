@@ -62,6 +62,25 @@ export function movePage(pages: Page[], id: string, slot: number): boolean {
 	return true;
 }
 
+/** Moves the pages `ids` so that they stand together, in the order they have, with `slot` of the other pages before them
+ *  (0 = first; past the end = last). The same as moving them one by one: a section's name stays on its page. Ids that
+ *  are not there are ignored. Returns whether the order changed. */
+export function movePages(pages: Page[], ids: Iterable<string>, slot: number): boolean {
+	const moved = new Set(ids);
+	const rest = pages.filter((p) => !moved.has(p.id));
+	const to = Math.max(0, Math.min(slot, rest.length));
+	const next = [...rest.slice(0, to), ...pages.filter((p) => moved.has(p.id)), ...rest.slice(to)];
+	if (next.every((p, i) => p === pages[i])) return false;
+	pages.splice(0, pages.length, ...next);
+	return true;
+}
+
+/** The `slot` of movePages() for the place that `before` pages come before, those that move counted too. */
+export function slotAmongOthers(pages: readonly Page[], ids: Iterable<string>, before: number): number {
+	const moved = new Set(ids);
+	return pages.slice(0, before).filter((p) => !moved.has(p.id)).length;
+}
+
 /** The slot a dragged page drops into: how many of the other pages have their middle (`mids`, top to
  *  bottom, in the same unit as `y`) above the pointer. */
 export function dropSlot(mids: readonly number[], y: number): number {
