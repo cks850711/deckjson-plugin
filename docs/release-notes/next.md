@@ -2,6 +2,7 @@ Draft of the next version.
 
 **New**
 
+- Slide show: press “Slide show” on the toolbar, or choose “Start slide show” in the command palette, to show the slides full screen, starting with the current one. Change slides with the arrow keys, Space or a click; Esc goes back to the editor on the slide you were at. Slides hidden in the slide show are skipped, transitions play (Morph as a fade) and links can be clicked. A link the slide show doesn't open, such as a file or another program, says why at the bottom of the screen, and a resting cursor is hidden after about 3 seconds. In this version videos only show their cover.
 - “Edit chart” can make radar charts: the first column of the Data tab holds the items, the other columns the series. Set one maximum for all items or one for each, and the line, fill, opacity and points of each series. A radar chart whose items share one maximum can be exported as an editable PowerPoint chart, with every item in the same direction as on the slide; otherwise it is exported as a picture, and the right panel says why.
 - “Edit chart” can make bubble charts: each series has an X, a Y and a size column in the Data tab, and the area of a circle is in proportion to its size. Set how large the largest bubble is, and the color, opacity and border of each series. An axis without a minimum or maximum of its own leaves enough room for whole circles. An editable PowerPoint chart has the same circles at the same places, and the sizes can be changed there; PowerPoint cuts off a circle that reaches out of the plot area, and the right panel says when that happens.
 - The bar under the canvas names every note in a few words, not only the first one. Point at one to read all of it, or click it to go to the spot or open the details.
@@ -38,6 +39,7 @@ Draft of the next version.
 
 **新功能**
 
+- 放映：按工具列的「放映」，或在指令面板執行「放映」，從目前這一頁開始全螢幕放映。用方向鍵、空白鍵或點一下換頁，按 Esc 回到編輯器，停在剛才那一頁。設成不放映的頁會跳過，轉場會播放（Morph 用淡出代替），連結可以點。檔案、其他程式這類放映時不打開的連結，畫面下方會說明原因；滑鼠停著約 3 秒，游標會藏起來。這一版的影片只顯示封面。
 - 「編輯圖表」可以做雷達圖：「資料」分頁的第一欄是項目，其他欄是各系列。最大值可以全部項目共用，也可以各自設定；每個系列可以改線、填色、不透明度和資料點。全部項目共用同一個最大值時，可以匯出成可編輯的 PowerPoint 圖表，每個項目的方向和投影片上一樣；不能的時候匯出成圖片，右欄會說明原因。
 - 「編輯圖表」可以做泡泡圖：在「資料」分頁，每個系列各有 X、Y、大小三欄，圓的面積照大小的比例。可以設最大那顆泡泡有多大，以及各系列的顏色、不透明度、邊框。沒有設最小、最大的軸會自動留空間，讓整顆圓放得下。匯出成可編輯的 PowerPoint 圖表後，圓的位置和大小與投影片相同，在 PowerPoint 裡也能改大小；超出繪圖區的圓在 PowerPoint 會被切掉，有這種情形時右欄會提醒。
 - 畫布下方那一行用短句列出每一則提醒，不再只露出第一則。滑鼠停上去看全文，按一下就跳到那一處或展開說明。

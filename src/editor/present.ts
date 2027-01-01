@@ -7,12 +7,13 @@
  * Nothing in the deck may change meanwhile. What is under way on the slide is ended before (as for the slide sorter),
  * nothing stays selected, the editor is inert, and every key ends here: the shell hands them over before its own
  * shortcuts see them (`services.holdKeys`), and those that come anyway are caught on the show itself. */
-import { firstShown, lastShown, linkTarget, nextShown, previousShown, showTransition } from "../core/model/show";
+import { deadLink, firstShown, lastShown, linkTarget, nextShown, previousShown, showTransition } from "../core/model/show";
 import type { Link } from "../core/model/types";
 import { applyTyped } from "./chart-json";
 import { geomOpen } from "./geom-state";
 import type { EditorInstance } from "./instance";
 import { focusPages, showPage } from "./page-keys";
+import { deadLinkLine } from "./present-note";
 import { PresentStage } from "./present-stage";
 import { isNode } from "./realm";
 import { dialogOpen, endWork } from "./sorter";
@@ -96,9 +97,15 @@ export function presentKey(ed: EditorInstance, e: KeyboardEvent): boolean | null
 
 function follow(ed: EditorInstance, s: Show, link: Link): void {
 	const to = linkTarget(link, ed.deck.pages.length);
-	if (!to) return;
-	if ("url" in to) ed.services.openLink?.(to.url);
-	else go(ed, s, to.page);
+	if (!to) return s.stage.note.say(deadLinkLine(ed.t, deadLink(link), link));
+	if (!("url" in to)) return go(ed, s, to.page);
+	s.stage.note.clear();
+	try {
+		if (ed.services.openLink) return ed.services.openLink(to.url);
+	} catch {
+		/* An address the window will not take. */
+	}
+	s.stage.note.say(deadLinkLine(ed.t, "address", link));
 }
 
 /** Listeners on the show's own area; they go with it. */

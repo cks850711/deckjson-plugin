@@ -24,7 +24,9 @@ export const HELP_EN_A = String.raw`      <h4 data-tab="Basics">What this is</h4
         <li><b>Next slide</b>: <kbd>→</kbd>, <kbd>↓</kbd>, Space, <kbd>Page Down</kbd>, <kbd>Enter</kbd> or a click. <b>Previous slide</b>: <kbd>←</kbd>, <kbd>↑</kbd>, <kbd>Page Up</kbd>, <kbd>Backspace</kbd>. <kbd>Home</kbd> and <kbd>End</kbd> go to the first and last slide. <kbd>Esc</kbd> goes back to the editor, on the slide you were at.</li>
         <li>Slides hidden in the slide show are skipped; when you start on one, it is shown first.</li>
         <li>A slide's transition plays when you go forward to it, not when you go back. Morph (a PowerPoint transition that moves an object smoothly between two slides) <b>is replaced by a fade here</b>; to see the real one, export and present in PowerPoint. No transitions play when your computer is set to reduce motion.</li>
-        <li>Click a text or object with a link to go to its slide or open its address. Videos only show their cover, they don't play; charts appear finished, without an opening animation.</li>
+        <li>Click a text or object with a link to go to its slide or open its address (web, email or phone). Files and folders on your computer, addresses that need another program and slides the deck doesn't have are not opened in the slide show: a line at the bottom of the screen says why, and goes away after a few seconds.</li>
+        <li>When the mouse rests for about 3 seconds the cursor is hidden; move it to bring it back.</li>
+        <li>Videos only show their cover, they don't play; charts appear finished, without an opening animation.</li>
       </ul>
       <h4>Saving</h4>
       <ul>

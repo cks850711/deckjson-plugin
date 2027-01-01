@@ -42,3 +42,19 @@ export function linkTarget(link: Link, pageCount: number): { page: number } | { 
 	const page = Number(link.slide) - 1;
 	return Number.isInteger(page) && page >= 0 && page < pageCount ? { page } : null;
 }
+
+/** What is wrong with a link that linkTarget does not follow (P03): a page the deck does not have, a file or folder
+ *  (a path of any kind, on this computer or another), another program, a web address typed without its `https://`, or
+ *  a web, mail or telephone address written in a way that is not taken. */
+export type DeadLink = "page" | "file" | "program" | "www" | "address";
+
+export function deadLink(link: Link): DeadLink {
+	if (!link.url) return "page";
+	const url = link.url.trim();
+	if (/^www\./i.test(url)) return "www";
+	if (/^(https?|mailto|tel):/i.test(url)) return "address";
+	const kind = classifyUrl(url);
+	/* What is left as "ok" has no protocol: a path, with a drive letter or relative to somewhere. */
+	if (kind === "ok" || kind === "network") return "file";
+	return /^file:/i.test(url) ? "file" : "program";
+}

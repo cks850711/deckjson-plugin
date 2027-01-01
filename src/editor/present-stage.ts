@@ -4,11 +4,16 @@
  * The next page is drawn out of sight while the last one still shows, comes into sight when it is ready, and moves in
  * with its transition (editor.css). There are never more than two: asking for another page ends the transition that
  * runs, and shows the page that was still being drawn. Charts are pictures, as in the page list: sharp at the size of
- * the screen, ready at once, and with nothing left running. */
+ * the screen, ready at once, and with nothing left running.
+ *
+ * Over the pages lies the line that says why a link did not open (present-note.ts), and the area is marked while the
+ * mouse rests (present-cursor.ts). */
 import { clearPage, renderPage } from "../core/render";
 import type { ShowTransition } from "../core/model/show";
 import type { Deck, Link } from "../core/model/types";
 import { h } from "./dom";
+import { IdleCursor } from "./present-cursor";
+import { PresentNote } from "./present-note";
 import { drop, later, type Timer } from "./timers";
 
 /** A page comes into sight after this time even when it is not ready: a very large picture takes a while. */
@@ -35,12 +40,18 @@ export class PresentStage {
 	private timer: Timer | null = null;
 	private readonly watch: ResizeObserver | null;
 	private readonly links = new WeakMap<Element, Link>();
+	/** The line over the bottom of the area; turning the page takes what it says away. */
+	readonly note: PresentNote;
+	private readonly cursor: IdleCursor;
 
 	constructor(private readonly win: Window & typeof globalThis, private readonly deck: Deck, private readonly options: DrawOptions, words: { name: string; end: string }) {
 		const doc = win.document;
 		this.frame = h(doc, "div", { cls: "dje-present-frame", role: "present-frame" });
 		this.end = h(doc, "div", { cls: "dje-present-end", role: "present-end", text: words.end, attrs: { hidden: "" } });
 		this.area = h(doc, "div", { cls: "deckjson-present", role: "present", attrs: { tabindex: "-1", role: "dialog", "aria-modal": "true", "aria-label": words.name } }, [this.frame, this.end]);
+		this.note = new PresentNote(win);
+		this.area.appendChild(this.note.node);
+		this.cursor = new IdleCursor(win, this.area);
 		const Observer = win.ResizeObserver as typeof ResizeObserver | undefined;
 		this.watch = typeof Observer === "function" ? new Observer(() => this.fit()) : null;
 		this.watch?.observe(this.area);
@@ -70,6 +81,7 @@ export class PresentStage {
 	/** Shows page `index`, with a transition when there is one. */
 	show(index: number, move: ShowTransition | null): void {
 		this.settle();
+		this.note.clear();
 		this.end.hidden = true;
 		this.frame.hidden = false;
 		const host = h(this.win.document, "div", { cls: "dje-present-host" });
@@ -90,6 +102,7 @@ export class PresentStage {
 	/** The black page after the last one. */
 	showEnd(): void {
 		this.settle();
+		this.note.clear();
 		this.frame.hidden = true;
 		this.end.hidden = false;
 	}
@@ -107,6 +120,8 @@ export class PresentStage {
 	remove(): void {
 		drop(this.timer);
 		this.timer = null;
+		this.note.clear();
+		this.cursor.stop();
 		this.watch?.disconnect();
 		for (const page of [this.page, this.leaving, this.coming?.page]) this.discard(page);
 		this.page = this.leaving = this.coming = null;

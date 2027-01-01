@@ -2445,6 +2445,8 @@
 .deckjson-present .dje-present-frame {
   position: absolute;
   overflow: hidden;
+  /* A layer of its own, so that nothing on a slide lies over the line of the show. */
+  z-index: 0;
 }
 .deckjson-present .dje-present-page {
   position: absolute;
@@ -2476,6 +2478,37 @@
   color: #fff;
   font-size: 14px;
   text-align: center;
+}
+/* Why a link did not open (present-note.ts). A press on it goes on to the slide under it. Empty, it shows nothing. */
+.deckjson-present .dje-present-note {
+  position: absolute;
+  z-index: 1;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 8px 14px;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 6px;
+  background: rgb(20 20 20 / 85%);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.deckjson-present .dje-present-note:empty {
+  padding: 0;
+  border: 0;
+}
+/* The mouse has rested (present-cursor.ts): no cursor, over a link neither. */
+.deckjson-present[data-idle],
+.deckjson-present[data-idle] *,
+.deckjson-present[data-idle] .dje-present-frame .dje-present-page * {
+  cursor: none;
 }
 /* As the exported file has them: push comes from below, wipe goes from the right edge to the left. */
 .deckjson-present [data-move] {
