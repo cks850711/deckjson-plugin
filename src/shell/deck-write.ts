@@ -3,6 +3,7 @@
  * person says so; the new bytes are checked to read back as a deck before anything is written; after the write the file
  * is read again and compared byte for byte; when any of that fails the old bytes are put back and the person is told. */
 import { deckFromBytes, deckToBytes } from "../core/io/container";
+import type { MediaSource } from "../core/io/media";
 import { DeckError } from "../core/model/errors";
 import type { DeckLimits } from "./copy-read";
 import type { DocFile, DocUi } from "./doc-types";
@@ -21,6 +22,8 @@ export interface WriteDeps {
 	knownHash: string;
 	/** A file is only written when it opens under these (the F04 ceilings unless a test says otherwise). */
 	limits?: DeckLimits | undefined;
+	/** Where the contents of the deck's videos are. */
+	media?: MediaSource | undefined;
 }
 
 /** The fingerprint of what was written, or why it did not happen. */
@@ -35,7 +38,7 @@ export async function writeDeck(w: WriteDeps, deck: object): Promise<{ hash: str
 	if (hashBytes(before) !== w.knownHash && !(await w.turns.ask(() => w.ui.askOverwrite()))) return "cancelled";
 	let bytes: ArrayBuffer;
 	try {
-		bytes = toBuffer(await deckToBytes(deck));
+		bytes = toBuffer(await deckToBytes(deck, { media: w.media }));
 		await deckFromBytes(bytes, w.limits?.open);
 	} catch (e) {
 		w.ui.saveFailed(why(e), false, e instanceof DeckError && e.code === "tooLarge" ? e.params[0] : undefined);

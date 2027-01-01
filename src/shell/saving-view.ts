@@ -2,6 +2,7 @@
  * title mark for unsaved edits, and what the tab's DeckDoc needs from the vault (the file, the working copies, the
  * dialogs, the timers). Without `api.docs` and `api.kit` it registers nothing and the tab only reads. */
 import type { FileView, TFile } from "obsidian";
+import type { MediaStore } from "../core/io/media-store";
 import { endPresent } from "../editor/index";
 import type { Timers } from "./deck-doc";
 import { docUi } from "./doc-ui";
@@ -23,6 +24,8 @@ export interface SavingApi {
 	readonly docs?: {
 		readonly copies: CopyStore;
 		readonly timers: Timers;
+		/** One for all tabs (V01): a video pasted from one deck into another is found there. */
+		readonly media?: MediaStore;
 	};
 	/** Keeps a deck to one tab (F08); without it every opening makes its own. */
 	readonly tabs?: DeckTabs;
@@ -49,6 +52,7 @@ function docsOf(api: SavingApi, view: DocsView, signal: () => AbortSignal): TabD
 	return {
 		file: { read: () => view.app.vault.readBinary(fileOrThrow()), write: (bytes) => view.app.vault.modifyBinary(fileOrThrow(), bytes) },
 		copies: docs.copies,
+		media: docs.media,
 		timers: docs.timers,
 		ui: docUi(kit, path, () => {
 			view.endShow(); // it would cover the question

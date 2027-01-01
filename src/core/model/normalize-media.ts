@@ -2,6 +2,7 @@
 import { CROP_MAX } from "./constants";
 import { DeckError } from "./errors";
 import { ANG_FULL, normAng } from "./geom-types";
+import { isMediaName } from "./media-name";
 import { isObj, num, str, text, type Rec } from "./util";
 
 /* Point limit of a custom shape: longer lists are cut so the XML stays sane (PowerPoint struggles
@@ -121,7 +122,8 @@ export function ytEmbed(u: unknown): string | null {
 export const looksLikeAssetRef = (v: string): boolean => /^[0-9a-f]{16}(-\d+)?\.[a-z0-9]{2,5}$/i.test(v);
 
 /* Video. Hard rule: media bytes never go into the JSON, so src.data / src.path are dropped (AI and
-   hand edits like to add them). */
+   hand edits like to add them). `media` is the name of the video's file in the container and stays
+   beside src, whose four fields are all the reference app keeps of it. */
 export function normVideo(el: Rec, defaultName: string): void {
 	el.mode = el.mode === "online" ? "online" : "local";
 	const id = str(el.id);
@@ -130,6 +132,7 @@ export function normVideo(el: Rec, defaultName: string): void {
 		if (!em) throw new DeckError("videoEmbed", id);
 		el.embed = em;
 		delete el.src;
+		delete el.media;
 	} else {
 		const s = isObj(el.src) ? el.src : {};
 		el.src = {
@@ -139,6 +142,7 @@ export function normVideo(el: Rec, defaultName: string): void {
 			natH: Math.max(0, Math.round(num(s.natH)) || 0),
 		};
 		delete el.embed;
+		if (!isMediaName(el.media)) delete el.media;
 	}
 	if (typeof el.cover === "string" && looksLikeAssetRef(el.cover)) throw new DeckError("videoAssetRef", id, el.cover);
 	// Kept as written, like a page bgImage; the renderer only loads data:image/ URLs

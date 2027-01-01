@@ -219,6 +219,8 @@ export interface VideoElement extends ElementBase {
 	mode: "online" | "local";
 	embed?: string;
 	src?: VideoSource;
+	/** The name its content has in the container and in the store of videos (media-name.ts). None: it was never kept. */
+	media?: string;
 	cover?: string;
 }
 

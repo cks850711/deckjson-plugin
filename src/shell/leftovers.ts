@@ -44,6 +44,9 @@ export interface LeftoverDeps {
 	openPaths(): string[];
 	now(): number;
 	openDeck(path: string): Promise<void>;
+	/** The copy as the bytes of a .deck file with its videos in it (V01); without this, the copy's own bytes. Throws when
+	 *  a video is there and cannot be read now. */
+	asFile?(copy: WorkingCopy): Promise<ArrayBuffer>;
 	/** Makes a new file from the copy's bytes; the path it ended up at. */
 	recover(path: string, bytes: ArrayBuffer): Promise<string>;
 	ui: LeftoverUi;
@@ -97,7 +100,15 @@ async function one(d: LeftoverDeps, item: LeftoverInfo): Promise<void> {
 	if (answer === "discard") await clearAsked(d, copy);
 	else if (answer === "open") await d.openDeck(item.path);
 	else if (answer === "recover" && !tooBig) {
-		const made = await d.recover(item.path, copy.bytes);
+		let bytes: ArrayBuffer;
+		try {
+			bytes = (await d.asFile?.(copy)) ?? copy.bytes;
+		} catch (e) {
+			console.error(`[deckjson] cannot read the videos of the left-over working copy of ${item.path}`, e);
+			d.ui.unreadable(item.path, d.location?.(item.path));
+			return;
+		}
+		const made = await d.recover(item.path, bytes);
 		await clearAsked(d, copy);
 		d.ui.recovered(made);
 		await d.openDeck(made);

@@ -15,6 +15,7 @@
  *    the app quits, and removed when the editor is back to the saved state. It is offered once, when the deck is opened.
  *  - A copy that cannot be read is kept (copy-read.ts): moved out of the way, so that later changes get a copy of
  *    their own, or, when that fails, left where it is with nothing written over it.
+ *  - The deck has only the names of its videos; where their contents come from and go to is in doc-videos.ts (V01).
  *  - ⚠ Everything asked of the copies passes `this` along: the path may be another deck's by now (working-copy.ts).
  *
  * All the tab can reach (file, copies, dialogs, timers) comes in as `deps`, so this runs in a test without Obsidian. */
@@ -26,6 +27,7 @@ import { copyBehind, keepAside, lastReadable, tellClosed } from "./copy-read";
 import { COPY_MS, LOOK_MS, type DiskChange, type DocDeps, type Restore, type SaveResult } from "./doc-types";
 import { hashBytes } from "./hash";
 import { toBuffer, why, writeDeck } from "./deck-write";
+import { DocVideos } from "./doc-videos";
 import { Later, Turns } from "./turns";
 
 export { COPY_MS, LOOK_MS } from "./doc-types";
@@ -55,12 +57,14 @@ export class DeckDoc {
 	private readonly lookLater: Later;
 	private readonly copyLater: Later;
 	private readonly turns = new Turns();
+	private readonly videos: DocVideos;
 	/** Bumped when the tab loads another file or goes away: answers that arrive for an older one are dropped. */
 	private turn = 0;
 
 	constructor(private readonly d: DocDeps) {
 		this.lookLater = new Later(d.timers, LOOK_MS);
 		this.copyLater = new Later(d.timers, COPY_MS);
+		this.videos = new DocVideos(d);
 	}
 
 	get isDirty(): boolean {
@@ -91,6 +95,7 @@ export class DeckDoc {
 		this.copied = null;
 		this.diskHash = hashBytes(bytes);
 		this.baseline = cloneJson(this.read() ?? null);
+		this.videos.check(this.baseline);
 		this.setDirty(false);
 	}
 
@@ -108,6 +113,7 @@ export class DeckDoc {
 			const { copy, deck } = found;
 			this.copyKnown = true;
 			const restore = await this.d.ui.askRestore({ savedAt: copy.savedAt, stale: copy.baseHash !== this.diskHash });
+			if (restore && mine === this.turn) await this.videos.bringBack(copy, deck);
 			if (mine !== this.turn) return null;
 			if (restore) return { deck, baseHash: copy.baseHash };
 			await this.d.copies.clear(this.d.path() ?? path, this); // the deck may have been renamed meanwhile (F12)
@@ -187,7 +193,7 @@ export class DeckDoc {
 		if (this.dirty) this.scheduleCopy();
 		else {
 			this.copyLater.cancel();
-			if (this.copyKnown) void this.turns.queue(() => this.dropCopy());
+			if (this.copyKnown) void this.turns.queue(() => this.clearCopy());
 		}
 		return this.dirty;
 	}
@@ -209,11 +215,12 @@ export class DeckDoc {
 		if (this.blocked) return this.tellElsewhere();
 		try {
 			const deck = ed.currentDeck();
-			if (sameJson(deck, this.baseline)) return await this.dropCopy();
+			if (sameJson(deck, this.baseline)) return await this.clearCopy();
+			const keep = await this.videos.keep(deck);
 			const bytes = toBuffer(await deckToBytes(deck));
 			/* The path as it is now: a rename while the bytes were being made has moved the copy already (F12). */
 			const path = this.d.path() ?? first;
-			await this.d.copies.write({ path, savedAt: this.d.now?.() ?? Date.now(), baseHash: this.diskHash, bytes }, this);
+			await this.d.copies.write({ path, savedAt: this.d.now?.() ?? Date.now(), baseHash: this.diskHash, bytes }, this, keep);
 			this.copyKnown = true;
 			this.copied = deck;
 			this.copyFailedShown = false;
@@ -233,11 +240,7 @@ export class DeckDoc {
 		this.d.ui.copyElsewhere?.();
 	}
 
-	private dropCopy(): Promise<void> {
-		return this.clearCopy(this.holding);
-	}
-
-	private async clearCopy(leave: boolean): Promise<void> {
+	private async clearCopy(leave = this.holding): Promise<void> {
 		const path = this.d.path();
 		if (path === null || leave) return;
 		try {
@@ -270,7 +273,8 @@ export class DeckDoc {
 			return "unchanged";
 		}
 		this.copyLater.cancel();
-		const written = await writeDeck({ file: this.d.file, ui: this.d.ui, turns: this.turns, knownHash: this.diskHash, limits: this.d.limits }, deck);
+		await this.videos.gather(deck);
+		const written = await writeDeck({ ...this.d, turns: this.turns, knownHash: this.diskHash }, deck);
 		if (typeof written === "string") {
 			this.scheduleCopy();
 			return written;
@@ -326,7 +330,7 @@ export class DeckDoc {
 				this.diskHash = seen.hash;
 				return "keep";
 			}
-			await this.removeCopy();
+			await this.clearCopy(this.blocked);
 			return "reload";
 		});
 	}
@@ -352,12 +356,8 @@ export class DeckDoc {
 			const now = this.read();
 			if (now) this.baseline = cloneJson(now);
 			this.setDirty(false);
-			await this.removeCopy();
+			await this.clearCopy(this.blocked);
 		});
-	}
-
-	private removeCopy(): Promise<void> {
-		return this.clearCopy(this.blocked);
 	}
 
 	/** The tab's window is closing. Answers from now on are dropped: a restore stays offered, an outside change unseen. */
@@ -372,7 +372,7 @@ export class DeckDoc {
 		const now = this.read();
 		if (!now) return;
 		if (!sameJson(now, this.baseline)) await this.keepCopy();
-		else if (this.copyKnown) await this.dropCopy();
+		else if (this.copyKnown) await this.clearCopy();
 	}
 
 	/** The app is quitting: brings the working copy up to date now, without waiting for a question, and the tab goes on.

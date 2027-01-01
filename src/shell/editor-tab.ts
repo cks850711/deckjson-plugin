@@ -59,7 +59,7 @@ export class EditorTab {
 		private readonly root: HTMLElement,
 		private readonly host: TabHost,
 		private readonly prefs?: TabSettings,
-		docs?: TabDocs,
+		private readonly docs?: TabDocs,
 	) {
 		/* The mark in the tab title and the editor's save button follow the same flag. */
 		const marker = (dirty: boolean) => {
@@ -154,7 +154,7 @@ export class EditorTab {
 		this.unmount();
 		try {
 			const bytes = await this.host.readFile();
-			const deck = await deckFromBytes(bytes);
+			const deck = await deckFromBytes(bytes, {}, this.docs?.media);
 			if (mine !== this.turn || !(await this.mountDeck(deck, mine))) return;
 			if (this.doc) {
 				const second = (this.second ??= this.host.hasTwin?.() ?? false);
@@ -178,6 +178,7 @@ export class EditorTab {
 		if (this.stale(mine)) return false;
 		/* Only the active tab takes the focus: a tab restored in the background must not steal it. */
 		const { host, prefs } = this;
+		const media = this.docs?.media;
 		const ed = await mount(this.root, {
 			deck,
 			lang: host.lang,
@@ -185,7 +186,7 @@ export class EditorTab {
 			focus: host.isActive(),
 			onChange: () => this.doc?.changed(),
 			...(prefs ? { settings: prefs.settings() } : {}),
-			services: { ...prefs?.services, ...(this.doc ? { save: () => void this.save() } : {}) },
+			services: { ...prefs?.services, ...(media ? { media } : {}), ...(this.doc ? { save: () => void this.save() } : {}) },
 		});
 		if (this.stale(mine)) {
 			ed.destroy();

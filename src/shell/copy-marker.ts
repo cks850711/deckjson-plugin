@@ -12,6 +12,9 @@ export interface FilePort {
 	write(path: string, data: string): Promise<void>;
 	remove(path: string): Promise<void>;
 	rename?(from: string, to: string): Promise<void>;
+	/** Without the next two, videos no copy needs any more are left where they are (copy-videos.ts). */
+	list?(path: string): Promise<{ files: string[] }>;
+	stat?(path: string): Promise<{ ctime: number; mtime: number } | null>;
 }
 
 /** What the adapter needs to list a folder; the real `app.vault.adapter` fits it. */
@@ -27,6 +30,8 @@ export interface Marker {
 	readonly baseHash: string;
 	readonly seq?: number;
 	readonly deck?: string;
+	/** The files of its videos; read with videoFiles() (copy-videos.ts). */
+	readonly videos?: unknown;
 }
 
 /** A place that has a deck file. `marker` is null when there is none that is whole; `foreign`: there is one, of

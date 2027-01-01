@@ -27,53 +27,21 @@
  * A copy that cannot be read is renamed to `kept-<key>-<time>.deck` (and `.json`) beside it (F09). Nothing here
  * writes, lists or removes those names again; only the person does.
  *
+ * The videos of a deck are not in its copy but in files of their own beside it (V01, copy-videos.ts). When one is not
+ * there yet, the copy is written first, without a word about it, and once more when the video is whole: writing a
+ * video can take long, and the text must not wait for it.
+ *
  * ⚠ A path does not say whose a copy is. A tab names itself (`tab`, any object of its own) with everything it asks,
  * and reaches only the copy that is its own (copy-claims.ts); where another deck's copy is in the way, its own goes to
  * a path without file and copy, "name (1).deck", which the next start asks about as a deck that is gone. */
 import { CopyClaims } from "./copy-claims";
 import { FORMAT, isMarker, last, parsed, type FilePort, type Place } from "./copy-marker";
+import type { CopyHost, CopyStore, WorkingCopy } from "./copy-types";
+import { CopyVideos, videoFiles, type KeepVideos, type VideoFiles } from "./copy-videos";
 import { hashBytes, hashText, sameBytes } from "./hash";
 
 export { listCopies, type FilePort, type ListPort } from "./copy-marker";
-
-export interface WorkingCopy {
-	/** Vault path of the deck the edits belong to. */
-	readonly path: string;
-	/** Milliseconds since 1970 when the copy was written. */
-	readonly savedAt: number;
-	/** Fingerprint of the deck file as it was when the edits started (hash.ts); what "the file changed since" is judged against. */
-	readonly baseHash: string;
-	/** The edited deck as a .deck file. */
-	readonly bytes: ArrayBuffer;
-}
-
-/** What the tab needs: look for, keep and drop the copy of one deck. */
-export interface CopyStore {
-	/** The last copy of `path` that was finished. Throws when there is one that cannot be read. From then on that copy
-	 *  is the tab's. */
-	read(path: string, tab?: object): Promise<WorkingCopy | null>;
-	write(copy: WorkingCopy, tab?: object): Promise<void>;
-	/** With `tab`: only what is its own. */
-	clear(path: string, tab?: object): Promise<void>;
-	/** Moves the copy read() looks at out of its place without reading it, so that no later write or clear reaches it;
-	 *  read() then finds an earlier one if there is any. Where it is now, or null when there is no deck file to keep.
-	 *  Throws when it cannot be moved. */
-	setAside?(path: string, tab?: object): Promise<string | null>;
-	/** Where the copy of `path` is kept, for telling the person. */
-	location?(path: string, tab?: object): string;
-	/** Whether the last copy the tab wrote or read is still there as its own. */
-	holds?(tab: object): boolean;
-	/** The tab is done with its deck: its copy is anyone's who opens the deck. */
-	release?(tab: object): Promise<void>;
-}
-
-/** What the store asks of the plugin and tells it. */
-export interface CopyHost {
-	/** Whether the vault has no file at a path. */
-	free?(path: string): boolean;
-	/** While a deck was renamed, a copy kept for `path` turned out to be damaged and is now at `at`. */
-	kept?(path: string, at: string): void;
-}
+export type { CopyHost, CopyStore, WorkingCopy } from "./copy-types";
 
 /** The copy itself is damaged; any other error means it could not be looked at now. */
 class DamagedCopy extends Error {}
@@ -91,8 +59,11 @@ export class FolderCopyStore implements CopyStore {
 	private readonly claims = new CopyClaims();
 	/** The old paths of the moves that are not over yet, in their order. */
 	private readonly leaving: string[] = [];
+	private readonly videos: CopyVideos;
 
-	constructor(private readonly port: FilePort, private readonly dir: string, private readonly now: () => number = () => Date.now(), private readonly host: CopyHost = {}) {}
+	constructor(private readonly port: FilePort, private readonly dir: string, private readonly now: () => number = () => Date.now(), private readonly host: CopyHost = {}) {
+		this.videos = new CopyVideos(port, dir, now);
+	}
 
 	location(path: string, tab?: object): string {
 		const at = (tab && this.claims.get(tab)?.place) ?? path;
@@ -117,18 +88,27 @@ export class FolderCopyStore implements CopyStore {
 		});
 	}
 
-	write(copy: WorkingCopy, tab?: object): Promise<void> {
+	write(copy: WorkingCopy, tab?: object, keep?: KeepVideos): Promise<void> {
 		this.claims.meet(tab);
 		return this.turn(async () => {
-			if (!tab) return this.put(copy);
+			if (!tab) return this.putAll(copy, keep);
 			const before = this.claims.get(tab);
 			const claim = this.claims.as(tab, copy.path);
 			if (!claim.has && (await this.taken(claim.place))) claim.place = await this.freePath(copy.path);
-			await this.put({ ...copy, path: claim.place });
+			await this.putAll({ ...copy, path: claim.place }, keep);
 			this.claims.set(tab, claim, true);
 			/* What it had under the name before is an earlier state of the same edits. */
 			if (before?.has && before.place !== claim.place) await this.drop(before.place).catch((e: unknown) => console.error("[deckjson] cannot remove an earlier working copy", e));
 		});
+	}
+
+	video(copy: WorkingCopy, name: string, known?: Blob): Promise<ArrayBuffer | "same" | null> {
+		return this.turn(() => this.videos.read(copy.videos, name, known));
+	}
+
+	/** Once after the start: removes videos that were left behind (copy-videos.ts). */
+	sweep(): Promise<void> {
+		return this.turn(() => this.videos.sweep());
 	}
 
 	clear(path: string, tab?: object): Promise<void> {
@@ -285,10 +265,28 @@ export class FolderCopyStore implements CopyStore {
 		if (!place) return null;
 		this.seen.set(path, place.stem);
 		if (!place.marker) throw new DamagedCopy("the working copy has no whole marker");
-		const { savedAt, baseHash, deck } = place.marker;
+		const { savedAt, baseHash, deck, videos } = place.marker;
 		const bytes = await this.port.readBinary(`${place.stem}.deck`);
 		if (deck !== undefined && hashBytes(bytes) !== deck) throw new DamagedCopy("the working copy is not what was written");
-		return { path, savedAt, baseHash, bytes };
+		return { path, savedAt, baseHash, bytes, ...(videos === undefined ? {} : { videos: videoFiles(videos) }) };
+	}
+
+	/** Writes the copy and the videos of its deck. */
+	private async putAll(copy: WorkingCopy, keep: KeepVideos | undefined): Promise<void> {
+		if (!keep) return this.put(copy);
+		const before = videoFiles(last(await this.places(copy.path))?.marker.videos);
+		const { there, missing } = await this.videos.look(keep, before);
+		await this.put({ ...copy, videos: there });
+		if (missing.length === 0) return;
+		const more = await this.videos.write(missing, keep);
+		if (Object.keys(more).length === 0) return;
+		try {
+			await this.put({ ...copy, videos: { ...there, ...more } });
+		} catch (e) {
+			/* The copy written before is there, only without these videos; the next one names them. */
+			console.error("[deckjson] cannot name the videos in the working copy", e);
+			keep.failed(e instanceof Error ? e.message : String(e));
+		}
 	}
 
 	private async put(copy: WorkingCopy): Promise<void> {
@@ -298,7 +296,8 @@ export class FolderCopyStore implements CopyStore {
 		const free = this.stems(copy.path).filter((stem) => stem !== old?.stem);
 		const stem = free.find((s) => !places.some((p) => p.stem === s)) ?? free[0];
 		if (stem === undefined) return;
-		const marker = { format: FORMAT, path: copy.path, savedAt: copy.savedAt, baseHash: copy.baseHash, seq: (old?.marker.seq ?? 0) + 1, deck: hashBytes(copy.bytes) };
+		const videos = Object.keys(copy.videos ?? {}).length > 0 ? { videos: copy.videos } : {};
+		const marker = { format: FORMAT, path: copy.path, savedAt: copy.savedAt, baseHash: copy.baseHash, seq: (old?.marker.seq ?? 0) + 1, deck: hashBytes(copy.bytes), ...videos };
 		try {
 			await this.fill(stem, copy.bytes, JSON.stringify(marker));
 		} catch (e) {
@@ -307,6 +306,7 @@ export class FolderCopyStore implements CopyStore {
 		}
 		this.seen.set(copy.path, stem);
 		if (old) await this.tidy(old.stem);
+		await this.tidyVideos(places, copy.videos);
 	}
 
 	/** Steps 1 to 3 of writing a copy. */
@@ -334,11 +334,19 @@ export class FolderCopyStore implements CopyStore {
 
 	private async drop(path: string): Promise<void> {
 		const [first, second] = this.stems(path);
-		const newest = last(await this.places(path).catch(() => []))?.stem ?? first;
+		const places = await this.places(path).catch(() => []);
+		const newest = last(places)?.stem ?? first;
 		/* The earlier copy goes first, so that a removal that is cut short does not bring it back. */
 		await this.empty(newest === first ? second : first);
 		await this.empty(newest);
 		this.seen.delete(path);
+		await this.tidyVideos(places);
+	}
+
+	/** The copies that were at `places` are gone: so are the videos only they had. */
+	private tidyVideos(places: readonly Place[], now: VideoFiles = {}): Promise<void> {
+		const still = new Set(Object.values(now));
+		return this.videos.tidy(places.flatMap(({ marker }) => Object.values(videoFiles(marker?.videos))).filter((file) => !still.has(file)));
 	}
 
 	private async aside(path: string): Promise<string | null> {

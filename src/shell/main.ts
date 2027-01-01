@@ -4,6 +4,7 @@ import { DeckEmbed } from "./deck-embed";
 import { VIEW_TYPE_DECK, registerDeckView } from "./deck-view";
 import { registerExportCommand } from "./export-run";
 import { draggedImages } from "./dragged-image";
+import { MediaStore } from "./doc-videos";
 import { DrawQueue } from "./draw-queue";
 import { dialogStringsFor } from "./dialog-i18n";
 import { followRenames } from "./follow-renames";
@@ -54,6 +55,7 @@ export default class DeckJsonPlugin extends Plugin {
 			kept: (path, at) => kit.notice(dialogStringsFor(kit.lang()).copyKeptOnRename(path, at)),
 		});
 		followRenames(this, copies);
+		const media = new MediaStore();
 		const timers = { set: (fn: () => void, ms: number) => window.setTimeout(fn, ms), clear: (handle: unknown) => window.clearTimeout(handle as number) };
 		/* One tab per deck (F08). This replaces WorkspaceLeaf.setViewState on the class until the plugin unloads: it is
 		   the only point every way of opening passes before the tab's own content is gone (one-tab.ts). */
@@ -61,11 +63,11 @@ export default class DeckJsonPlugin extends Plugin {
 		this.register(interceptOpens(WorkspaceLeaf.prototype, tabs));
 		this.registerEvent(this.app.workspace.on("layout-change", () => tabs.sweep()));
 		this.app.workspace.onLayoutReady(() => tabs.sweep());
-		registerDeckView(this, { FileView, Scope, getLanguage, settings, kit, docs: { copies, timers }, tabs, claimsExtension: true });
+		registerDeckView(this, { FileView, Scope, getLanguage, settings, kit, docs: { copies, timers, media }, tabs, claimsExtension: true });
 		registerExportCommand(this, { FileView, kit }, VIEW_TYPE_DECK);
 		registerPresentCommand(this, { FileView, kit }, VIEW_TYPE_DECK);
 		registerNewDeck(this, { kit, settings, win: window });
-		startLeftovers(this, kit, recoveryDir, copies);
+		startLeftovers(this, kit, recoveryDir, copies, media);
 		claimDeckFiles(this, {
 			ext: DECK_EXT,
 			viewType: VIEW_TYPE_DECK,

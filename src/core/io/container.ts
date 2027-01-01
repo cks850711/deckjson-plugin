@@ -1,6 +1,7 @@
 /* The .deck file. On disk it is a zip: `mimetype`, `deck.json`, and `assets/<hash>.<ext>` holding
  * the image bytes. In memory image fields are still data: URLs; the conversion happens only here,
- * at save and open. Older files are plain JSON with the bytes inline and open as they are.
+ * at save and open. Older files are plain JSON with the bytes inline and open as they are. Videos are
+ * files there too, and in memory are kept outside the deck (media.ts).
  *
  * Bytes in, bytes out: reading and writing the file itself (vault API, file pickers) is the shell's
  * job. Containers written here open in the reference app and the other way round. */
@@ -10,6 +11,7 @@ import { looksLikeAssetRef } from "../model/normalize-media";
 import { cloneJson, isObj, type Rec } from "../model/util";
 import { ASSET_DIR, assetDataUrl, assetHash, assetSlots, canonicalAsset, sameBytes } from "./asset";
 import { base64Encode } from "./base64";
+import { mediaFiles, takeMedia, type MediaSink, type MediaSource } from "./media";
 import { MIB, readCapped, sizeText, type Budget } from "./zip-read";
 
 export const DECK_MIME = "application/vnd.deckjson.deck";
@@ -120,6 +122,8 @@ export interface WriteOptions {
 	/** Written as `generator` into deck.json (the reference app writes "DeckJSON <version>"), so a
 	 *  file that will not open later says which build wrote it. Left out when not given. */
 	readonly generator?: string;
+	/** Where the videos the deck names are. Without it, or when it does not have one, the file has the name only. */
+	readonly media?: MediaSource | undefined;
 }
 
 /** The .deck file for `deck` (the deck itself is not changed). */
@@ -128,17 +132,18 @@ export async function deckToBytes(deck: object, options: WriteOptions = {}): Pro
 	// the next save must find the keys in the same order to give the same bytes
 	const src = options.generator === undefined ? deck : { ...deck, generator: options.generator };
 	const { deck: d, assets } = dehydrate(src);
+	const videos = await mediaFiles(d, options.media);
 	const zip = new JSZip();
 	const date = ZIP_DATE;
 	/* mimetype must be the first entry and stored uncompressed, so its text sits at a fixed offset
 	   after the local header and can be sniffed without unzipping. JSZip writes in insertion order.
-	   deck.json deflates well (text); images are already compressed, so they are stored. */
+	   deck.json deflates well (text); images and videos are already compressed, so they are stored. */
 	zip.file("mimetype", DECK_MIME, { compression: "STORE", date });
 	zip.file("deck.json", JSON.stringify(d, null, 1), { compression: "DEFLATE", date });
 	// The folder entry is what JSZip would add on its own (as the reference app's files have), but
 	// with the current time; adding it first gives it the fixed date
-	if (assets.size) zip.file(ASSET_DIR, null, { dir: true, date });
-	for (const [name, bytes] of assets) zip.file(ASSET_DIR + name, bytes, { compression: "STORE", date });
+	if (assets.size + videos.size) zip.file(ASSET_DIR, null, { dir: true, date });
+	for (const [name, bytes] of [...assets, ...videos]) zip.file(ASSET_DIR + name, bytes, { compression: "STORE", date });
 	return zip.generateAsync({ type: "uint8array" });
 }
 
@@ -163,8 +168,12 @@ async function checkForeign(zip: JSZip): Promise<JSZip.JSZipObject> {
  * data: URLs, ready for normalizeDeck(). Throws DeckError for other formats, missing assets and a
  * file that unpacks to more than the limits allow (tooLarge; the unpacking is stopped when it goes
  * over, not measured at the end), and the JSON parser's SyntaxError for broken JSON.
+ *
+ * The videos go to `media`, and the deck is given the names they have there. Without it they are not
+ * looked at: whoever only draws the deck, or only checks that it opens, leaves it out. A deck that is
+ * to be saved again or merged needs it, or its videos are lost.
  */
-export async function deckFromBytes(data: Uint8Array | ArrayBuffer, limits: Partial<OpenLimits> = {}): Promise<unknown> {
+export async function deckFromBytes(data: Uint8Array | ArrayBuffer, limits: Partial<OpenLimits> = {}, media?: MediaSink): Promise<unknown> {
 	const lim: OpenLimits = { jsonMax: DECK_JSON_MAX_BYTES, totalMax: OPEN_MAX_BYTES, ...limits };
 	const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
 	if (!isZip(bytes)) {
@@ -178,8 +187,10 @@ export async function deckFromBytes(data: Uint8Array | ArrayBuffer, limits: Part
 	// OpenDeck's manifest is also called deck.json, with an entry pointing to an HTML page and no pages
 	if (isObj(obj) && !Array.isArray(obj.pages) && typeof obj.entry === "string") throw new DeckError("openDeck", obj.entry);
 	if (!isObj(obj)) return obj;
-	return hydrate(obj, async (name) => {
+	await hydrate(obj, async (name) => {
 		const f = zip.file(ASSET_DIR + name);
 		return f ? base64Encode(await readCapped(f, lim.totalMax, budget)) : null;
 	});
+	if (media) await takeMedia(obj, zip, bytes.length, budget, media);
+	return obj;
 }

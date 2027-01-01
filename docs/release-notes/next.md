@@ -20,6 +20,7 @@ Draft of the next version.
 - In the Edit chart window every label stays on one line with its box, colour and unit, however narrow the tab is, and the boxes line up in columns.
 - Drag a slide to the top or bottom edge of the slide list and the list scrolls by itself, so the slide can go to a place that was out of sight.
 - In a deck with many charts the slide list is ready at once: thumbnails no longer play each chart's opening animation one after the other, also after a slide is moved. They are sharper and take much less memory.
+- A later version will keep the videos themselves in the deck. When you open such a deck in this version, change it and save it, the videos stay in it.
 
 **Fixed**
 
@@ -57,6 +58,7 @@ Draft of the next version.
 - 「編輯圖表」視窗裡，標籤和它的輸入框、顏色格、單位一定在同一行，分頁再窄也不會拆開；各欄上下對齊。
 - 在縮圖欄把頁面拖到上下邊緣，清單會自動捲動，可以放到原本看不到的位置。
 - 圖表很多的簡報，縮圖欄馬上就畫好，搬動頁面之後也是：縮圖不再一張一張等圖表動畫播完。縮圖上的圖表也更清楚，佔的記憶體少很多。
+- 之後的版本會把影片本身存進簡報。用這一版打開那樣的簡報，改過再存檔，影片會留著。
 
 **修正**
 

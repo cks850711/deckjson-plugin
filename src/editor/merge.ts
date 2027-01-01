@@ -17,7 +17,7 @@ export const MERGE_ACCEPT = ".deck,.json";
 
 async function readPlan(ed: EditorInstance, file: File): Promise<MergePlan> {
 	if (file.size > MERGE_MAX_BYTES) throw new PageJsonError("tooLarge");
-	const raw = await deckFromBytes(await file.arrayBuffer());
+	const raw = await deckFromBytes(await file.arrayBuffer(), {}, ed.services.media);
 	checkIncoming(raw);
 	const incoming = normalize(ed, raw);
 	/* An edit in progress belongs to the deck as it is before the merge. */

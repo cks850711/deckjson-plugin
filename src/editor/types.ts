@@ -1,4 +1,5 @@
 /* What the shell (or a test page standing in for it) hands to DeckJsonEditor.mount(). */
+import type { MediaStore } from "../core/io/media-store";
 import type { GridSettings } from "../core/model/grid";
 import type { Profile } from "../core/model/profile";
 
@@ -27,6 +28,9 @@ export interface EditorServices {
 	/** Hands a file the editor made (a snapshot picture, a zip of them, K40) to the shell, which decides where
 	 *  it goes (Obsidian writes it into the vault). The editor never starts a browser download itself. */
 	saveFile?(name: string, data: Blob): Promise<void> | void;
+	/** The contents of the videos of all open decks (V01). The deck the editor is given has only their names, and what it
+	 *  reads from another file brings its videos here. Without it the videos of a merged deck are lost. */
+	readonly media?: MediaStore;
 	/** Hands every key of the program to `use` before the program's own shortcuts see it, until the function that is
 	 *  returned is called (the slide show, P01). `use` says whether the key was used. Without it the show gets the keys
 	 *  that reach its own element. */

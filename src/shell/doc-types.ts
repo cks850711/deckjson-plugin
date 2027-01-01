@@ -1,5 +1,6 @@
 /* What a DeckDoc (deck-doc.ts) reaches: the file, the timers, the words and questions, and the rest of its
  * dependencies. Apart from the class only to keep that file within its size limit; deck-doc.ts exports them again. */
+import type { MediaStore } from "../core/io/media-store";
 import type { EditorInstance } from "../editor/index";
 import type { DeckLimits, KeptCopy } from "./copy-read";
 import type { CopyStore } from "./working-copy";
@@ -43,6 +44,10 @@ export interface DocUi {
 	 *  `over`: the reason is that the deck unpacks to more than this ("256 MiB"), so nothing was written. */
 	saveFailed(reason: string, fileUnsafe?: boolean, over?: string): void;
 	copyFailed(reason: string): void;
+	/** The working copy is written, but the content of a video is not with it. */
+	videoNotKept?(reason: string): void;
+	/** The deck names `count` videos whose content is nowhere; said once for each. */
+	videosMissing?(count: number): void;
 	/** This tab holds a change that no working copy keeps: the copy of this deck is another tab's. */
 	copyElsewhere?(): void;
 	/** The copy found at open cannot be read; `kept` says where it is. */
@@ -66,6 +71,8 @@ export interface DocDeps {
 	enterTyped?(): boolean;
 	file: DocFile;
 	copies: CopyStore;
+	/** The contents of the videos of all open decks (V01). Without it videos are lost when the deck is saved. */
+	media?: MediaStore | undefined;
 	/** The vault path of the deck, or null when the tab has none. */
 	path(): string | null;
 	timers: Timers;

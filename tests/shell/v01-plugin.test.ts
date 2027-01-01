@@ -1,0 +1,96 @@
+// @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { dialogStringsFor } from "../../src/shell/dialog-i18n";
+import { docUi } from "../../src/shell/doc-ui";
+import { createKit } from "../../src/shell/kit";
+import { FolderCopyStore } from "../../src/shell/working-copy";
+import { asBuffer, deckOf, fileOf, text, V1, video, videoBytes, videosIn } from "../core/v01-helpers";
+import { CopyFolder } from "./copy-folder";
+import { FakeModal, FakeNotice, resetFakes } from "./dialog-fakes";
+import { until } from "./doc-rig";
+import { pluginClass, type LoadedPlugin } from "./load-main";
+
+// V01 in the plugin as main.ts puts it together: a working copy whose deck is gone becomes a new file with its video.
+
+const DIR = "conf/plugins/deckjson/recovery";
+const PATH = "Notes/gone.deck";
+const A = videoBytes(1);
+const loaded: LoadedPlugin[] = [];
+afterEach(() => {
+	for (const plugin of loaded.splice(0)) for (const fn of plugin.undo.reverse()) fn();
+	resetFakes();
+	vi.restoreAllMocks();
+});
+
+async function load(hurt: (folder: CopyFolder) => void = () => undefined) {
+	const folder = new CopyFolder();
+	const copy = { path: PATH, savedAt: Date.now(), baseHash: "h", bytes: asBuffer(await fileOf(deckOf([video("v", V1), text("t")]), {})) };
+	await new FolderCopyStore(folder, DIR).write(copy, undefined, { videos: [{ name: V1, blob: new Blob([A as BlobPart]) }], failed: () => undefined });
+	hurt(folder);
+	const made = new Map<string, ArrayBuffer>();
+	const app = {
+		vault: {
+			adapter: folder, configDir: "conf", on: () => ({}), getAbstractFileByPath: (p: string) => (p === "Notes" || made.has(p) ? {} : null), getFileByPath: () => null,
+			createBinary: (p: string, bytes: ArrayBuffer) => (made.set(p, bytes), Promise.resolve()),
+		},
+		workspace: { on: () => ({}), onLayoutReady: (fn: () => void) => fn(), layoutReady: true, activeLeaf: null, iterateAllLeaves: () => undefined, getLeavesOfType: () => [], containerEl: document.body },
+	};
+	const DeckPlugin = await pluginClass();
+	const plugin = new DeckPlugin(app, { id: "deckjson", dir: "conf/plugins/deckjson" });
+	loaded.push(plugin);
+	await plugin.onload();
+	await until(() => FakeModal.made.length > 0);
+	return { folder, made };
+}
+const s = dialogStringsFor("zh-TW");
+
+describe("V01 a working copy whose deck is gone", () => {
+	it("V01 is made a new file that has the video, and then goes with its video", async () => {
+		const { folder, made } = await load();
+		FakeModal.made[0]?.button(s.leftoverRecover).click();
+		await until(() => folder.files.size === 0);
+		expect(videosIn(made.get(PATH) as ArrayBuffer)).toEqual({ [V1]: A });
+		expect([...folder.files.keys()]).toEqual([]);
+	});
+
+	it("V01 is thrown away with its video", async () => {
+		const { folder, made } = await load();
+		FakeModal.made[0]?.button(s.leftoverDiscard).click();
+		await until(() => folder.files.size === 0);
+		expect([...folder.files.keys()]).toEqual([]);
+		expect(made.size).toBe(0);
+	});
+
+	it("V01 stays when the video cannot be read just now, and that is told", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const { folder, made } = await load((f) => void (f.refuse = ".mp4"));
+		const before = [...folder.files.keys()];
+		FakeModal.made[0]?.button(s.leftoverRecover).click();
+		await until(() => FakeNotice.made.length > 0);
+		expect(made.size).toBe(0);
+		expect([...folder.files.keys()]).toEqual(before);
+		expect(before).toHaveLength(3);
+	});
+});
+
+describe("V01 how main.ts connects it", () => {
+	it("V01 the tabs and the start-up question have the same store of videos", () => {
+		/* Read as text: nothing else would notice it missing before a video is lost. */
+		const lines = readFileSync("src/shell/main.ts", "utf8").split("\n").map((line) => line.trim());
+		expect(lines.filter((line) => line.includes("new MediaStore("))).toEqual(["const media = new MediaStore();"]);
+		expect(lines).toContain("registerDeckView(this, { FileView, Scope, getLanguage, settings, kit, docs: { copies, timers, media }, tabs, claimsExtension: true });");
+		expect(lines).toContain("startLeftovers(this, kit, recoveryDir, copies, media);");
+	});
+
+	it.each(["zh-TW", "en"])("V01 what is told about videos is a notice, in %s", (lang) => {
+		const kit = createKit({ Modal: FakeModal as never, Notice: FakeNotice as never, app: {} as never, getLanguage: () => lang, vault: {} as never });
+		const ui = docUi(kit, () => PATH, () => ({ doc: document }));
+		ui.videosMissing?.(2);
+		ui.videoNotKept?.("ENOSPC");
+		const [missing, kept] = FakeNotice.made.map((n) => n.message);
+		expect(missing).toContain("2");
+		expect(kept).toContain("ENOSPC");
+		expect([missing, kept].every((m) => /[㐀-鿿]/.test(String(m)) === (lang === "zh-TW"))).toBe(true);
+	});
+});

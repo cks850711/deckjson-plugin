@@ -39,6 +39,8 @@ export function docUi(kit: ShellKit, path: () => string | null, where: () => Whe
 			kit.notice(over ? s.deckTooLarge(baseName(path()), over) : s.deckSaveFailed(baseName(path()), reason, fileUnsafe));
 		},
 		copyFailed: (reason) => kit.notice(strings().copyFailed(reason)),
+		videoNotKept: (reason) => kit.notice(strings().videoNotKept(reason)),
+		videosMissing: (count) => kit.notice(strings().videosMissing(count)),
 		copyElsewhere: () => kit.notice(strings().copyFailed(strings().copyInOtherTab)),
 		copyUnreadable: (kept) => tellUnreadable(kit, where, baseName(path()), kept),
 		windowClosed: (info) => tellWindowClosed(kit, baseName(path()), info),
