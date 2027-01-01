@@ -25,6 +25,7 @@ import { areaLine, linePoints } from "./chart-points";
 import { scatterRows } from "./chart-scatter";
 import { scatterLooks } from "./chart-scatter-look";
 import { canvasStep, type AxisEnds, type Plotted } from "./chart-steps";
+import { titleSide } from "./chart-title";
 import { barsTurned, lineMoved, orientation, turnedAxes, type TurnedAxes } from "./chart-turned";
 import { blanksAs, isBlank } from "./chart-values";
 import type { LineSeriesStyle } from "./chart-xml";
@@ -104,7 +105,7 @@ function titleOpts(op: Rec): Opts {
 	return {
 		showTitle: true,
 		title: str(ti.text),
-		titleAlign: own(TITLE_ALIGN, ti.left) || "center",
+		titleAlign: own(TITLE_ALIGN, ti.left) || (titleSide(ti) ? "left" : "center"),
 		...(nvHex(ts.color) ? { titleColor: nvHex(ts.color) } : {}),
 		titleFontSize: fontPoints(ts.fontSize) ?? TITLE_PT,
 	};

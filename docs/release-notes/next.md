@@ -24,6 +24,7 @@ Draft of the next version.
 
 - Editable PowerPoint charts with a reversed axis now match the slide: the direction of both axes, the side the labels stand on, the axis names, and the order of bars that stand side by side.
 - Series and pie slices without a color of their own now have the same color in an editable PowerPoint chart as on the slide, also after a series with its own color, from the ninth one on, for series with the same name, and in charts with a palette of their own.
+- The title of an editable PowerPoint chart stands at the left or right when the option says so. Before, it was always centered. A chart whose option gives its title no position still gets it in the middle, and the right panel says so.
 - A file dragged from Obsidian's file list onto text being edited no longer puts its `obsidian://` address into the text. A picture is inserted, and what you typed is kept.
 - While you edit text in a deck in its own window, a picture dragged from Finder or from the file list can be dropped beside the text box. It goes in, and what you typed is kept. Before, nothing happened.
 - Right after you drag the opacity, scale or yellow-handle slider in the right panel, Cmd/Ctrl+Z undoes it. Before, you had to click somewhere else first.
@@ -56,6 +57,7 @@ Draft of the next version.
 
 - 可編輯的 PowerPoint 圖表設了反向的座標軸時，匯出後和投影片一致：兩條軸的方向、文字在哪一側、軸的名稱，以及並排長條的順序。
 - 沒有自己設顏色的系列與扇形，在可編輯的 PowerPoint 圖表裡和投影片同色：前面有自訂顏色的系列、第 9 個以後、同名的系列，以及圖表有自己的配色時都是。
+- 圖表標題設成靠左、靠右時，可編輯的 PowerPoint 圖表也在同一側；以前一律置中。沒有設位置的標題仍會置中，右欄會提醒。
 - 從 Obsidian 的檔案列表把檔案拖到正在編輯的文字上，文字裡不會再多出 `obsidian://` 網址。圖片會照常插入，打到一半的字會留著。
 - 在獨立視窗裡改字時，從 Finder 或檔案列表拖圖片過來，放在文字框外面也會插入，打到一半的字會留著。以前放了沒有反應。
 - 在右欄拖完不透明、縮放或黃點的滑桿，馬上按 Cmd/Ctrl+Z 就能復原，不必先點別的地方。
