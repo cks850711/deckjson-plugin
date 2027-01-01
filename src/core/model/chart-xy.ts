@@ -132,6 +132,26 @@ function rowsOf(ss: readonly Rec[]): { rows: Row[]; at: number[][] } {
 	return { rows: list.map(([, r]) => r), at: keys.map((k) => k.map((key) => index.get(key) ?? 0)) };
 }
 
+const labelOf = (r: Row): string => r.name || text(r.x);
+
+/** What the categories have no place for when points are called something: the category is the name then, and the X is
+ *  gone unless the way back gives the same one again; and points at one X have one name between them. In points. */
+export function lostInCategories(ss: readonly Rec[]): { xs: number; names: number } {
+	const { rows, at } = rowsOf(ss);
+	const back = placesOf(rows.map(labelOf), rows.length);
+	const gone = rows.map((r, i) => r.name !== "" && !["", "-", r.name].includes(text(r.x)) && back[i]?.x !== Number(r.x));
+	const lost = { xs: 0, names: 0 };
+	ss.forEach((s, i) => {
+		arr(s.data).forEach((d, j) => {
+			const row = at[i]?.[j] ?? 0;
+			const name = isRec(d) ? text(d.name) : "";
+			if (gone[row]) lost.xs++;
+			if (name && name !== rows[row]?.name) lost.names++;
+		});
+	});
+	return lost;
+}
+
 /** A scatter chart becomes a chart with categories, still to be told which kind: the X values are the names, or what the
  *  points are called. A series without a point at one of them has an empty place there. */
 export function xyToCat(op: Rec, ss: readonly Rec[]): void {
@@ -158,7 +178,7 @@ export function xyToCat(op: Rec, ss: readonly Rec[]): void {
 	}
 	without(axis, ["min", "max", "interval", "minInterval", "maxInterval", "splitNumber", "scale", "logBase", "minorTick", "minorSplitLine"]);
 	axis.type = "category";
-	axis.data = rows.map((r) => r.name || text(r.x));
+	axis.data = rows.map(labelOf);
 	op.xAxis = axis;
 	op.yAxis ??= { type: "value" };
 }

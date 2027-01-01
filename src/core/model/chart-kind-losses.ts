@@ -1,9 +1,10 @@
 /* What a chart loses when its kind changes, and the question asked before (C04, C05, C06). The kinds keep all they have
  * a place for, and what the next one cannot show waits where it can; this is about the rest: numbers of a point beyond
- * its X and Y, data that is not in the series, axes, and what was set for them. An axis with its usual settings is no
- * loss: the chart gets the same one again. */
+ * its X and Y, the X of a point with a name, data that is not in the series, axes, and what was set for them. An axis
+ * with its usual settings is no loss: the chart gets the same one again. */
 import { CHART_KINDS, chartKind, chartShape, type ChartKind, type ChartShape, type Text } from "./chart-edit";
 import { axesOf, beyondColumns, hasGrids, labelsOf, placed } from "./chart-places";
+import { lostInCategories } from "./chart-xy";
 import { arr, isRec, text, type Rec } from "./util";
 
 const SAMPLE_CHARS = 30;
@@ -53,6 +54,11 @@ function dataLosses(op: Rec, sh: Exclude<ChartShape, { kind: "none" }>, to: Char
 	const labels = sh.kind === "cat" ? labelsOf(op[sh.catKey]) : [];
 	const left = sh.kind === "cat" ? ss.reduce((n, s) => n + placed(s, labels, sh.catKey).left, 0) : 0;
 	if (left) lost.push(["{0} 個點（同一個類別有不只一個點，或類別不在軸上）", left]);
+	if (sh.kind === "xy" && !isPoints(to)) {
+		const { xs, names } = lostInCategories(ss);
+		if (xs) lost.push(["{0} 個點的 X 數值（改成只顯示點的名稱）", xs]);
+		if (names) lost.push(["{0} 個點的名稱（同一個 X 只能留一個名稱）", names]);
+	}
 	return lost;
 }
 

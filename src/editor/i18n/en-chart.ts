@@ -68,6 +68,8 @@ export const EN_CHART: LanguagePack = {
 	"放在 dataset 裡的資料點（帶不過去，要重新輸入）": "The data points in the dataset (they cannot be taken along and have to be entered again)",
 	"每個點第 {0} 欄起的資料，例如「{1}」": "The data of each point from column {0} on, such as “{1}”",
 	"{0} 個點（同一個類別有不只一個點，或類別不在軸上）": "Points: {0} (more than one in the same category, or in a category that is not on the axis)",
+	"{0} 個點的 X 數值（改成只顯示點的名稱）": "X values of points: {0} (only the names of the points are shown)",
+	"{0} 個點的名稱（同一個 X 只能留一個名稱）": "Names of points: {0} (only one name can stay at each X)",
 	"多出來的 {0} 條座標軸（各系列改用同一條）": "Extra axes: {0} (all series will share one)",
 	"座標軸的名稱：{0}": "Axis titles: {0}",
 	"座標軸的最小值、最大值": "The minimum and maximum of an axis",

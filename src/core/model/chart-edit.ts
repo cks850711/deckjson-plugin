@@ -125,10 +125,10 @@ function fromPie(op: Rec, sh: Extract<ChartShape, { kind: "pie" }>, itemName: (n
 
 /** Turns the chart into `kind`. Within a family (bar and horizontal bar, bar line and area, pie and
  *  doughnut) the data stays as it is; between a category chart and a pie it changes shape, which loses
- * 
- *  nothing but every series after the first; what else can get lost is asked before (chart-kind-losses.ts). From and to a scatter chart, see chart-xy.ts, a radar
- *  chart, see chart-radar.ts; a bubble chart is a scatter chart with sizes (chart-bubble.ts). `itemName(n)` names a slice that has no name, `bubble` is the diameter of
- *  the largest bubble of a new chart. A chart the panel does not cover is left alone. */
+ *  nothing but every series after the first; what else can get lost is asked before (chart-kind-losses.ts).
+ *  From and to a scatter chart, see chart-xy.ts, a radar chart, see chart-radar.ts; a bubble chart is a
+ *  scatter chart with sizes (chart-bubble.ts). `itemName(n)` names a slice that has no name, `bubble` is the
+ *  diameter of the largest bubble of a new chart. A chart the panel does not cover is left alone. */
 export function setChartKind(op: Rec, kind: ChartKind, itemName: (n: number) => string, bubble?: (op: Rec) => number | undefined): void {
 	let sh = chartShape(op);
 	const now = chartKind(op, sh);
