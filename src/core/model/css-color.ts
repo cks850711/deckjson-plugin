@@ -65,9 +65,14 @@ function hslHex(hue: number, saturation: number, lightness: number): string {
 	return channel(0) + channel(8) + channel(4);
 }
 
-/** The six digits of a color nothing shows through, whether it is a name, hex, rgb() or hsl(). Null for any other form,
- *  for a color with an alpha below 1 and for what is no color. */
-export function solidHex(v: string): string | null {
+/** A color as the six digits of its solid form and how solid it is, from 0 to 1. */
+export interface ReadColor {
+	readonly hex: string;
+	readonly alpha: number;
+}
+
+/** What a name, hex, rgb() or hsl() says. Null for any other form and for what is no color. */
+export function readColor(v: string): ReadColor | null {
 	const s = v.trim();
 	/* No color is this long. A longer text comes from a broken or a made-up file: its numbers can be too large to
 	   count with, and PARTS takes seconds to turn it down. */
@@ -75,11 +80,23 @@ export function solidHex(v: string): string | null {
 	const hex = /^#?([0-9a-f]{3,8})$/i.exec(s)?.[1]?.toUpperCase();
 	if (hex) {
 		const full = hex.length < 5 ? [...hex].map((c) => c + c).join("") : hex;
-		return full.length === 6 ? full : full.length === 8 && full.endsWith("FF") ? full.slice(0, 6) : null;
+		if (full.length === 6) return { hex: full, alpha: 1 };
+		return full.length === 8 ? { hex: full.slice(0, 6), alpha: parseInt(full.slice(6), 16) / 255 } : null;
 	}
 	const m = PARTS.exec(s);
-	if (!m) return NAMES.get(s.toLowerCase()) ?? null;
+	if (!m) {
+		const named = NAMES.get(s.toLowerCase());
+		return named ? { hex: named, alpha: 1 } : null;
+	}
 	const [, kind = "", a = "", b = "", c = "", alpha = "1"] = m;
-	if (part(alpha, 1) < 1) return null;
-	return kind.toLowerCase() === "rgb" ? [a, b, c].map((x) => digits(part(x, 255))).join("") : hslHex(parseFloat(a), parseFloat(b), parseFloat(c));
+	return {
+		hex: kind.toLowerCase() === "rgb" ? [a, b, c].map((x) => digits(part(x, 255))).join("") : hslHex(parseFloat(a), parseFloat(b), parseFloat(c)),
+		alpha: Math.max(0, Math.min(1, part(alpha, 1))),
+	};
+}
+
+/** The six digits of a color nothing shows through; null for one with an alpha below 1 too. */
+export function solidHex(v: string): string | null {
+	const c = readColor(v);
+	return c && c.alpha === 1 ? c.hex : null;
 }

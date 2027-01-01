@@ -18,7 +18,7 @@ const many: Rec = {
 	title: { text: "T", subtext: "S" },
 	textStyle: { fontSize: 20 },
 	yAxis: { position: "right", axisLabel: { formatter: "{value} %" } },
-	series: [{ type: "bar", data: [1, 2], barGap: "10%", itemStyle: { borderRadius: 6, opacity: 0.5 } }],
+	series: [{ type: "bar", data: [1, 2], barGap: "10%", showBackground: true, itemStyle: { borderRadius: 6, opacity: 0.5 } }],
 };
 const deck = (): Rec => ({
 	format: "deckjson", version: 1, stage: { w: 1280, h: 720 },

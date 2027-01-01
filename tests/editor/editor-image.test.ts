@@ -196,13 +196,13 @@ describe("K12 dropping a picture on the slide", () => {
 		expect(JSON.stringify(els(h.ed)[0])).toBe(before);
 	});
 
-	it("K12 a picture dropped while text is being edited is not inserted", async () => {
+	it("K12 a picture dropped beside the text being edited is inserted", async () => {
 		const h = await open();
 		h.ed.editing = "t1";
 		const e = dropEvent("drop", [file("400x200")], { x: 300, y: 200 });
 		role(h.root, "slide").dispatchEvent(e);
 		await wait();
-		expect(els(h.ed)).toHaveLength(2);
+		expect(els(h.ed)).toHaveLength(3);
 		expect(e.defaultPrevented).toBe(true);
 	});
 });

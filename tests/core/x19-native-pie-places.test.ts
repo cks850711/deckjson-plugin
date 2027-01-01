@@ -147,17 +147,17 @@ describe("X19 the room for the labels outside a native pie", () => {
 });
 
 /* The sums are those of the chart parts at 4fb6406, before labels had a place. The one of the doughnut is
- * later: its hole is now the inner radius over the outer one (X18), the rest of the part is the same. */
+ * later: its hole is now the inner radius over the outer one (X18), the rest of the part is the same. Those with a title have it at the left since X29. */
 describe("X19 charts without labels outside a pie", () => {
 	const cat = { type: "category", data: ["a", "b", "c"] };
 	const op = { title: { text: "Title" }, legend: { right: 0 } };
 	it.each<[string, Rec, string]>([
-		["a pie without labels", pie({ label: { show: false } }, op), "af81d44c7096d7fc"],
+		["a pie without labels", pie({ label: { show: false } }, op), "c6436390f900612f"],
 		["a pie without labels or legend", pie({ label: { show: false }, radius: "50%" }), "bd19a8848579c938"],
-		["a pie with its labels inside", pie({ label: { position: "inside" } }, op), "fe7dacccd5887958"],
-		["a doughnut", pie({ radius: RING }, op), "4867fd99f451f0f5"],
-		["a line chart", { ...op, xAxis: cat, yAxis: {}, series: [{ type: "line", data: [1, 2, 3], label: { show: true, position: "top" } }] }, "3ba838ba134ae8c4"],
-		["an area chart", { ...op, xAxis: cat, yAxis: {}, series: [{ type: "line", areaStyle: {}, data: [1, 2, 3], label: { show: true, position: "inside" } }] }, "302ea9518fc500f2"],
+		["a pie with its labels inside", pie({ label: { position: "inside" } }, op), "31541248773d567f"],
+		["a doughnut", pie({ radius: RING }, op), "37f62bfd583d380b"],
+		["a line chart", { ...op, xAxis: cat, yAxis: {}, series: [{ type: "line", data: [1, 2, 3], label: { show: true, position: "top" } }] }, "650a6ffcd22b6832"],
+		["an area chart", { ...op, xAxis: cat, yAxis: {}, series: [{ type: "line", areaStyle: {}, data: [1, 2, 3], label: { show: true, position: "inside" } }] }, "1e3ac1f074adaf9f"],
 	])("X19 %s: the chart part is the same, byte for byte", async (_what, option, sum) => {
 		expect(createHash("sha256").update(await part(option)).digest("hex").slice(0, 16)).toBe(sum);
 	});

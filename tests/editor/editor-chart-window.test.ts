@@ -199,7 +199,7 @@ describe("C02 changing the chart type", () => {
 		const h = await open();
 		await openChart(h, "n3");
 		expect((field(h, "圖種|select|") as HTMLSelectElement).disabled).toBe(true);
-		expect(h.root.querySelector('[data-role="chart-hint"]')?.textContent).toContain("scatter");
+		expect(h.root.querySelector('[data-role="chart-hint"]')?.textContent).toContain("heatmap");
 	});
 });
 

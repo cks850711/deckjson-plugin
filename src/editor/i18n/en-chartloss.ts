@@ -11,7 +11,7 @@ export const EN_CHARTLOSS: LanguagePack = {
 	"扇形標籤的自訂文字": "Custom text on the slices",
 	"單一長條或資料點自己的顏色": "Colors of single bars or points",
 	"線和資料點各自的顏色": "Separate colors for line and points",
-	"半透明的顏色，以及特殊寫法的顏色": "See-through colors, and colors in unusual notations",
+	"特殊寫法的顏色": "Colors in unusual notations",
 	"整張圖的配色": "The chart's own set of colors",
 	"長條、扇形的圓角": "Rounded corners of bars or slices",
 	"用像素指定的長條寬度": "Bar width in pixels",

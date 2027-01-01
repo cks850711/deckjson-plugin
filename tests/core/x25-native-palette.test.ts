@@ -154,11 +154,11 @@ describe("X25 in the exported file", () => {
 
 describe("X25 what a native chart still cannot have", () => {
 	it("X25 a palette is on the list only when a color of it that is used cannot be written", () => {
-		expect(dropped(plot("bar", times(2), { color: ["#112233", "red"] }))).toEqual(["palette"]);
+		expect(dropped(plot("bar", times(2), { color: ["#112233", "red"] }))).toEqual([]);
 		expect(dropped(plot("bar", times(1), { color: ["#112233", "red"] }))).toEqual([]);
 		expect(dropped(plot("bar", [BLACK], { color: ["red"] }))).toEqual([]);
 		expect(dropped(plot("line", [{ color: { type: "linear", colorStops: [] } }]))).toEqual(["palette"]);
-		expect(dropped(pie([1, 2], {}, { color: ["#112233", "rgba(1,2,3,0.5)"] }))).toEqual(["palette"]);
+		expect(dropped(pie([1, 2], {}, { color: ["#112233", "rgba(1,2,3,0.5)"] }))).toEqual([]);
 		expect(dropped(pie([{ value: 1, ...BLACK }], {}, { color: ["red"] }))).toEqual([]);
 		// Without any color the canvas draws in black
 		expect(dropped(plot("bar", times(1), { color: [] }))).toEqual(["palette"]);
@@ -167,7 +167,7 @@ describe("X25 what a native chart still cannot have", () => {
 	});
 
 	it("X25 the place of a color that cannot be written stays used, so the ones after it are right", () => {
-		expect(native(plot("bar", times(3), { color: ["#112233", "red", "#445566"] }))).toEqual(["112233", "91CC75", "445566"]);
+		expect(native(plot("bar", times(3), { color: ["#112233", "red", "#445566"] }))).toEqual(["112233", "FF0000", "445566"]);
 	});
 
 	it("X25 a color for each bar is on the list", () => {

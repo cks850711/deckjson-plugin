@@ -283,10 +283,10 @@ describe("X27 circles that do not follow a size", () => {
 	const dots = (data: unknown[], more: Rec = {}): Rec => ({ xAxis: { ...num }, yAxis: { ...num }, series: [{ type: "scatter", data, ...more }] });
 
 	it.each<[string, Rec, string[]]>([
-		["one size for all", dots(THREE, { symbolSize: 30 }), ["symbolSize"]],
+		["one size for all", dots(THREE, { symbolSize: 30 }), []],
 		["a width and a height", dots(THREE, { symbolSize: [10, 30] }), ["symbolSize"]],
 		["a visual map", { ...dots(THREE), visualMap: { dimension: 2, inRange: { symbolSize: [10, 70] } } }, ["visualMap"]],
-		["diameters of their own", dots([{ value: [1, 1, 100], symbolSize: 10 }, { value: [2, 2, 1], symbolSize: 60 }]), ["symbolSize"]],
+		["diameters of their own", dots([{ value: [1, 1, 100], symbolSize: 10 }, { value: [2, 2, 1], symbolSize: 60 }]), []],
 	])("X27 %s: a scatter chart as before, with what is lost on the list", (_what, op, lost) => {
 		expect(kindOf(op)).toBe("scatter");
 		expect(dropped(op)).toEqual(lost);

@@ -4,7 +4,7 @@
  * exports as native. Reasons and dropped settings are codes; the UI words for them belong to the
  * language packs. */
 import { seriesList } from "../model/chart";
-import { isNativeXy, looksWritten } from "../model/chart-xy";
+import { isNativeXy } from "../model/chart-xy";
 import { solidHex } from "../model/css-color";
 import { axisStep, dataNumber, degrees, fontPoints, lineWidth, PT_PER_PX, settingNumber, TEXT_PT, TITLE_PT } from "../model/option-number";
 import { isObj, own, str, type Rec } from "../model/util";
@@ -22,14 +22,15 @@ import { isRing, pieTexts } from "./chart-pie";
 import { sliceColors, seriesColors } from "./chart-palette";
 import { radarChart } from "./chart-radar";
 import { holeSize } from "./chart-pie-room";
-import { areaLine, linePoints } from "./chart-points";
+import { areaLine, linePoints, type SeriesPoints } from "./chart-points";
 import { scatterRows } from "./chart-scatter";
 import { scatterLooks } from "./chart-scatter-look";
+import { StandIns } from "./chart-see-through";
 import { canvasStep, type AxisEnds, type Plotted } from "./chart-steps";
 import { titleSide } from "./chart-title";
 import { barsTurned, lineMoved, orientation, turnedAxes, type TurnedAxes } from "./chart-turned";
 import { blanksAs, isBlank } from "./chart-values";
-import type { LineSeriesStyle } from "./chart-xml";
+import { lineSeriesStyle, type LineSeriesStyle } from "./chart-xml";
 import type { ExportLabels } from "./labels";
 import type { Opts } from "./runs";
 
@@ -60,7 +61,7 @@ const USUAL_SIZE: ChartSize = { w: 480, h: 320 };
 
 const rec = (v: unknown): Rec => (isObj(v) ? v : {});
 
-/** srgbClr takes six digits only; the canvas takes any form of a CSS color. */
+/** srgbClr takes six digits only; the canvas takes any form of a CSS color. See-through ones: chart-see-through.ts. */
 export const nvHex = (c: unknown): string | null => (typeof c === "string" ? solidHex(c) : null);
 
 const nvNum = (v: unknown): unknown => (isObj(v) ? (Array.isArray(v) ? (v as unknown[])[1] : v.value) : v);
@@ -86,7 +87,7 @@ const LABEL_POS: Readonly<Record<string, string>> = { top: "t", inside: "ctr", i
 type PlaceOf = (position: unknown) => string | undefined;
 /** The label of a point can stand at each of its sides; one inside a bar has no counterpart there. */
 const POINT_POS: Readonly<Record<string, string>> = { top: "t", bottom: "b", left: "l", right: "r", inside: "ctr", insideTop: "ctr", insideBottom: "ctr" };
-const placeAt = (ss: readonly Rec[]): PlaceOf => (p) => own(POINT_POS, p ?? (ss[0]?.type === "line" ? "top" : looksWritten(ss) ? "inside" : undefined));
+const placeAt = (ss: readonly Rec[]): PlaceOf => (p) => own(POINT_POS, p ?? (ss[0]?.type === "line" ? "top" : "inside"));
 const SWAPPED: Readonly<Record<string, string>> = { insideTop: "insideBottom", insideBottom: "insideTop" };
 /** The place of a label for a position of the option. Stacked bars may not have theirs outside: [MS-OI29500] on
  *  dLblPos allows ctr, inEnd and inBase there, and the library lets outEnd through. Bars that hang down have their end
@@ -132,18 +133,22 @@ function commonOpts(op: Rec, ss: Rec[], placeOf: PlaceOf): Opts {
 	};
 }
 
-function pieChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[], size: ChartSize | undefined): NativeMapResult {
+function pieChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[], size: ChartSize | undefined, standIns: StandIns): NativeMapResult {
 	const s0 = rec(ss[0]);
 	const raw = Array.isArray(s0.data) ? (s0.data as unknown[]) : [];
 	if (!raw.length) return { ok: false, reason: "emptyData" };
 	const d = raw.map((v, i) => ({ name: (isObj(v) && v.name) || labels.item(i + 1), value: pointValue(v) }));
 	const ring = isRing(s0);
 	const start = settingNumber(s0.startAngle);
+	// A slice takes from the pie what it does not set itself
+	const solid = raw.map((d) => opacityOf({ ...rec(s0.itemStyle), ...rec(rec(d).itemStyle) }));
+	const fill = pieFill(s0, raw, nvHex);
+	const slices = (fill.slices ?? []).map((b, i) => b && { ...b, color: standIns.fade(b.color, solid[i] ?? 1) });
 	return {
 		ok: true,
 		drop,
 		lineSeries: null,
-		extras: { axes: [], labels: [seriesLabels(s0, nvHex)], fills: [pieFill(s0, raw, nvHex)], pieTexts: pieTexts(s0) },
+		extras: { axes: [], labels: [seriesLabels(s0, nvHex)], fills: [{ ...fill, slices }], pieTexts: pieTexts(s0) },
 		type: ring ? "doughnut" : "pie",
 		data: [{ name: s0.name || labels.series(1), labels: d.map((x) => x.name), values: d.map((x) => x.value) }],
 		opts: {
@@ -151,7 +156,7 @@ function pieChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, drop: 
 			// The format takes 0 to 360 only
 			...(start === undefined ? {} : { firstSliceAng: (((90 - start) % 360) + 360) % 360 }),
 			// Pie colors are per item, not per series
-			chartColors: sliceColors(op, s0, raw, nvHex),
+			chartColors: sliceColors(op, s0, raw, nvHex).map((c, i) => standIns.fade(c, solid[i] ?? 1)),
 			...(ring ? { holeSize: holeSize(s0, size) } : {}),
 		},
 	};
@@ -185,7 +190,7 @@ function scatterChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, dr
 		ok: true,
 		drop,
 		lineSeries: null,
-		extras: { axes, turned, labels: ss.map((s) => seriesLabels(s, nvHex)), rows: spans, ...(looksWritten(ss) ? { looks: scatterLooks(op, ss, nvHex) } : {}) },
+		extras: { axes, turned, labels: ss.map((s) => seriesLabels(s, nvHex)), rows: spans, looks: scatterLooks(op, ss, nvHex) },
 		type: "scatter",
 		data: [{ name: "X", values: x }, ...ss.map((s, i) => ({ name: s.name || labels.series(i + 1), values: ys[i] ?? [] }))],
 		opts: { ...common, ...scatterAxisOpts(rec(op.xAxis), rec(op.yAxis), axes), ...(blanks ? { displayBlanksAs: blanks } : {}) },
@@ -251,10 +256,19 @@ function axisNameOpts(catAx: Rec, valAx: Rec): Opts {
 	};
 }
 
+/** How solid the bars, slices or points of a style are, or a line: from 0 to 1. */
+const opacityOf = (style: unknown): number => Math.max(0, Math.min(1, settingNumber(rec(style).opacity) ?? 1));
+
 /** Whether the option maps to a native chart, and the mapping: `{ ok, type, data, opts, drop }`. Only the hole of some
  *  doughnuts, the scale of bubbles and the place of a radar depend on the size. */
 export function nativeMap(option: unknown, labels: ExportLabels, size?: ChartSize): NativeMapResult {
 	if (!isObj(option)) return { ok: false, reason: "notObject" };
+	const taken = StandIns.take(option);
+	const map = mapOption(taken.option, labels, size, taken.standIns);
+	return map.ok && taken.standIns.real.size ? { ...map, extras: { ...map.extras, seeThrough: taken.standIns.real } } : map;
+}
+
+function mapOption(option: Rec, labels: ExportLabels, size: ChartSize | undefined, standIns: StandIns): NativeMapResult {
 	const all = seriesList(option.series).filter(isObj);
 	const s0 = all[0];
 	if (!s0) return { ok: false, reason: "noSeries" };
@@ -270,12 +284,12 @@ export function nativeMap(option: unknown, labels: ExportLabels, size?: ChartSiz
 	const drop = lostSettings(op, ss, nvHex, placeOf);
 	if (lost) drop.push("extraData");
 	const common = commonOpts(op, ss, placeOf);
-	if (s0.type === "pie") return pieChart(op, ss, common, labels, drop, size);
+	if (s0.type === "pie") return pieChart(op, ss, common, labels, drop, size, standIns);
 	if (xy) return scatterChart(op, ss, common, labels, drop);
-	return categoryChart(op, ss, common, labels, drop);
+	return categoryChart(op, ss, common, labels, drop, standIns);
 }
 
-function categoryChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[]): NativeMapResult {
+function categoryChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, drop: LossCode[], standIns: StandIns): NativeMapResult {
 	const xCat = isCat(op.xAxis);
 	if (!xCat && !isCat(op.yAxis)) return { ok: false, reason: "noCategoryAxis" };
 	const catAx = rec(xCat ? op.xAxis : op.yAxis);
@@ -294,31 +308,32 @@ function categoryChart(op: Rec, ss: Rec[], common: Opts, labels: ExportLabels, d
 		values: (Array.isArray(s.data) ? (s.data as unknown[]) : []).map((v) => pointValue(v) ?? (isBlank(nvNum(v)) ? null : 0)),
 	}));
 	const displayBlanksAs = blanksAs(type, ss, data.map((d) => d.values), reporter(drop));
-	const lineSeries = type === "line" ? ss.map(lineStyle) : null;
-	const fills = type === "line" ? [] : ss.map((s) => (type === "bar" ? barFill : areaFill)(s, nvHex));
+	const lineSeries = type === "line" ? ss.map(lineSeriesStyle) : null;
+	/** The colors of the bars or points of a series, as solid as its item style says. */
+	const faded = (s: Rec) => (c: unknown): string | null => {
+		const hex = nvHex(c);
+		return hex && standIns.fade(hex, opacityOf(s.itemStyle));
+	};
+	const colors = seriesColors(op, ss, nvHex);
+	// The color of a series is that of its bars, or of its line; its points then need their own
+	const chartColors = type === "area" ? colors : colors.map((c, i) => standIns.fade(c, opacityOf(type === "bar" ? ss[i]?.itemStyle : ss[i]?.lineStyle)));
+	const pointsOf = (s: Rec, i: number): SeriesPoints => {
+		const seen = [s.itemStyle, s.lineStyle].some((st) => opacityOf(st) < 1);
+		return linePoints(s, cats.length, faded(s), seen ? { point: faded(s)(colors[i]) ?? "", inside: faded(s)("FFFFFF") ?? "" } : undefined);
+	};
+	const fills = type === "line" ? [] : ss.map((s) => (type === "bar" ? barFill(s, faded(s)) : areaFill(s, nvHex)));
 	const val = valueAxis(op, xCat ? "yAxis" : "xAxis", drop, { values: data.map((d) => d.values), stacked: stacked && type !== "line", unstacked: stacked && type === "line", area: type === "area" });
-	const points = type === "bar" ? undefined : ss.map((s) => (type === "area" ? areaLine(s, nvHex) : linePoints(s, cats.length, nvHex)));
+	const points = type === "bar" ? undefined : ss.map((s, i) => (type === "area" ? areaLine(s, nvHex) : pointsOf(s, i)));
 	const turned = categoryTurned(op, xCat, type, catAx, drop);
 	const extras = { axes: [null, val], turned, labels: ss.map((s) => seriesLabels(s, nvHex)), fills, points };
 	const axes = { ...axisOpts(type, stacked, isCat(op.yAxis), ss, catAx, valAx, lineSeries), valAxisMajorUnit: majorUnit(valAx, val) };
-	return { ok: true, drop, type, data, lineSeries, extras, opts: { ...common, ...axes, ...(displayBlanksAs ? { displayBlanksAs } : {}) } };
+	return { ok: true, drop, type, data, lineSeries, extras, opts: { ...common, chartColors, ...axes, ...(displayBlanksAs ? { displayBlanksAs } : {}) } };
 }
 
 function categoryTurned(op: Rec, xCat: boolean, type: string, catAx: Rec, drop: LossCode[]): TurnedAxes | null {
 	const turned = turnedAxes(op, xCat ? "xAxis" : "yAxis", type);
 	if (lineMoved(catAx, turned)) reporter(drop)("axisLineEdge");
 	return turned;
-}
-
-/* A line series keeps its own smoothing, markers and width (the library only has chart-wide options
-   for them; chart-xml.ts patches each series). ECharts: smooth is true or a number above 0, symbols
-   are off with symbol "none" or showSymbol false, and the line is 2 wide unless it says otherwise. */
-function lineStyle(s: Rec): LineSeriesStyle {
-	return {
-		smooth: s.smooth === true || (typeof s.smooth === "number" && s.smooth > 0),
-		marker: s.symbol !== "none" && s.showSymbol !== false,
-		width: lineWidth(rec(s.lineStyle).width, 2),
-	};
 }
 
 function axisStyleOpts(catAx: Rec, valAx: Rec): Opts {

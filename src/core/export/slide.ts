@@ -16,6 +16,7 @@ import { patchRadar } from "./chart-radar";
 import { patchScatter } from "./chart-scatter";
 import { patchScatterLooks } from "./chart-scatter-look";
 import { dropBlankPoints } from "./chart-values";
+import { patchSeeThrough } from "./chart-see-through";
 import { patchChartSeries, patchSlideCharts } from "./chart-xml";
 import { isTextPath } from "./elements";
 import { injectHf } from "./footer";
@@ -125,7 +126,7 @@ async function injectLinks(zip: JSZip, name: string, part: SlidePart, s: string,
    the shape and size of data points and the lines of areas (chart-points.ts), areas and borders (chart-fills.ts),
    settings of the axes (chart-axes.ts), labels per series and point (chart-labels.ts), what the labels of a pie say
    (chart-pie.ts), empty points (chart-values.ts), the rows of each scatter series (chart-scatter.ts), its points and lines
-   (chart-scatter-look.ts) and the places of the legend and the axis names (chart-layout.ts). */
+   (chart-scatter-look.ts), see-through colors (chart-see-through.ts) and the places of the legend and the axis names (chart-layout.ts). */
 async function patchCharts(zip: JSZip, name: string, part: SlidePart, s: string, els: DeckElement[]): Promise<void> {
 	const page = part.isMst ? 0 : (part.pageIndex ?? 0) + 1;
 	const patches = new Map<string, (xml: string) => string>();
@@ -139,7 +140,8 @@ async function patchCharts(zip: JSZip, name: string, part: SlidePart, s: string,
 			const placed = extras?.looks ? patchScatterLooks(own, extras.looks) : extras?.bubbles ? patchBubbles(own, extras.bubbles) : extras?.radar ? patchRadar(own, extras.radar) : own;
 			const out = patchChartAxes(patchChartFills(patchChartPoints(patchChartSeries(placed, lines ?? []), extras?.points ?? []), extras?.fills ?? []), extras?.axes ?? [], extras?.turned);
 			const labelled = patchChartLabels(extras?.layout ? patchChartLayout(out, extras.layout) : out, extras?.labels ?? []);
-			return dropBlankPoints(extras?.pieTexts ? patchPieTexts(labelled, extras.pieTexts) : labelled);
+			const told = extras?.pieTexts ? patchPieTexts(labelled, extras.pieTexts) : labelled;
+			return dropBlankPoints(extras?.seeThrough ? patchSeeThrough(told, extras.seeThrough) : told);
 		});
 	}
 	const relName = (part.isMst ? "ppt/slideLayouts/_rels/" : "ppt/slides/_rels/") + (name.split("/").pop() ?? "") + ".rels";

@@ -88,8 +88,13 @@ describe("X14 the side of the title", () => {
 		expect(await nameAt("left")).toBe(await nameAt("center"));
 	});
 
-	it("X20 a side that is written is not on the list, one that is not stays there", () => {
-		for (const title of [{ left: "left" }, { left: "right" }, { left: 10 }, { left: "10%" }, { right: 0 }]) expect([title, lost(title)]).toEqual([title, false]);
-		expect(lost({})).toBe(true);
+	it("X29 a title without a word about its place stands at the left, as on the canvas", async () => {
+		expect(await placeOf({})).toEqual(await placeOf({ left: "left" }));
+		expect(await placeOf({ left: "auto" })).toEqual(await placeOf({ left: "left" }));
+	});
+
+	it("X20 a side that is written is not on the list, nor is none at all; one that is no place stays there", () => {
+		for (const title of [{ left: "left" }, { left: "right" }, { left: 10 }, { left: "10%" }, { right: 0 }, {}]) expect([title, lost(title)]).toEqual([title, false]);
+		expect(lost({ left: "nowhere" })).toBe(true);
 	});
 });

@@ -192,12 +192,12 @@ describe("X17 the axes of a native scatter chart", () => {
 });
 
 describe("X17 what a scatter chart still loses", () => {
-	it("X17 points sized or shaped by the data are written alike, and that is on the list", async () => {
+	it("X17 points sized by the data through a visual map are written alike, and that is on the list; shapes and sizes of the option are kept", async () => {
 		const op: Rec = { ...plot([dots([[1, 2, 50], [3, 4, 90]], { symbolSize: 30, symbol: "diamond" })]), visualMap: { dimension: 2 } };
-		expect(dropped(op)).toEqual(["symbolShape", "symbolSize", "visualMap"]);
+		expect(dropped(op)).toEqual(["visualMap"]);
 		expect(await points(op)).toEqual([[[1, 2], [3, 4]]]);
-		expect(dropped(plot([dots([[1, 2], { value: [3, 4], symbolSize: 30 }])]))).toEqual(["symbolSize"]);
-		expect(dropped(plot([dots([[1, 2], { value: [3, 4], symbol: "rect" }])]))).toEqual(["symbolShape"]);
+		expect(dropped(plot([dots([[1, 2], { value: [3, 4], symbolSize: 30 }])]))).toEqual([]);
+		expect(dropped(plot([dots([[1, 2], { value: [3, 4], symbol: "rect" }])]))).toEqual([]);
 		expect(dropped(plot([dots([[1, 2]], { symbol: "circle" })]))).toEqual([]);
 	});
 });

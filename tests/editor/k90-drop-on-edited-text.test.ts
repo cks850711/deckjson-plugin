@@ -138,14 +138,14 @@ describe("K90 dropped on the very text being edited", () => {
 		});
 	});
 
-	it("K90 beside the text being edited a picture is not inserted, as with a file, and the edit goes on", async () => {
+	it("K90 beside the text being edited a picture goes in, as a file does, and the edit ends", async () => {
 		const h = await open({ services: { draggedImage: () => png } });
 		await KINDS["text box"].start(h);
-		const before = JSON.stringify(els(h.ed));
+		const before = els(h.ed).length;
 		expect(send("drop", role(h.root, "slide")).defaultPrevented).toBe(true);
 		await wait();
-		expect(h.ed.editing).toBe("t1");
-		expect(JSON.stringify(els(h.ed))).toBe(before);
+		expect(h.ed.editing).toBeNull();
+		expect([els(h.ed).length, last(h.ed).type]).toEqual([before + 1, "image"]);
 	});
 });
 

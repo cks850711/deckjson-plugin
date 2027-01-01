@@ -50,6 +50,8 @@ const cellText = (h: Harness): unknown => (els(h.ed).find((e) => e.id === "tb")?
 
 describe("T13 a picture dropped beside the text being edited", () => {
 	it.each<[Source, Place]>([
+		["file list", "main window"],
+		["Finder", "main window"],
 		["file list", "pop-out window"],
 		["file list", "pop-out window the editor has followed"],
 		["Finder", "pop-out window"],
@@ -69,19 +71,11 @@ describe("T13 a picture dropped beside the text being edited", () => {
 		expect(text(h)).toBe("A");
 	});
 
-	it.each<Source>(["file list", "Finder"])("T13 from the %s beside a table cell being edited", async (from) => {
-		const h = await typing("pop-out window", "cell");
+	it.each<[Source, Place]>([["file list", "main window"], ["Finder", "main window"], ["file list", "pop-out window"], ["Finder", "pop-out window"]])("T13 from the %s beside a table cell being edited, in the %s", async (from, place) => {
+		const h = await typing(place, "cell");
 		drop(h, from);
 		await wait();
 		expect([h.ed.editing, cellText(h), last(h.ed).type]).toEqual([null, "Abc", "image"]);
-	});
-
-	it.each<Source>(["file list", "Finder"])("T13 from the %s, in the main window: nothing goes in and the edit goes on, as before", async (from) => {
-		const h = await typing("main window");
-		const count = els(h.ed).length;
-		expect(drop(h, from).defaultPrevented).toBe(true);
-		await wait();
-		expect([h.ed.editing, els(h.ed).length]).toEqual(["t1", count]);
 	});
 
 	it.each<Place>(["main window", "pop-out window"])("T13 a file that is no picture, in the %s: nothing goes in and the edit goes on", async (place) => {

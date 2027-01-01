@@ -142,14 +142,14 @@ describe("K90 a picture that cannot be used", () => {
 
 describe("K90 dropped in the middle of something else", () => {
 	/* On the text itself, with a real edit going on: k90-drop-on-edited-text.test.ts. */
-	it("K90 while text is being edited nothing is inserted beside it, as with a file", async () => {
+	it("K90 while text is being edited it goes in beside it, as a file does", async () => {
 		const h = await openWith(png());
 		h.ed.editing = "t1";
-		const before = JSON.stringify(h.ed.deck);
+		const before = els(h.ed).length;
 		const { e } = send(h, "drop");
 		await wait();
 		expect(e.defaultPrevented).toBe(true);
-		expect(JSON.stringify(h.ed.deck)).toBe(before);
+		expect([els(h.ed).length, last(h.ed).type]).toEqual([before + 1, "image"]);
 	});
 
 	it("K90 while the master is edited it goes to the master, as a dropped file does", async () => {

@@ -15,7 +15,8 @@ const POINT = { scatter: { symbol: "circle", symbolSize: 10 }, line: { symbol: "
 /** What the points of a series look like when the option leaves it open. */
 export const defaultPoint = (s: Rec): { symbol: string; symbolSize: number } => (s.type === "line" ? POINT.line : POINT.scatter);
 
-const oneValueAxis = (ax: unknown): boolean => isRec(ax) && (ax.type === "value" || ax.type === "log");
+/** An axis without a type counts in numbers, unless it has names: the rule of ECharts. */
+const oneValueAxis = (ax: unknown): boolean => isRec(ax) && (ax.type ? ax.type === "value" || ax.type === "log" : !ax.data);
 const isValueAxis = (ax: unknown): boolean => (Array.isArray(ax) ? ax.length > 0 && (ax as unknown[]).every(oneValueAxis) : oneValueAxis(ax));
 const isPair = (d: unknown): boolean => d === null || (Array.isArray(scalarOf(d)) && (scalarOf(d) as unknown[]).length === 2);
 
@@ -33,9 +34,6 @@ export function isXyChart(op: Rec, ss: readonly Rec[]): boolean {
 
 /** Whether a native chart of these series is a scatter chart. */
 export const isNativeXy = (op: Rec, ss: readonly Rec[]): boolean => allDots(ss) || isXyChart(op, ss);
-
-/** Whether a native scatter chart gets the looks of its points one by one: only when a series is joined by a line. */
-export const looksWritten = (ss: readonly Rec[]): boolean => ss.some((s) => s.type === "line");
 
 export const joinOf = (s: Rec): XyJoin => (s.type !== "line" ? "none" : s.smooth ? "smooth" : "straight");
 

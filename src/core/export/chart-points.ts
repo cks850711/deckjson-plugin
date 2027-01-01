@@ -23,6 +23,8 @@ export interface LinePoints {
 	readonly border: Border | null;
 	/** Points that differ from their series. */
 	readonly points: ReadonlyArray<PointLook & { readonly index: number }>;
+	/** Six hex digits for the points, and for the inside of hollow ones, when they are not those of the line. */
+	readonly colors?: { readonly point: string; readonly inside: string };
 }
 
 /** The line of an area; no color is the one of the series. */
@@ -87,7 +89,7 @@ export function pointLost(symbol: unknown, symbolSize: unknown): { shape: boolea
 const same = (a: PointLook, b: PointLook): boolean => a.symbol === b.symbol && (a.symbol === "none" || (a.size === b.size && a.hollow === b.hollow));
 
 /** The points of a series of a line chart; `count` is how many categories there are. */
-export function linePoints(s: Rec, count: number, hex: Hex): SeriesPoints {
+export function linePoints(s: Rec, count: number, hex: Hex, colors?: LinePoints["colors"]): SeriesPoints {
 	const { symbol = SYMBOL, symbolSize = SIZE_PX, showSymbol = true } = s;
 	const look = showSymbol ? lookOf(symbol, symbolSize) : lookOf("none", 0);
 	const points = (showSymbol && Array.isArray(s.data) ? (s.data as unknown[]).slice(0, count) : []).flatMap((d, index) => {
@@ -96,7 +98,7 @@ export function linePoints(s: Rec, count: number, hex: Hex): SeriesPoints {
 		const p = lookOf(d.symbol ?? symbol, d.symbolSize ?? symbolSize);
 		return same(p, look) ? [] : [{ ...p, index }];
 	});
-	return { line: { look, border: borderOf(rec(s.itemStyle), hex), points } };
+	return { line: { look, border: borderOf(rec(s.itemStyle), hex), points, ...(colors ? { colors } : {}) } };
 }
 
 /** The line of a series of an area chart. */
@@ -107,23 +109,24 @@ export function areaLine(s: Rec, hex: Hex): SeriesPoints {
 
 const MARKER = /<c:marker>[\s\S]*?<\/c:marker>/;
 
-function markerXml(xml: string, p: PointLook, border: Border | null): string {
-	const out = xml.replace(/(<c:symbol val=")\w+/, `$1${p.symbol}`);
+function markerXml(xml: string, p: PointLook, border: Border | null, colors: LinePoints["colors"]): string {
+	const colored = colors ? xml.replace(/(<a:srgbClr val=")\w+/g, `$1${colors.point}`) : xml;
+	const out = colored.replace(/(<c:symbol val=")\w+/, `$1${p.symbol}`);
 	if (p.symbol === "none") return out;
 	const sized = out.replace(/(<c:size val=")\d+/, `$1${p.size}`);
-	if (p.hollow) return sized.replace(/(<c:spPr>\s*<a:solidFill><a:srgbClr val=")\w+/, "$1FFFFFF").replace(/(<a:ln w=")\d+/, `$1${px2emu(HOLLOW_PX)}`);
+	if (p.hollow) return sized.replace(/(<c:spPr>\s*<a:solidFill><a:srgbClr val=")\w+/, `$1${colors?.inside ?? "FFFFFF"}`).replace(/(<a:ln w=")\d+/, `$1${px2emu(HOLLOW_PX)}`);
 	return sized.replace(/<a:ln\b[^>]*>[\s\S]*?<\/a:ln>/, border ? lineXml(border) : "<a:ln><a:noFill/></a:ln>");
 }
 
 /* The library writes the marker after the labels, but points have to come between the two. A point without a
    shape of its own would get the automatic line, so it takes the one of its series along. */
-function patchPoints(ser: string, { look, border, points }: LinePoints): string {
+function patchPoints(ser: string, { look, border, points, colors }: LinePoints): string {
 	const marker = MARKER.exec(ser)?.[0];
 	if (!marker) return ser;
-	const mine = markerXml(marker, look, border);
+	const mine = markerXml(marker, look, border, colors);
 	if (!points.length) return ser.replace(MARKER, () => mine);
 	const shape = /<c:spPr>[\s\S]*?<\/c:spPr>/.exec(ser)?.[0] ?? "";
-	const own = points.map((p) => `<c:dPt><c:idx val="${p.index}"/>${markerXml(marker, p, border)}<c:bubble3D val="0"/>${shape}</c:dPt>`).join("");
+	const own = points.map((p) => `<c:dPt><c:idx val="${p.index}"/>${markerXml(marker, p, border, colors)}<c:bubble3D val="0"/>${shape}</c:dPt>`).join("");
 	return ser.replace(MARKER, "").replace("<c:dLbls>", (labels) => mine + own + labels);
 }
 

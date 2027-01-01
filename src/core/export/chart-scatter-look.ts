@@ -25,6 +25,8 @@ export interface ScatterLook {
 	readonly dots: ReadonlyArray<DotLook & { readonly index: number }>;
 	/** The line from point to point, null for none. */
 	readonly line: Border | null;
+	/** How solid the line is, from 0 to 1. */
+	readonly lineOpacity: number;
 	readonly smooth: boolean;
 }
 
@@ -34,6 +36,8 @@ const rec = (v: unknown): Rec => (isObj(v) ? v : {});
 /** ECharts draws the points of a scatter series a little transparent, those of a line series solid. */
 const OPACITY = { scatter: 0.8, line: 1 } as const;
 const LINE_PX = 2;
+const share = (v: unknown, usual: number): number => Math.max(0, Math.min(1, settingNumber(v) ?? usual));
+const alphaXml = (opacity: number): string => (opacity < 1 ? `<a:alpha val="${Math.round(opacity * 100000)}"/>` : "");
 
 function dotOf(s: Rec, d: Rec, color: string, hex: Hex): DotLook {
 	const usual = defaultPoint(s);
@@ -42,7 +46,7 @@ function dotOf(s: Rec, d: Rec, color: string, hex: Hex): DotLook {
 	return {
 		...(hidden ? lookOf("none", 0) : lookOf(d.symbol ?? s.symbol ?? usual.symbol, d.symbolSize ?? s.symbolSize ?? usual.symbolSize)),
 		color: hex(rec(d.itemStyle).color) ?? color,
-		opacity: Math.max(0, Math.min(1, settingNumber(style.opacity) ?? (s.type === "line" ? OPACITY.line : OPACITY.scatter))),
+		opacity: share(style.opacity, s.type === "line" ? OPACITY.line : OPACITY.scatter),
 		border: borderOf(style, hex),
 	};
 }
@@ -61,13 +65,13 @@ export function scatterLooks(op: Rec, ss: readonly Rec[], hex: Hex): ScatterLook
 		const style = rec(s.lineStyle);
 		const px = s.type === "line" ? lineWidth(style.width, LINE_PX, 1 / PT_PER_PX) : 0;
 		const line = px > 0 ? { color: hex(style.color) ?? color, px, dash: own(DASH, style.type) ?? "solid" } : null;
-		return { dot, dots, line, smooth: s.type === "line" && !!s.smooth };
+		return { dot, dots, line, lineOpacity: share(style.opacity, 1), smooth: s.type === "line" && !!s.smooth };
 	});
 }
 
 export function markerXml(p: DotLook): string {
 	if (p.symbol === "none") return '<c:marker><c:symbol val="none"/></c:marker>';
-	const alpha = p.opacity < 1 ? `<a:alpha val="${Math.round(p.opacity * 100000)}"/>` : "";
+	const alpha = alphaXml(p.opacity);
 	const fill = `<a:solidFill><a:srgbClr val="${p.hollow ? "FFFFFF" : p.color}"${alpha ? `>${alpha}</a:srgbClr>` : "/>"}</a:solidFill>`;
 	const edge = p.hollow ? lineXml({ color: p.color, px: HOLLOW_PX, dash: "solid" }, alpha) : p.border ? lineXml(p.border, alpha) : `<a:ln w="${px2emu(1)}"><a:noFill/></a:ln>`;
 	return `<c:marker><c:symbol val="${p.symbol}"/><c:size val="${p.size}"/><c:spPr>${fill}${edge}<a:effectLst/></c:spPr></c:marker>`;
@@ -76,7 +80,7 @@ export function markerXml(p: DotLook): string {
 const NO_LINE = "<a:ln><a:noFill/></a:ln>";
 
 function patchSeries(ser: string, st: ScatterLook): string {
-	const line = st.line ? lineXml(st.line) : NO_LINE;
+	const line = st.line ? lineXml(st.line, alphaXml(st.lineOpacity)) : NO_LINE;
 	const lined = ser.replace(/(<c:spPr>[\s\S]*?)<a:ln\b[^>]*>[\s\S]*?<\/a:ln>/, (_m, head: string) => head + line);
 	const shape = /<c:spPr>[\s\S]*?<\/c:spPr>/.exec(lined)?.[0] ?? "";
 	// A point without a shape of its own would get the automatic line, so it takes the one of its series along

@@ -8,9 +8,8 @@
  * K90), and from there it is the same drop. A drop or a paste is handled only
  * when the text is not being edited: in-place text editing keeps its own plain-text-only handling of
  * both (text-edit.ts). Two exceptions, which end the edit, keep what was typed and put the picture in: the shell's
- * picture dropped on the very text being edited, and in a pop-out window (`services.inPopout`) any picture dropped
- * beside it (T13). That happens when the text is in another window than the list: there the press that starts the
- * drag does not end the edit. */
+ * picture dropped on the very text being edited, and any picture dropped beside it (T13). That happens when the drag
+ * starts in another window than the text, or in another program: there the press that starts it does not end the edit. */
 import { clipboardHasTable, IMAGE_ACCEPT, isInsertableImageType, newImage, pickInsertableImage } from "../core/model/image";
 import { randomId } from "../core/model/util";
 import { add } from "./actions";
@@ -96,10 +95,8 @@ function clipboardFiles(cd: DataTransfer): File[] {
 /** Whether `target` is in the text or the table cell being edited. */
 const onEditedText = (ed: EditorInstance, target: EventTarget | null): boolean => isNode(target) && !!(ed.textEdit ?? ed.cellEdit)?.root?.contains(target);
 
-/** Whether a picture dropped while text is edited goes in, which ends the edit. */
-function endsEdit(ed: EditorInstance, e: DragEvent, dragged: DraggedImage | null): boolean {
-	return onEditedText(ed, e.target) ? dragged !== null : ed.services.inPopout?.() === true;
-}
+/** Whether a picture dropped while text is edited goes in, which ends the edit. A file on the text itself does not. */
+const endsEdit = (ed: EditorInstance, e: DragEvent, dragged: DraggedImage | null): boolean => dragged !== null || !onEditedText(ed, e.target);
 
 export function attachImages(ed: EditorInstance): void {
 	const slide = ed.layout.slide;

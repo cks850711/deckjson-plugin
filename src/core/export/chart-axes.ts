@@ -3,6 +3,7 @@
  * option here and written into the axes of the finished chart part. */
 import { axisStep, lineWidth } from "../model/option-number";
 import { isObj, own, type Rec } from "../model/util";
+import type { SeeThrough } from "./chart-see-through";
 import type { BubbleLooks } from "./chart-bubble";
 import type { SeriesFill } from "./chart-fills";
 import type { SeriesLabels } from "./chart-labels";
@@ -107,6 +108,8 @@ export interface ChartExtras {
 	readonly bubbles?: BubbleLooks;
 	/** Only for radar charts: the look of each shape. */
 	readonly radar?: RadarLooks;
+	/** The see-through colors, by the digits written in place of them. */
+	readonly seeThrough?: SeeThrough;
 }
 
 /** The chart part with the extras written into its axes. */

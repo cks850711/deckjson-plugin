@@ -1,7 +1,7 @@
 /* Which settings of an ECharts option a native chart cannot keep (X20). The side panel lists them, so a code belongs
  * here only when the option sets something the canvas shows and the exported chart does not; what differs in every
  * chart (the exact places PowerPoint picks, say) is no setting. A setting that starts to be written has to go. */
-import { defaultPoint, isNativeXy, looksWritten } from "../model/chart-xy";
+import { defaultPoint, isNativeXy } from "../model/chart-xy";
 import { settingNumber } from "../model/option-number";
 import { isObj, type Rec } from "../model/util";
 import { isCat } from "./chart-beyond";
@@ -37,9 +37,8 @@ export function lostColor(c: unknown, hex: Hex, lost: Report): void {
 	else if (typeof one === "string" && one && !hex(one) && !/^(inherit|auto|transparent|none)$/.test(one)) lost("colorForm");
 }
 
-/** `kept` is whether the points are written one by one, with the shapes and sizes the format has (chart-points.ts).
- *  Those of a scatter chart without any line are not: each is a circle of 6 pt, which is 8 px. The points of an area are
- *  not drawn at all. */
+/** `kept` is whether the points are written, with the shapes and sizes the format has (chart-points.ts). Those of an area
+ *  are not drawn at all. */
 function symbols(s: Rec, kept: boolean, lost: Report): void {
 	const line = s.type === "line";
 	if (line && (s.showSymbol === false || s.symbol === "none")) return;
@@ -68,7 +67,6 @@ function lines(s: Rec, area: boolean, lost: Report): void {
 	symbols(s, !area, lost);
 	if (s.step) lost("step");
 	if (area && above(ls.width, 0)) lost("areaLine");
-	if (!area && given(ls.type) && ls.type !== "solid") lost("lineType");
 }
 
 function pies(s: Rec, lost: Report): void {
@@ -81,24 +79,27 @@ function looks(s: Rec, dots: boolean, hex: Hex, lost: Report): void {
 	const styles = [rec(s.itemStyle), rec(s.areaStyle), ...(s.type === "line" ? [rec(s.lineStyle)] : [])];
 	for (const st of [...styles, rec(s.label), ...(s.type === "pie" || dots ? items(s).map((d) => rec(d.itemStyle)) : [])]) lostColor(st.color, hex, lost);
 	if (styles.some((st) => above(st.shadowBlur, 0))) lost("shadow");
-	// The opacity of an area is kept, and that of the points of a scatter chart
-	if (styles.some((st, i) => i !== 1 && !(dots && i === 0) && (settingNumber(st.opacity) ?? 1) < 1)) lost("opacity");
+	// An area has no points in a native chart, and its color in the legend is the solid one
+	if (s.areaStyle && (settingNumber(rec(s.itemStyle).opacity) ?? 1) < 1) lost("opacity");
+	// Dashes of lengths of their own
+	const dash = rec(s.lineStyle).type;
+	if (s.type === "line" && given(dash) && !(typeof dash === "string" && ["solid", "dashed", "dotted"].includes(dash))) lost("lineType");
 	const radius = rec(s.itemStyle).borderRadius;
 	if (Array.isArray(radius) ? (radius as unknown[]).some(Boolean) : radius) lost("barRadius");
 	const [a, b] = [hex(rec(s.itemStyle).color), hex(rec(s.lineStyle).color)];
 	if (!dots && a && b && a !== b) lost("lineItemColor");
 }
 
-function series(s: Rec, dots: boolean, area: boolean, hex: Hex, lost: Report): void {
+function series(s: Rec, xy: boolean, area: boolean, hex: Hex, lost: Report): void {
 	if (s.markLine || s.markArea || s.markPoint) lost("markLine");
 	const label = rec(s.label);
 	if (s.type !== "pie" && label.show && typeof label.formatter === "string") lost("labelFormatter");
-	// Colors of single points survive in pie charts, where chart colors are per item, and where points are written one by one
-	if (s.type !== "pie" && !dots && items(s).some((d) => d.itemStyle)) lost("pointColor");
+	// Colors of single points survive in pie charts, where chart colors are per item, and in scatter charts
+	if (s.type !== "pie" && !xy && items(s).some((d) => d.itemStyle)) lost("pointColor");
 	if (Number(s.xAxisIndex) > 0 || Number(s.yAxisIndex) > 0) lost("secondAxis");
-	looks(s, dots, hex, lost);
+	looks(s, xy, hex, lost);
 	if (s.type === "bar") bars(s, lost);
-	else if (dots || s.type === "scatter") symbols(s, dots, lost);
+	else if (xy) symbols(s, true, lost);
 	else if (s.type === "line") lines(s, area, lost);
 	else if (s.type === "pie") pies(s, lost);
 }
@@ -129,7 +130,7 @@ function beyondAxis(op: Rec, ss: readonly Rec[]): boolean {
 
 function frame(op: Rec, hex: Hex, lost: Report): void {
 	const title = Array.isArray(op.title) ? {} : rec(op.title);
-	// PowerPoint centers a title the option gives no place; on the canvas that one stands at the left
+	// A place that cannot be read: PowerPoint centers the title
 	if (title.text && !["center", "middle", "50%"].includes(String(title.left)) && !titleSide(title)) lost("titlePosition");
 	if (title.subtext) lost("subtitle");
 	const lg = legendOf(op);
@@ -145,7 +146,7 @@ export function lostSettings(op: Rec, ss: readonly Rec[], hex: Hex, placeOf: (po
 	const lost: Report = (code) => void found.add(code);
 	const [pie, area] = [ss[0]?.type === "pie", ss.some((s) => s.areaStyle)];
 	const xy = isNativeXy(op, ss);
-	for (const s of ss) series(s, xy && looksWritten(ss), area, hex, lost);
+	for (const s of ss) series(s, xy, area, hex, lost);
 	if (area && ss.some((s) => !s.areaStyle)) lost("areaMixed");
 	if (paletteLost(op, ss, hex)) lost("palette");
 	if (ss.some((s) => manyColored(op, s))) lost("pointColor");

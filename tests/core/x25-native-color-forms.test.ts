@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /* X25: a solid color reaches the native chart however the option writes it: with a name, as rgb() or hsl(), or in hex
- * with an alpha of ff. One that is see-through is still lost, and on the list. */
+ * with an alpha of ff. See-through ones are in x29-native-see-through.test.ts. */
 import { describe, expect, it } from "vitest";
 import { exportLabelsFor } from "../../src/core/export/labels";
 import { nativeMap, nvHex } from "../../src/core/export/native-chart";
@@ -56,9 +56,9 @@ describe("X25 the forms of a color", () => {
 		}
 	});
 
-	it("X20 a see-through color, a gradient and an unknown form stay on the list", () => {
+	it("X20 a gradient and an unknown form stay on the list, a see-through color does not (X29)", () => {
 		const bar = (color: unknown): Rec => ({ xAxis: cat, yAxis: {}, series: [{ type: "bar", data: [1, 2], itemStyle: { color } }] });
-		expect(drop(bar("#11223380"))).toEqual(["colorForm"]);
+		expect(drop(bar("#11223380"))).toEqual([]);
 		expect(drop(bar("lab(50% 40 59)"))).toEqual(["colorForm"]);
 		expect(drop(bar({ type: "linear", colorStops: [] }))).toEqual(["gradient"]);
 		expect(drop(bar("red"))).toEqual([]);

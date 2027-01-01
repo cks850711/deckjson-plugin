@@ -3,6 +3,9 @@
  * would come out with one value for all. The chart is written with chart-wide values first (they
  * are also the fallback when the part cannot be found), then each series is patched here. */
 import type JSZip from "jszip";
+import { lineWidth } from "../model/option-number";
+import { isObj, own, type Rec } from "../model/util";
+import { DASH } from "./chart-fills";
 import { reEsc } from "./xml";
 
 /** What one series of a line chart keeps from its ECharts series. */
@@ -12,9 +15,25 @@ export interface LineSeriesStyle {
 	readonly marker: boolean;
 	/** Line width in points; 0 is no line. */
 	readonly width: number;
+	/** The dash of the format; none is a solid line. */
+	readonly dash?: string;
 }
 
 const EMU_PER_PT = 12700;
+const rec = (v: unknown): Rec => (isObj(v) ? v : {});
+
+/* A line series keeps its own smoothing, markers and width (the library only has chart-wide options
+   for them; patchChartSeries() patches each series). ECharts: smooth is true or a number above 0, symbols
+   are off with symbol "none" or showSymbol false, and the line is 2 wide unless it says otherwise. */
+export function lineSeriesStyle(s: Rec): LineSeriesStyle {
+	const dash = own(DASH, rec(s.lineStyle).type);
+	return {
+		smooth: s.smooth === true || (typeof s.smooth === "number" && s.smooth > 0),
+		marker: s.symbol !== "none" && s.showSymbol !== false,
+		width: lineWidth(rec(s.lineStyle).width, 2),
+		...(dash ? { dash } : {}),
+	};
+}
 
 /* The series line is the first <a:ln> of the series' own <c:spPr>, written before the marker; the
    marker has an outline of its own further down, which must stay as it is. A width of 0 is written
@@ -24,7 +43,8 @@ function patchSeries(ser: string, st: LineSeriesStyle): string {
 	out = out.replace(/(<c:marker>\s*<c:symbol val=")\w+("\/>)/, `$1${st.marker ? "circle" : "none"}$2`);
 	return out.replace(/(<c:spPr>[\s\S]*?)<a:ln\b[^>]*>[\s\S]*?<\/a:ln>/, (m: string, head: string) => {
 		if (st.width <= 0) return `${head}<a:ln><a:noFill/></a:ln>`;
-		return m.replace(/<a:ln w="\d+"/, `<a:ln w="${Math.round(st.width * EMU_PER_PT)}"`);
+		const line = m.slice(head.length).replace(/<a:ln w="\d+"/, `<a:ln w="${Math.round(st.width * EMU_PER_PT)}"`);
+		return head + (st.dash ? line.replace(/(<a:prstDash val=")\w+/, `$1${st.dash}`) : line);
 	});
 }
 

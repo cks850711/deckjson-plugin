@@ -42,7 +42,7 @@ function distance(v: unknown): { px: number; share: number } | null {
 	return n === undefined ? null : percent ? { px: 0, share: n / 100 } : { px: n, share: 0 };
 }
 
-/** The side the option sets for the title; null for one in the middle, and for one the option says nothing about. */
+/** The side the title stands at; null for one in the middle. Without a word it stands at the left, as on the canvas. */
 export function titleSide(title: Rec): Side | null {
 	if (given(title.left)) {
 		const word = own({ left: "left", right: "right" } as const, title.left);
@@ -50,7 +50,8 @@ export function titleSide(title: Rec): Side | null {
 		const at = distance(title.left);
 		return at && at.share !== 0.5 ? { from: "left", ...at } : null;
 	}
-	const at = given(title.right) ? distance(title.right) : null;
+	if (!given(title.right)) return { from: "left", px: 0, share: 0 };
+	const at = distance(title.right);
 	return at && { from: "right", ...at };
 }
 

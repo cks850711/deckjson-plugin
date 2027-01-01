@@ -42,7 +42,7 @@ export const chartDeck = () => ({
 			id: "p2",
 			elements: [
 				{ ...base, id: "n1", native: true, option: ch({ xAxis: { type: "category", data: ["a", "b"] }, yAxis: { type: "value" }, series: [cat("S1", { data: [1, 2], itemStyle: { borderRadius: 6 } })] }) },
-				{ ...base, id: "n3", option: ch({ xAxis: {}, yAxis: {}, series: [{ type: "scatter", data: [[1, 2]] }] }) },
+				{ ...base, id: "n3", option: ch({ xAxis: {}, yAxis: {}, series: [{ type: "heatmap", data: [[1, 2, 3]] }] }) },
 				{ ...base, id: "n5", option: ch({ xAxis: { type: "category", data: ["a"] }, yAxis: { type: "value" }, series: [cat("S1", { data: [1], label: { show: true, formatter: "{c}!" } })] }) },
 				{ ...base, id: "d1", option: ch({ series: [{ type: "pie", data: [{ name: "Red", value: 3 }, { name: "Blue", value: 7 }] }] }) },
 				{ ...base, id: "n6", option: ch({}) },

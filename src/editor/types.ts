@@ -16,7 +16,7 @@ export interface EditorServices {
 	 *  program around the editor, or null when it is anything else, which is then left to that program (K90).
 	 *  Asked on every dragover and once on the drop, so it only looks; the file is read afterwards. */
 	draggedImage?(e: DragEvent): DraggedImage | null;
-	/** Whether the editor is shown in a window of its own now and not in the main one, where the list of files is (T13). */
+	/** Whether the editor is shown in a window of its own now and not in the main one. The editor does not ask at present. */
 	inPopout?(): boolean;
 	/** Asks a yes/no question. */
 	confirm?(message: string): Promise<boolean>;

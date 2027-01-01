@@ -63,7 +63,8 @@ describe("X26 the same kind of chart as PowerPoint's own", () => {
 		y: cellsOf(s, "c:yVal"),
 		line: lineOf(s),
 		symbol: val(s, "c:marker", "c:symbol"),
-		filledLike: val(s, "c:marker", "c:spPr", "a:solidFill", "a:srgbClr") === val(s, "c:marker", "c:spPr", "a:ln", "a:solidFill", "a:srgbClr"),
+		// PowerPoint draws a thin outline in the colour of the point; the canvas has none, so there is none here
+		oneColour: !!kid(s, "c:marker", "c:spPr", "a:solidFill") && (!!kid(s, "c:marker", "c:spPr", "a:ln", "a:noFill") || val(s, "c:marker", "c:spPr", "a:solidFill", "a:schemeClr") === val(s, "c:marker", "c:spPr", "a:ln", "a:solidFill", "a:schemeClr")),
 		smooth: val(s, "c:smooth"),
 	}));
 	const axesOf = (doc: Document): unknown[] => {

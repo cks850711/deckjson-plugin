@@ -10,7 +10,7 @@ Draft of the next version.
 - “Slide sorter”, under the slide list, shows all slides at once as larger thumbnails. Drag a slide to change the order; double-click one or press Enter to open it, press Esc to go back.
 - In the shape editor, points can be dragged out of the dashed frame, for example to pull one tip of a star higher. When you press OK the shape grows to fit, and the points you didn't drag stay where they are on the slide.
 - With several elements selected, the right panel can set the opacity of all of them at once, and has “Duplicate” and “Delete” buttons. A duplicated group is now a new group of its own, also with Cmd/Ctrl+D; before, the copies joined the original group.
-- “Edit chart” can make scatter charts. Type or paste the points in the Data tab: X in the first column and one column of Y for each series, or an X and a Y column for each series when their X values differ. Set the shape, size and color of the points, join them with straight or smoothed lines, and set the range of both axes. Points joined by a line look the same in an editable PowerPoint chart; without a line the points there are still circles of one size, and the right panel says so.
+- “Edit chart” can make scatter charts. Type or paste the points in the Data tab: X in the first column and one column of Y for each series, or an X and a Y column for each series when their X values differ. Set the shape, size and color of the points, join them with straight or smoothed lines, and set the range of both axes. An editable PowerPoint chart shows the same shapes, sizes, colors and lines as the slide.
 
 **Improved**
 
@@ -24,10 +24,12 @@ Draft of the next version.
 
 - Editable PowerPoint charts with a reversed axis now match the slide: the direction of both axes, the side the labels stand on, the axis names, and the order of bars that stand side by side.
 - Series and pie slices without a color of their own now have the same color in an editable PowerPoint chart as on the slide, also after a series with its own color, from the ninth one on, for series with the same name, and in charts with a palette of their own.
-- The title of an editable PowerPoint chart stands at the left or right when the option says so. Before, it was always centered. A chart whose option gives its title no position still gets it in the middle, and the right panel says so.
-- Colors written with a name (`red`), as `rgb()` or `hsl()`, or with eight digits that end in `ff` keep their color in an editable PowerPoint chart. Before, they turned into a default color. See-through colors and gradients are still not kept, and the right panel says so.
+- The title of an editable PowerPoint chart stands at the left or right when the option says so. A title without a position stands at the left, as on the slide. Before, it was always centered, so a deck exported again can look different there.
+- Colors written with a name (`red`), as `rgb()` or `hsl()`, or with eight digits that end in `ff` keep their color in an editable PowerPoint chart. Before, they turned into a default color. See-through colors and the opacity of bars, slices, lines and points are kept too. Gradients are still not kept, and the right panel says so.
+- Dashed and dotted lines of a line chart stay dashed and dotted in an editable PowerPoint chart.
+- “Edit chart” opens scatter charts whose option gives the axes no type, as charts written by hand or by an AI often do.
 - A file dragged from Obsidian's file list onto text being edited no longer puts its `obsidian://` address into the text. A picture is inserted, and what you typed is kept.
-- While you edit text in a deck in its own window, a picture dragged from Finder or from the file list can be dropped beside the text box. It goes in, and what you typed is kept. Before, nothing happened.
+- While you edit text, a picture dragged from Finder, or from the file list to a deck in its own window, can be dropped beside the text box. It goes in, and what you typed is kept. Before, nothing happened.
 - Right after you drag the opacity, scale or yellow-handle slider in the right panel, Cmd/Ctrl+Z undoes it. Before, you had to click somewhere else first.
 
 ---
@@ -44,7 +46,7 @@ Draft of the next version.
 - 縮圖欄下方的「光桌」把全部頁面用大縮圖攤開。拖曳就能改順序，雙擊或按 Enter 打開那一頁，按 Esc 離開。
 - 在圖形編輯器裡，點可以拖到虛線框外面，例如把星星的一角拉高。按「確定」後形狀跟著變大，沒拖的點在投影片上的位置不變。
 - 選多個元素時，右欄可以一次調整全部的不透明度，也有「複製一份」和「刪除」按鈕。複製群組會得到另一個新群組，按 Cmd/Ctrl+D 也一樣；以前複製品會混進原本的群組。
-- 「編輯圖表」可以做散布圖。在「資料」分頁輸入或貼上各點：第一欄是 X，其他欄是各系列的 Y；各系列的 X 不同時，每個系列各有 X、Y 兩欄。可以改點的形狀、大小、顏色，用直線或平滑線連起來，也可以設兩條軸的範圍。有連線的散布圖匯出成可編輯的 PowerPoint 圖表後和投影片一樣；沒有連線的，點在 PowerPoint 裡仍是同樣大小的圓點，右欄會提醒。
+- 「編輯圖表」可以做散布圖。在「資料」分頁輸入或貼上各點：第一欄是 X，其他欄是各系列的 Y；各系列的 X 不同時，每個系列各有 X、Y 兩欄。可以改點的形狀、大小、顏色，用直線或平滑線連起來，也可以設兩條軸的範圍。匯出成可編輯的 PowerPoint 圖表後，形狀、大小、顏色和連線都和投影片一樣。
 
 **改進**
 
@@ -58,8 +60,10 @@ Draft of the next version.
 
 - 可編輯的 PowerPoint 圖表設了反向的座標軸時，匯出後和投影片一致：兩條軸的方向、文字在哪一側、軸的名稱，以及並排長條的順序。
 - 沒有自己設顏色的系列與扇形，在可編輯的 PowerPoint 圖表裡和投影片同色：前面有自訂顏色的系列、第 9 個以後、同名的系列，以及圖表有自己的配色時都是。
-- 圖表標題設成靠左、靠右時，可編輯的 PowerPoint 圖表也在同一側；以前一律置中。沒有設位置的標題仍會置中，右欄會提醒。
-- 用名稱（`red`）、`rgb()`、`hsl()`，或最後兩位是 `ff` 的 8 位數寫的顏色，匯出成可編輯的 PowerPoint 圖表後顏色不變；以前會變成預設色。半透明的顏色與漸層仍帶不過去，右欄會提醒。
+- 圖表標題設成靠左、靠右時，可編輯的 PowerPoint 圖表也在同一側；沒有設位置的標題靠左，和投影片一樣。以前一律置中，所以舊簡報重新匯出後，標題的位置可能不同。
+- 用名稱（`red`）、`rgb()`、`hsl()`，或最後兩位是 `ff` 的 8 位數寫的顏色，匯出成可編輯的 PowerPoint 圖表後顏色不變；以前會變成預設色。半透明的顏色，以及長條、扇形、線和點的不透明度也會保留。漸層仍帶不過去，右欄會提醒。
+- 折線圖的虛線與點線，在可編輯的 PowerPoint 圖表裡仍是虛線與點線。
+- 座標軸沒有寫種類的散布圖，也能用「編輯圖表」修改。手寫或 AI 寫的圖表常是這樣。
 - 從 Obsidian 的檔案列表把檔案拖到正在編輯的文字上，文字裡不會再多出 `obsidian://` 網址。圖片會照常插入，打到一半的字會留著。
-- 在獨立視窗裡改字時，從 Finder 或檔案列表拖圖片過來，放在文字框外面也會插入，打到一半的字會留著。以前放了沒有反應。
+- 改字時從 Finder 拖圖片過來，或從檔案列表拖到獨立視窗，放在文字框外面也會插入，打到一半的字會留著。以前放了沒有反應。
 - 在右欄拖完不透明、縮放或黃點的滑桿，馬上按 Cmd/Ctrl+Z 就能復原，不必先點別的地方。
