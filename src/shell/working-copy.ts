@@ -28,8 +28,9 @@
  * writes, lists or removes those names again; only the person does.
  *
  * The videos of a deck are not in its copy but in files of their own beside it (V01, copy-videos.ts). When one is not
- * there yet, the copy is written first, without a word about it, and once more when the video is whole: writing a
- * video can take long, and the text must not wait for it.
+ * there yet, the copy is written first, saying that it is awaited, and once more when the video is whole: writing a
+ * video can take long, and the text must not wait for it. A copy whose edits are saved stays as long as it has a video
+ * the deck file lacks (`saved`, doc-videos.ts).
  *
  * ⚠ A path does not say whose a copy is. A tab names itself (`tab`, any object of its own) with everything it asks,
  * and reaches only the copy that is its own (copy-claims.ts); where another deck's copy is in the way, its own goes to
@@ -37,7 +38,7 @@
 import { CopyClaims } from "./copy-claims";
 import { FORMAT, isMarker, last, parsed, type FilePort, type Place } from "./copy-marker";
 import type { CopyHost, CopyStore, WorkingCopy } from "./copy-types";
-import { CopyVideos, videoFiles, type KeepVideos, type VideoFiles } from "./copy-videos";
+import { CopyVideos, neededFiles, saidFiles, videoFiles, without, type FoundVideo, type KeepVideos, type KnownVideos, type SaidVideos } from "./copy-videos";
 import { hashBytes, hashText, sameBytes } from "./hash";
 
 export { listCopies, type FilePort, type ListPort } from "./copy-marker";
@@ -95,15 +96,15 @@ export class FolderCopyStore implements CopyStore {
 			const before = this.claims.get(tab);
 			const claim = this.claims.as(tab, copy.path);
 			if (!claim.has && (await this.taken(claim.place))) claim.place = await this.freePath(copy.path);
-			await this.putAll({ ...copy, path: claim.place }, keep);
+			await this.putAll({ ...copy, path: claim.place }, keep, before?.has ? before.place : claim.place);
 			this.claims.set(tab, claim, true);
 			/* What it had under the name before is an earlier state of the same edits. */
 			if (before?.has && before.place !== claim.place) await this.drop(before.place).catch((e: unknown) => console.error("[deckjson] cannot remove an earlier working copy", e));
 		});
 	}
 
-	video(copy: WorkingCopy, name: string, known?: Blob): Promise<ArrayBuffer | "same" | null> {
-		return this.turn(() => this.videos.read(copy.videos, name, known));
+	video(copy: SaidVideos, name: string, known: KnownVideos): Promise<FoundVideo> {
+		return this.turn(() => this.videos.find(copy, name, known));
 	}
 
 	/** Once after the start: removes videos that were left behind (copy-videos.ts). */
@@ -121,12 +122,16 @@ export class FolderCopyStore implements CopyStore {
 		});
 	}
 
-	/** Removes `copy` if it is still the one at its path and no tab has it. */
-	clearSame(copy: WorkingCopy): Promise<void> {
+	/** Removes `copy` if it is still the one at its path and no tab has it. False when it stays because one of its videos
+	 *  cannot be read now: this may be the only place that has it. */
+	clearSame(copy: WorkingCopy): Promise<boolean> {
 		return this.turn(async () => {
-			if (this.claims.held(copy.path)) return;
+			if (this.claims.held(copy.path)) return true;
 			const there = await this.get(copy.path);
-			if (there && sameCopy(there, copy)) await this.drop(copy.path);
+			if (!there || !sameCopy(there, copy)) return true;
+			if (await this.videos.anyStuck(there)) return false;
+			await this.drop(copy.path);
+			return true;
 		});
 	}
 
@@ -265,25 +270,25 @@ export class FolderCopyStore implements CopyStore {
 		if (!place) return null;
 		this.seen.set(path, place.stem);
 		if (!place.marker) throw new DamagedCopy("the working copy has no whole marker");
-		const { savedAt, baseHash, deck, videos } = place.marker;
+		const { savedAt, baseHash, deck, videos, awaited, lacks, saved } = place.marker;
 		const bytes = await this.port.readBinary(`${place.stem}.deck`);
 		if (deck !== undefined && hashBytes(bytes) !== deck) throw new DamagedCopy("the working copy is not what was written");
-		return { path, savedAt, baseHash, bytes, ...(videos === undefined ? {} : { videos: videoFiles(videos) }) };
+		return { path, savedAt, baseHash, bytes, ...videosOf({ videos: videoFiles(videos), awaited: videoFiles(awaited), lacks: videoFiles(lacks) }), ...(saved === true ? { saved } : {}) };
 	}
 
-	/** Writes the copy and the videos of its deck. */
-	private async putAll(copy: WorkingCopy, keep: KeepVideos | undefined): Promise<void> {
+	/** Writes the copy and the videos of its deck. `from`: where the copy so far is. */
+	private async putAll(copy: WorkingCopy, keep: KeepVideos | undefined, from = copy.path): Promise<void> {
 		if (!keep) return this.put(copy);
-		const before = videoFiles(last(await this.places(copy.path))?.marker.videos);
-		const { there, missing } = await this.videos.look(keep, before);
-		await this.put({ ...copy, videos: there });
+		const before = saidFiles(last(await this.places(from))?.marker);
+		const { there, awaited, missing } = await this.videos.look(keep, before);
+		await this.put({ ...copy, videos: there, awaited, lacks: keep.lacks ?? {} });
 		if (missing.length === 0) return;
 		const more = await this.videos.write(missing, keep);
 		if (Object.keys(more).length === 0) return;
 		try {
-			await this.put({ ...copy, videos: { ...there, ...more } });
+			await this.put({ ...copy, videos: { ...there, ...more }, awaited: without(awaited, more), lacks: keep.lacks ?? {} });
 		} catch (e) {
-			/* The copy written before is there, only without these videos; the next one names them. */
+			/* The copy written before is there and awaits these videos; the next one has them. */
 			console.error("[deckjson] cannot name the videos in the working copy", e);
 			keep.failed(e instanceof Error ? e.message : String(e));
 		}
@@ -296,8 +301,7 @@ export class FolderCopyStore implements CopyStore {
 		const free = this.stems(copy.path).filter((stem) => stem !== old?.stem);
 		const stem = free.find((s) => !places.some((p) => p.stem === s)) ?? free[0];
 		if (stem === undefined) return;
-		const videos = Object.keys(copy.videos ?? {}).length > 0 ? { videos: copy.videos } : {};
-		const marker = { format: FORMAT, path: copy.path, savedAt: copy.savedAt, baseHash: copy.baseHash, seq: (old?.marker.seq ?? 0) + 1, deck: hashBytes(copy.bytes), ...videos };
+		const marker = { format: FORMAT, path: copy.path, savedAt: copy.savedAt, baseHash: copy.baseHash, seq: (old?.marker.seq ?? 0) + 1, deck: hashBytes(copy.bytes), ...videosOf(copy), ...(copy.saved ? { saved: true } : {}) };
 		try {
 			await this.fill(stem, copy.bytes, JSON.stringify(marker));
 		} catch (e) {
@@ -306,7 +310,7 @@ export class FolderCopyStore implements CopyStore {
 		}
 		this.seen.set(copy.path, stem);
 		if (old) await this.tidy(old.stem);
-		await this.tidyVideos(places, copy.videos);
+		await this.tidyVideos(places, copy);
 	}
 
 	/** Steps 1 to 3 of writing a copy. */
@@ -344,9 +348,9 @@ export class FolderCopyStore implements CopyStore {
 	}
 
 	/** The copies that were at `places` are gone: so are the videos only they had. */
-	private tidyVideos(places: readonly Place[], now: VideoFiles = {}): Promise<void> {
-		const still = new Set(Object.values(now));
-		return this.videos.tidy(places.flatMap(({ marker }) => Object.values(videoFiles(marker?.videos))).filter((file) => !still.has(file)));
+	private tidyVideos(places: readonly Place[], now: SaidVideos = {}): Promise<void> {
+		const still = new Set(neededFiles(now));
+		return this.videos.tidy(places.flatMap(({ marker }) => neededFiles(marker ?? undefined)).filter((file) => !still.has(file)));
 	}
 
 	private async aside(path: string): Promise<string | null> {
@@ -368,6 +372,11 @@ export class FolderCopyStore implements CopyStore {
 		this.seen.delete(path);
 		return `${kept}.deck`;
 	}
+}
+
+/** What is said about videos, without the parts that say nothing. */
+function videosOf({ videos = {}, awaited = {}, lacks = {} }: SaidVideos): SaidVideos {
+	return Object.fromEntries(Object.entries({ videos, awaited, lacks }).filter(([, files]) => Object.keys(files).length > 0));
 }
 
 /** "Notes/talk.deck" and 2 give "Notes/talk (2).deck". */

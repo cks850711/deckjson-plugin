@@ -30,8 +30,12 @@ export interface Marker {
 	readonly baseHash: string;
 	readonly seq?: number;
 	readonly deck?: string;
-	/** The files of its videos; read with videoFiles() (copy-videos.ts). */
+	/** The files of its videos, those that are there, the others, and those the deck file lacks; read with videoFiles() (copy-videos.ts). */
 	readonly videos?: unknown;
+	readonly awaited?: unknown;
+	readonly lacks?: unknown;
+	/** True when the edits are in the deck file (copy-types.ts). */
+	readonly saved?: unknown;
 }
 
 /** A place that has a deck file. `marker` is null when there is none that is whole; `foreign`: there is one, of
@@ -54,7 +58,7 @@ export function last(places: readonly Place[]): (Place & { marker: Marker }) | u
 }
 
 /** Which decks have a working copy in `dir`, and when the last one of each was kept. Copies whose marker file cannot be read are left out. */
-export async function listCopies(port: FilePort & ListPort, dir: string): Promise<{ path: string; savedAt: number }[]> {
+export async function listCopies(port: FilePort & ListPort, dir: string): Promise<{ path: string; savedAt: number; saved?: boolean }[]> {
 	if (!(await port.exists(dir))) return [];
 	const found = new Map<string, Marker>();
 	for (const file of (await port.list(dir)).files) {
@@ -69,7 +73,7 @@ export async function listCopies(port: FilePort & ListPort, dir: string): Promis
 			/* a marker that is not readable is not a copy */
 		}
 	}
-	return Array.from(found.values(), ({ path, savedAt }) => ({ path, savedAt }));
+	return Array.from(found.values(), ({ path, savedAt, saved }) => ({ path, savedAt, ...(saved === true ? { saved } : {}) }));
 }
 
 /** Undefined for a marker that was cut short. */

@@ -7,7 +7,8 @@
  * (the copy goes only after the file was made) and discard it. Closing the question, "later", or the plugin
  * unloading is "later". A question can stay open for long, and meanwhile the copy may have gone elsewhere and another
  * deck's have come to its path (F12), so only the copy that was asked about is removed; one that has gone elsewhere is
- * asked about again at the next start. Everything it touches comes in as `deps`. */
+ * asked about again at the next start. So is one with a video that cannot be read now (V01), whatever was chosen: the
+ * copy may be the only place that video is in. Everything it touches comes in as `deps`. */
 import { opensAsFile, readCopyDeck, type DeckLimits } from "./copy-read";
 import { numbered, sameCopy, type WorkingCopy } from "./working-copy";
 
@@ -34,10 +35,11 @@ export interface LeftoverUi {
 }
 
 export interface LeftoverDeps {
-	list(): Promise<{ path: string; savedAt: number }[]>;
+	/** `saved`: there is nothing unsaved in it (copy-types.ts), so it is only asked about when its deck is gone. */
+	list(): Promise<{ path: string; savedAt: number; saved?: boolean }[]>;
 	read(path: string): Promise<WorkingCopy | null>;
-	/** Removes the copy of `path`, but only while it still is `copy`. */
-	clear(path: string, copy: WorkingCopy): Promise<void>;
+	/** Removes the copy of `path`, but only while it still is `copy`. False when it stays because a video cannot be read now. */
+	clear(path: string, copy: WorkingCopy): Promise<boolean | void>;
 	/** Whether the vault has a file at this path. */
 	exists(path: string): boolean;
 	/** Paths of the decks open in tabs now (also those whose tab has not loaded yet). */
@@ -49,6 +51,9 @@ export interface LeftoverDeps {
 	asFile?(copy: WorkingCopy): Promise<ArrayBuffer>;
 	/** Makes a new file from the copy's bytes; the path it ended up at. */
 	recover(path: string, bytes: ArrayBuffer): Promise<string>;
+	/** When the new file at `made` lacks videos that `copy` says it had: keeps what there is of them for that file. False
+	 *  when that cannot be done, and `copy` is to stay. */
+	owe?(copy: WorkingCopy, made: string, bytes: ArrayBuffer): Promise<boolean>;
 	ui: LeftoverUi;
 	/** Where the copy of `path` is kept. */
 	location?(path: string): string | undefined;
@@ -56,13 +61,14 @@ export interface LeftoverDeps {
 }
 
 /** The copies to ask about, oldest first. */
-function due(all: { path: string; savedAt: number }[], d: LeftoverDeps): LeftoverInfo[] {
+function due(all: { path: string; savedAt: number; saved?: boolean }[], d: LeftoverDeps): LeftoverInfo[] {
 	const open = new Set(d.openPaths());
 	const now = d.now();
 	return all
 		.filter((c) => !open.has(c.path))
-		.map((c) => ({ path: c.path, savedAt: c.savedAt, missing: !d.exists(c.path) }))
-		.filter((c) => c.missing || now - c.savedAt > STALE_MS)
+		.map((c) => ({ path: c.path, savedAt: c.savedAt, missing: !d.exists(c.path), saved: c.saved === true }))
+		.filter((c) => c.missing || (!c.saved && now - c.savedAt > STALE_MS))
+		.map(({ path, savedAt, missing }) => ({ path, savedAt, missing }))
 		.sort((a, b) => a.savedAt - b.savedAt);
 }
 
@@ -109,7 +115,7 @@ async function one(d: LeftoverDeps, item: LeftoverInfo): Promise<void> {
 			return;
 		}
 		const made = await d.recover(item.path, bytes);
-		await clearAsked(d, copy);
+		if ((await d.owe?.(copy, made, bytes)) !== false) await clearAsked(d, copy);
 		d.ui.recovered(made);
 		await d.openDeck(made);
 	}
@@ -117,7 +123,7 @@ async function one(d: LeftoverDeps, item: LeftoverInfo): Promise<void> {
 
 async function clearAsked(d: LeftoverDeps, copy: WorkingCopy): Promise<void> {
 	const there = await d.read(copy.path);
-	if (there && sameCopy(there, copy)) await d.clear(copy.path, copy);
+	if (there && sameCopy(there, copy) && (await d.clear(copy.path, copy)) === false) d.ui.unreadable(copy.path, d.location?.(copy.path));
 }
 
 /** What making a file from a copy needs from the vault. */

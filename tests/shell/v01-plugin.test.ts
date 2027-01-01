@@ -62,6 +62,21 @@ describe("V01 a working copy whose deck is gone", () => {
 		expect(made.size).toBe(0);
 	});
 
+	it("V01 is made a new file while its video is not whole: what there is of it stays, for the new file", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const isVideo = (k: string) => k.endsWith(".mp4");
+		const { folder, made } = await load((f) => {
+			for (const k of [...f.files.keys()].filter(isVideo)) f.files.set(k, asBuffer(A.slice(0, 10)));
+		});
+		const at = [...folder.files.keys()].find(isVideo) ?? "";
+		FakeModal.made[0]?.button(s.leftoverRecover).click();
+		await until(() => FakeNotice.made.length > 0);
+		expect(videosIn(made.get(PATH) as ArrayBuffer)).toEqual({});
+		expect(folder.files.has(at)).toBe(true);
+		const markers = [...folder.files].filter(([k]) => k.endsWith(".json")).map(([, v]) => JSON.parse(v as string) as unknown);
+		expect(markers).toMatchObject([{ path: PATH, saved: true, lacks: { [V1]: at.split("/").pop() } }]);
+	});
+
 	it("V01 stays when the video cannot be read just now, and that is told", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => undefined);
 		const { folder, made } = await load((f) => void (f.refuse = ".mp4"));

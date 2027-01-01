@@ -46,8 +46,12 @@ export interface DocUi {
 	copyFailed(reason: string): void;
 	/** The working copy is written, but the content of a video is not with it. */
 	videoNotKept?(reason: string): void;
-	/** The deck names `count` videos whose content is nowhere; said once for each. */
-	videosMissing?(count: number): void;
+	/** The deck names `count` videos whose content is nowhere; said once for each. `names`: what the person knows them by. */
+	videosMissing?(count: number, names?: readonly string[]): void;
+	/** The content of these videos is beside the working copy and cannot be read now. `saved`: the deck was saved without it. */
+	videosUnread?(names: readonly string[], saved: boolean): void;
+	/** The deck file has these videos, and what it has is damaged: saving leaves them out. */
+	videosDamaged?(names: readonly string[]): void;
 	/** This tab holds a change that no working copy keeps: the copy of this deck is another tab's. */
 	copyElsewhere?(): void;
 	/** The copy found at open cannot be read; `kept` says where it is. */

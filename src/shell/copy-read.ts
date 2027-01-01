@@ -56,7 +56,7 @@ export async function opensAsFile(bytes: ArrayBuffer, limits?: DeckLimits): Prom
  *  the copy is not to be touched; `copied`: what the copy was last written from; `blocked`: the slot is not the tab's. */
 export function copyBehind(s: { now: unknown; baseline: unknown; copied: unknown; onDisk: boolean; blocked: boolean }): boolean {
 	if (!s.now) return false;
-	if (sameJson(s.now, s.baseline)) return s.onDisk;
+	if (sameJson(s.now, s.baseline)) return s.onDisk && s.copied !== s.baseline; // one written from it is there for its videos
 	return !s.blocked && !sameJson(s.now, s.copied);
 }
 

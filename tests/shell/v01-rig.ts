@@ -11,6 +11,15 @@ import { COPY_MS, LOOK_MS, ManualTimers, MemFile, Say } from "./doc-rig";
 export class Saying extends Say {
 	missing: number[] = [];
 	notKept: string[] = [];
+	/** Names, and whether the deck was saved without them. */
+	unread: [readonly string[], boolean][] = [];
+	damaged: (readonly string[])[] = [];
+	videosUnread(names: readonly string[], saved: boolean): void {
+		this.unread.push([names, saved]);
+	}
+	videosDamaged(names: readonly string[]): void {
+		this.damaged.push(names);
+	}
 	videosMissing(count: number): void {
 		this.missing.push(count);
 	}

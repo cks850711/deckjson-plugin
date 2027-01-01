@@ -8,14 +8,36 @@
  * Nothing is ever taken out. An undo step, the clipboard or a working copy may name a video no open deck shows, and
  * memory is cheaper than a lost video; Blobs are also what the browser may move to the disk. */
 import { mediaNameParts } from "../model/media-name";
-import { assetHash, sameBytes } from "./asset";
+import { sameBytes } from "./asset";
 
 async function holds(blob: Blob, bytes: Uint8Array): Promise<boolean> {
 	return blob.size === bytes.length && sameBytes(new Uint8Array(await blob.arrayBuffer()), bytes);
 }
 
+/** What the name of a new video is made of: the first 16 hex digits of its SHA-256. Not assetHash(), which the pictures
+ *  have: over a long file it forgets how the file began, so the same film with another title got the same name.
+ *  Computed once, when a video is put into a deck; a name that came with a deck is taken as it is. */
+export async function mediaHash(bytes: Uint8Array): Promise<string> {
+	const sum = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
+	return Array.from(sum.subarray(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** What opening a .deck file found out about its videos. */
+export interface FileVideos {
+	/** Name in the file -> name in the store, for those whose content the file has. */
+	readonly names: ReadonlyMap<string, string>;
+	/** Name in the file -> name the deck was given, for those whose content it does not have or cannot unpack. */
+	readonly missing: ReadonlyMap<string, string>;
+	/** The names the deck was given for those that cannot be unpacked. */
+	readonly damaged: readonly string[];
+}
+
 export class MediaStore {
 	private readonly kept = new Map<string, Blob>();
+	/** Names of videos whose content is not at hand: nobody else's content may come under them. With each, what its
+	 *  content is known by, or "". */
+	private readonly reserved = new Map<string, string>();
+	private readonly files = new WeakMap<object, FileVideos>();
 	/** One at a time: two decks opened together may bring different videos under one name. */
 	private chain: Promise<unknown> = Promise.resolve();
 
@@ -23,30 +45,87 @@ export class MediaStore {
 		return this.kept.get(name);
 	}
 
+	/** The videos of this length, with their names. */
+	ofSize(size: number): (readonly [string, Blob])[] {
+		return Array.from(this.kept).filter(([, blob]) => blob.size === size);
+	}
+
 	/** Keeps a video that came under `name`, and returns the name it has from now on: another one, numbered, when that
 	 *  one is a different video's here. The same bytes again get the name they have. */
 	put(name: string, bytes: Uint8Array): Promise<string> {
-		const next = this.chain.then(() => this.place(name, bytes));
+		return this.turn(async () => {
+			const at = await this.vacant(name, (there) => holds(there, bytes));
+			if (!this.kept.has(at)) this.set(at, new Blob([bytes as BlobPart], { type: mediaNameParts(at)?.mime ?? "" }));
+			return at;
+		});
+	}
+
+	/** Keeps a video that has no name yet: what inserting one into a deck calls. Null when a deck cannot hold files
+	 *  with this ending. */
+	async add(bytes: Uint8Array, ext: string): Promise<string | null> {
+		const name = `${await mediaHash(bytes)}.${ext.toLowerCase()}`;
+		return mediaNameParts(name) ? this.put(name, bytes) : null;
+	}
+
+	/** A name like `name` for a video whose content is not at hand, or not surely the one that is here under `name`:
+	 *  get() has nothing for it until give() is called, whatever else comes. `content`: what its content is known by, if
+	 *  that is known; the same one gets the same name again. */
+	reserve(name: string, content = ""): Promise<string> {
+		return this.turn(async () => {
+			const at = this.awaiting(content) ?? (await this.vacant(name, () => Promise.resolve(false)));
+			this.reserved.set(at, content);
+			return at;
+		});
+	}
+
+	/** Says what the content of a reserved name is known by, when that turns out later. */
+	expect(reserved: string, content: string): void {
+		if (this.reserved.get(reserved) === "") this.reserved.set(reserved, content);
+	}
+
+	/** The name that is reserved for this content. */
+	awaiting(content: string): string | undefined {
+		return content ? Array.from(this.reserved).find(([, known]) => known === content)?.[0] : undefined;
+	}
+
+	/** What the content a name is reserved for is known by. */
+	expected(name: string): string | undefined {
+		return this.reserved.get(name) || undefined;
+	}
+
+	/** The content of the video a name was reserved for has turned up. */
+	give(reserved: string, content: Uint8Array | Blob): void {
+		if (!this.reserved.delete(reserved)) return;
+		this.set(reserved, content instanceof Blob ? content : new Blob([content as BlobPart], { type: mediaNameParts(reserved)?.mime ?? "" }));
+	}
+
+	/** Remembers what was found in the file whose bytes `data` is, for as long as `data` is there. */
+	opened(data: object, videos: FileVideos): void {
+		this.files.set(data, videos);
+	}
+
+	openedFrom(data: object): FileVideos | undefined {
+		return this.files.get(data);
+	}
+
+	private set(name: string, blob: Blob): void {
+		this.kept.set(name, blob);
+	}
+
+	private turn<T>(run: () => Promise<T>): Promise<T> {
+		const next = this.chain.then(run);
 		this.chain = next.catch(() => undefined);
 		return next;
 	}
 
-	/** Keeps a video that has no name yet. Null when a deck cannot hold files with this ending. */
-	add(bytes: Uint8Array, ext: string): Promise<string | null> {
-		const name = `${assetHash(bytes)}.${ext.toLowerCase()}`;
-		return mediaNameParts(name) ? this.put(name, bytes) : Promise.resolve(null);
-	}
-
-	private async place(name: string, bytes: Uint8Array): Promise<string> {
+	/** `name`, or the next number of it that is neither reserved nor has a content `mine` says no to. */
+	private async vacant(name: string, mine: (there: Blob) => Promise<boolean>): Promise<string> {
 		const parts = mediaNameParts(name);
 		if (!parts) throw new Error(`not the name of a video: ${name.slice(0, 80)}`);
-		let at = name;
-		for (let n = 0, there = this.kept.get(at); there; there = this.kept.get(at)) {
-			if (await holds(there, bytes)) return at;
-			at = `${parts.hash}${n ? `-${String(n)}` : ""}.${parts.ext}`;
-			n++;
+		for (let at = name, n = 1; ; n++) {
+			const there = this.kept.get(at);
+			if (there ? await mine(there) : !this.reserved.has(at)) return at;
+			at = `${parts.hash}-${String(n)}.${parts.ext}`;
 		}
-		this.kept.set(at, new Blob([bytes as BlobPart], { type: parts.mime }));
-		return at;
 	}
 }

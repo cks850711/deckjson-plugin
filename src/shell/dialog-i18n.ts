@@ -23,7 +23,11 @@ export interface DialogStrings {
 	/** The working copy is there, without the content of a video. */
 	videoNotKept(why: string): string;
 	/** The deck names videos whose content is nowhere. */
-	videosMissing(count: number): string;
+	videosMissing(count: number, names?: readonly string[]): string;
+	/** They are beside the working copy and cannot be read now. `saved`: the deck was saved without them. */
+	videosUnread(names: readonly string[], saved: boolean): string;
+	/** The deck file has them, damaged. */
+	videosDamaged(names: readonly string[]): string;
 	/** The reason given to copyFailed() by a second tab of one deck, which leaves the copy to the first. */
 	copyInOtherTab: string;
 	copyUnreadable(name: string): string;
@@ -104,6 +108,12 @@ function degradedLine(parts: string[], head: string, glue: string): string {
 	return parts.length ? `\n${head}${parts.join(glue)}` : "";
 }
 
+/** The first five names, each cut to a length a notice has room for. */
+function listed(names: readonly string[], before: string, glue: string): string {
+	const shown = Array.from(names).slice(0, 5).map((name) => (name.length > 60 ? `${name.slice(0, 57)}…` : name));
+	return shown.length > 0 ? `${before}${shown.join(glue)}${names.length > shown.length ? "…" : ""}` : "";
+}
+
 /** The kinds in an `accept` list, written for a sentence. */
 function kinds(accept: string, glue: string): string {
 	return accept.split(",").map((k) => k.trim()).filter((k) => k !== "").join(glue);
@@ -124,7 +134,9 @@ const EN: DialogStrings = {
 	deckSaveFailed: (name, why, unsafe) => `Could not save “${name}”: ${why}\nYour changes are still in the tab; nothing was lost. Try saving again.${unsafe ? "\nThe file may be damaged: the old content could not be put back either. Copy what you need from this tab before closing it." : ""}`,
 	copyFailed: (why) => `Could not write the working copy: ${why}\nUntil you save, closing the tab or a crash loses your unsaved changes.`,
 	videoNotKept: (why) => `The working copy has your text and pictures, but not the content of a video: ${why}\nSave soon, so that the video is in the deck file.`,
-	videosMissing: (count) => `The content of ${String(count)} video(s) in this deck was not found. The cover and the file name are still there, and you can edit and save the deck as usual.`,
+	videosMissing: (count, names = []) => `The content of ${String(count)} video(s) in this deck was not found${listed(names, ": ", ", ")}. The cover and the file name are still there, and you can edit and save the deck as usual, but the file will not have the video itself.`,
+	videosUnread: (names, saved) => `${saved ? "The deck was saved, but without the content of these videos, which cannot be read right now" : "The content of these videos cannot be read right now"}${listed(names, ": ", ", ")}.\nNothing was deleted: it is still in the plugin's recovery folder. ${saved ? "Save again later" : "Save the deck when they can be read again"}, and the videos are put into the file.`,
+	videosDamaged: (names) => `These videos are damaged in the deck file and cannot be read${listed(names, ": ", ", ")}.\nYou can edit the deck as usual, but saving removes their content from the file. To keep the damaged file, make a copy of it first.`,
 	copyInOtherTab: "this deck is also open in another tab, and the working copy belongs to that tab",
 	copyUnreadable:(name) => `The unsaved copy left for “${name}” cannot be read and was skipped.`,
 	closedKept: (name) => `“${name}” was closed before saving. A copy of the changes was kept: open the deck again to restore them.`,
@@ -215,7 +227,9 @@ const ZH: DialogStrings = {
 	deckSaveFailed: (name, why, unsafe) => `無法儲存「${name}」：${why}\n改動還留在分頁裡，沒有丟失，請再存一次。${unsafe ? "\n檔案可能已損壞：原本的內容也沒能寫回去。關掉這個分頁之前，請先把需要的內容複製出來。" : ""}`,
 	copyFailed: (why) => `無法寫入工作副本：${why}\n存檔之前，關掉分頁或當機會丟掉未存的改動。`,
 	videoNotKept: (why) => `工作副本留了文字與圖片，但影片內容沒有備份到：${why}\n請早點存檔，讓影片留在簡報檔裡。`,
-	videosMissing: (count) => `這份簡報有 ${String(count)} 支影片找不到內容。封面與檔名還在，簡報可以照常編輯和存檔。`,
+	videosMissing: (count, names = []) => `這份簡報有 ${String(count)} 支影片找不到內容${listed(names, "：", "、")}。封面與檔名還在，簡報可以照常編輯和存檔，但檔案裡不會有影片本身。`,
+	videosUnread: (names, saved) => `${saved ? "簡報已存檔，但這幾支影片現在讀不出來，沒有存進檔案" : "這幾支影片現在讀不出來"}${listed(names, "：", "、")}。\n影片沒有刪除，還留在外掛的 recovery 資料夾。${saved ? "晚點再存一次檔" : "等讀得出來時存檔"}，影片就會補進檔案。`,
+	videosDamaged: (names) => `簡報檔裡的這幾支影片壞了，讀不出來${listed(names, "：", "、")}。\n簡報可以照常編輯，但存檔後，這幾支影片會從檔案裡移除。想保留壞掉的檔案，請先複製一份。`,
 	copyInOtherTab: "這份簡報也開在另一個分頁，工作副本歸那個分頁",
 	copyUnreadable:(name) => `「${name}」上次留下的未存副本讀不出來，已略過。`,
 	closedKept: (name) => `「${name}」還沒存檔就關掉了，改動已留一份。重新打開這份簡報就能還原。`,

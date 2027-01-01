@@ -7,9 +7,13 @@
  *  - two decks that have one name for different videos have two files, two decks with the same video share one;
  *  - which files are still needed can be read from the markers alone.
  *
- * A marker names a file only after that file was read back whole. A file goes when the last marker that names it has
- * gone, looked up at that moment in all markers there are, also those of copies that were set aside (`kept-…`) and
- * those another computer's sync has put here. When one of them cannot be read, nothing is removed. */
+ * A marker names a file among its `videos` only after that file was read back whole. A video that is not there yet, could
+ * not be written, or cannot be looked at now is `awaited`: the copy says which one it is, so that another deck's video
+ * with the same name is never taken for it, and its file, when there is one after all, is found and not removed.
+ *
+ * A file goes when the last marker that names it has gone, looked up at that moment in all markers there are, also those
+ * of copies that were set aside (`kept-…`) and those another computer's sync has put here. When one of them cannot be
+ * read, nothing is removed. */
 import { isMediaName, mediaNameParts } from "../core/model/media-name";
 import { isMarker, parsed, type FilePort } from "./copy-marker";
 import { hashBytes } from "./hash";
@@ -19,11 +23,31 @@ export type VideoFiles = Readonly<Record<string, string>>;
 
 /** The videos of the deck a copy is made of. */
 export interface KeepVideos {
-	/** `blob` is null for one whose content is not at hand: what the copy so far says about it stays. */
-	readonly videos: readonly { readonly name: string; readonly blob: Blob | null }[];
+	/** `blob` is null for one whose content is not at hand; `file` is then the one it is said to be in, and without that
+	 *  what the copy so far says about it stays. */
+	readonly videos: readonly { readonly name: string; readonly blob: Blob | null; readonly file?: string | undefined }[];
+	/** What the copy is to say about the videos the deck file lacks (copy-types.ts). */
+	readonly lacks?: VideoFiles;
 	/** One of them is not in the folder; the copy itself is. */
 	failed(why: string): void;
 }
+
+/** What a copy says about the videos of its deck. */
+export interface SaidVideos {
+	/** Those whose file is there. */
+	readonly videos?: VideoFiles;
+	/** Those whose file was not there, or could not be looked at, when the copy was written. */
+	readonly awaited?: VideoFiles;
+	/** Those the deck file lacks, by their names there. */
+	readonly lacks?: VideoFiles;
+}
+
+/** What became of a video a copy may say something about: it is the one the store of the tabs has as `at`, or here are
+ *  its `bytes`. "unsaid": the copy does not say which video it is. Null: it says so, and that one is not to be found. */
+export type FoundVideo = { readonly at: string } | { readonly bytes: ArrayBuffer } | "unsaid" | null;
+
+/** The videos of a length that are in memory, by name. */
+export type KnownVideos = (size: number) => readonly (readonly [string, Blob])[];
 
 interface Video {
 	readonly name: string;
@@ -42,41 +66,48 @@ export function videoFiles(said: unknown): VideoFiles {
 	return Object.fromEntries(Object.entries(said).filter((e): e is [string, string] => isMediaName(e[0]) && typeof e[1] === "string" && FILE.test(e[1])));
 }
 
-const fileName = (bytes: ArrayBuffer, name: string): string => `video-${hashBytes(bytes)}.${mediaNameParts(name)?.ext ?? ""}`;
+/** Name -> file for everything a copy or a marker says, whether the file was there or not. */
+export const saidFiles = (said: { videos?: unknown; awaited?: unknown } | undefined): VideoFiles => ({ ...videoFiles(said?.awaited), ...videoFiles(said?.videos) });
+
+/** Every file a copy or a marker names. */
+export const neededFiles = (said: { videos?: unknown; awaited?: unknown; lacks?: unknown } | undefined): string[] => [...Object.values(saidFiles(said)), ...Object.values(videoFiles(said?.lacks))];
+
+/** What is in `all` and not in `some`. */
+export const without = (all: VideoFiles, some: VideoFiles): VideoFiles => Object.fromEntries(Object.entries(all).filter(([name]) => some[name] === undefined));
+
+const stem = (file: string): string => file.slice(0, file.lastIndexOf("."));
 const baseName = (path: string): string => path.split("/").pop() ?? "";
 
 /** Only to be used in the turns of the store of the copies: a removal must not meet a copy half written. */
 export class CopyVideos {
 	/** Files read back whole since the plugin started. */
 	private readonly whole = new Set<string>();
-	private readonly named = new WeakMap<Blob, string>();
+	private readonly prints = new WeakMap<Blob, string>();
 	private readonly failures = new Map<string, { at: number; why: string }>();
 
 	constructor(private readonly port: FilePort, private readonly dir: string, private readonly now: () => number) {}
 
-	/** Which of the videos are in the folder already, and which are to be written. `before`: what the copy so far names;
-	 *  it stays for a video whose content is not at hand, which may be there and only not readable just now. */
-	async look(keep: KeepVideos, before: VideoFiles): Promise<{ there: VideoFiles; missing: readonly Video[] }> {
+	/** Which of the videos are in the folder already, which are awaited, and which of these are to be written. `before`:
+	 *  what the copy so far says, for a video whose content is not at hand. */
+	async look(keep: KeepVideos, before: VideoFiles): Promise<{ there: VideoFiles; awaited: VideoFiles; missing: readonly Video[] }> {
 		const there: Record<string, string> = {};
+		const awaited: Record<string, string> = {};
 		const missing: Video[] = [];
-		for (const { name, blob } of keep.videos) {
-			const said = before[name];
-			if (!blob) {
-				if (said !== undefined) there[name] = said;
-				continue;
-			}
+		for (const { name, blob, file: where } of keep.videos) {
+			const said = where ?? before[name];
+			if (said !== undefined) awaited[name] = said;
+			if (!blob) continue;
 			try {
-				const file = await this.fileOf(name, blob);
+				const file = (awaited[name] = await this.fileOf(name, blob));
 				const failure = this.failures.get(file);
 				if (await this.isWhole(file)) there[name] = file;
 				else if (failure && this.now() - failure.at < RETRY_MS) keep.failed(failure.why);
 				else missing.push({ name, blob });
 			} catch (e) {
 				this.tell(keep, name, e);
-				if (said !== undefined) there[name] = said;
 			}
 		}
-		return { there, missing };
+		return { there, awaited: without(awaited, there), missing };
 	}
 
 	/** Writes videos into the folder, which is there; the ones it has now. */
@@ -91,20 +122,36 @@ export class CopyVideos {
 				this.failures.delete(file);
 			} catch (e) {
 				const why = this.tell(keep, name, e);
-				if (!file) continue;
-				this.failures.set(file, { at: this.now(), why });
-				await this.remove(file).catch(() => undefined); // what is left of it is not whole, and is written over
+				if (file && (await this.isBroken(file))) {
+					this.failures.set(file, { at: this.now(), why });
+					await this.remove(file).catch(() => undefined); // what is left of it, and is written over
+				}
 			}
 		}
 		return there;
 	}
 
-	/** The content `name` has in a copy that says `files`. "same": it is `known`. Null when the folder does not have it. */
-	async read(files: VideoFiles | undefined, name: string, known?: Blob): Promise<ArrayBuffer | "same" | null> {
-		const file = videoFiles(files)[name];
-		if (file === undefined) return null;
-		if (known && (await this.fileOf(name, known)) === file) return "same";
-		return this.readWhole(file, name);
+	/** The video a copy that says `said` calls `name`: looked for among those in memory, then in the folder. Throws when
+	 *  it is in the folder and cannot be read now. */
+	async find(said: SaidVideos, name: string, known: KnownVideos): Promise<FoundVideo> {
+		const file = saidFiles(said)[name];
+		if (file === undefined) return "unsaid";
+		for (const [at, blob] of known(Number(file.split("-")[1]))) if (stem(await this.fileOf(at, blob)) === stem(file)) return { at };
+		const bytes = await this.readWhole(file, name);
+		return bytes && { bytes };
+	}
+
+	/** Whether one of the videos a copy says is in the folder and cannot be read now. */
+	async anyStuck(said: SaidVideos): Promise<boolean> {
+		for (const file of new Set(neededFiles(said))) {
+			try {
+				await this.readWhole(file, file);
+			} catch (e) {
+				console.error(`[deckjson] the video ${file} of a working copy cannot be read now`, e);
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Removes those of `files` that no marker names any more. Never throws: the copies are right either way. */
@@ -141,9 +188,9 @@ export class CopyVideos {
 	}
 
 	private async fileOf(name: string, blob: Blob): Promise<string> {
-		let file = this.named.get(blob);
-		if (file === undefined) this.named.set(blob, (file = fileName(await blob.arrayBuffer(), name)));
-		return file;
+		let print = this.prints.get(blob);
+		if (print === undefined) this.prints.set(blob, (print = hashBytes(await blob.arrayBuffer())));
+		return `video-${print}.${mediaNameParts(name)?.ext ?? ""}`;
 	}
 
 	private async isWhole(file: string): Promise<boolean> {
@@ -169,6 +216,16 @@ export class CopyVideos {
 		if (!(await this.readWhole(file, file))) throw new Error("the video on disk is not what was written");
 	}
 
+	/** Whether a write that failed left nothing, or something that is not whole. When only reading it back failed, it may
+	 *  be whole, and stays. */
+	private async isBroken(file: string): Promise<boolean> {
+		try {
+			return !(await this.readWhole(file, file));
+		} catch {
+			return false;
+		}
+	}
+
 	private async remove(file: string): Promise<void> {
 		this.whole.delete(file);
 		const path = `${this.dir}/${file}`;
@@ -192,7 +249,7 @@ export class CopyVideos {
 			if (!/^(?:copy|kept)-.+\.json$/.test(name)) continue;
 			const marker = parsed(await this.port.read(path));
 			if (!isMarker(marker)) return null;
-			for (const file of Object.values(videoFiles(marker.videos))) used.add(file);
+			for (const file of neededFiles(marker)) used.add(file);
 		}
 		return used;
 	}

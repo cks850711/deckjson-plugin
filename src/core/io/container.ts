@@ -191,6 +191,6 @@ export async function deckFromBytes(data: Uint8Array | ArrayBuffer, limits: Part
 		const f = zip.file(ASSET_DIR + name);
 		return f ? base64Encode(await readCapped(f, lim.totalMax, budget)) : null;
 	});
-	if (media) await takeMedia(obj, zip, bytes.length, budget, media);
+	if (media) await takeMedia(obj, zip, data, budget, media);
 	return obj;
 }

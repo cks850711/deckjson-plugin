@@ -6,13 +6,14 @@
  * unpacked, is no error: the deck opens, and its name stays, so the video is there again when its content turns up. */
 import type JSZip from "jszip";
 import { DeckError } from "../model/errors";
-import { isMediaName } from "../model/media-name";
+import { isMediaName, mediaNameParts } from "../model/media-name";
 import { arr, isObj } from "../model/util";
 import { ASSET_DIR } from "./asset";
 import type { MediaStore } from "./media-store";
 import { readCapped, type Budget } from "./zip-read";
 
-export type MediaSink = Pick<MediaStore, "put">;
+/** `reserve` and `opened` may be missing where nothing is saved afterwards. */
+export type MediaSink = Pick<MediaStore, "put"> & Partial<Pick<MediaStore, "reserve" | "opened">>;
 export type MediaSource = Pick<MediaStore, "get">;
 
 /** The video elements that name their content, on the pages and the master. */
@@ -39,26 +40,36 @@ export async function mediaFiles(deck: unknown, from: MediaSource | undefined): 
 /* JSZip keeps how an entry is packed to itself; the public type has no word for it. */
 const isStored = (entry: JSZip.JSZipObject): boolean => (entry as unknown as { _data?: { compression?: { magic?: string } } })._data?.compression?.magic === "\x00\x00";
 
-/** Moves the videos of an opened container to `to`, and gives the deck the names they have there.
+/** Moves the videos of an opened container to `to`, and gives the deck the names they have there. `data` is what the
+ *  container was read from: what was found is remembered for it.
  *
  *  An entry that is stored comes out as long as it is in the file, so it does not count against `packed`, which guards
  *  against what unpacks to far more than the file. All of them together are held to the size of the file: a directory
  *  can name the same bytes many times. */
-export async function takeMedia(deck: unknown, zip: JSZip, fileSize: number, packed: Budget, to: MediaSink): Promise<void> {
-	const stored: Budget = { total: fileSize, left: fileSize };
-	const named = new Map<string, string>();
-	for (const slot of mediaSlots(deck)) {
-		let name = named.get(slot.media);
-		if (name === undefined) {
-			const entry = zip.file(ASSET_DIR + slot.media);
-			const bytes = entry && (await unpacked(entry, isStored(entry) ? stored : packed));
-			name = bytes ? await to.put(slot.media, bytes) : slot.media;
-			named.set(slot.media, name);
+export async function takeMedia(deck: unknown, zip: JSZip, data: object & { byteLength: number }, packed: Budget, to: MediaSink): Promise<void> {
+	const stored: Budget = { total: data.byteLength, left: data.byteLength };
+	const names = new Map<string, string>();
+	const missing = new Map<string, string>();
+	const damaged: string[] = [];
+	for (const name of mediaNames(deck)) {
+		const entry = zip.file(ASSET_DIR + name);
+		const bytes = entry && (await unpacked(entry, isStored(entry) ? stored : packed));
+		if (bytes) {
+			names.set(name, await to.put(name, bytes));
+			continue;
 		}
-		slot.media = name;
+		/* A name is enough to find the video in the store when it can only mean that one. It does not when the file has a
+		   damaged one of its own, or when it is numbered, which says nothing outside this file. */
+		const unsure = entry || mediaNameParts(name)?.numbered;
+		const at = (unsure && (await to.reserve?.(name))) || name;
+		missing.set(name, at);
+		if (entry) damaged.push(at);
 	}
+	for (const slot of mediaSlots(deck)) slot.media = names.get(slot.media) ?? missing.get(slot.media) ?? slot.media;
+	to.opened?.(data, { names, missing, damaged });
 }
 
+/** Null for an entry that is damaged. */
 async function unpacked(entry: JSZip.JSZipObject, budget: Budget): Promise<Uint8Array | null> {
 	try {
 		return await readCapped(entry, budget.total, budget);

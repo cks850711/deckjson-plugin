@@ -1,6 +1,6 @@
 /* What the working copies are to the rest of the shell. How they are kept is in working-copy.ts, which exports these
  * again. */
-import type { KeepVideos, VideoFiles } from "./copy-videos";
+import type { FoundVideo, KeepVideos, KnownVideos, VideoFiles } from "./copy-videos";
 
 export interface WorkingCopy {
 	/** Vault path of the deck the edits belong to. */
@@ -13,6 +13,14 @@ export interface WorkingCopy {
 	readonly bytes: ArrayBuffer;
 	/** The files its videos are in, beside the copies (V01). Filled in by the store. */
 	readonly videos?: VideoFiles;
+	/** The files of those that were not there, or could not be looked at, when the copy was written. Filled in by the store. */
+	readonly awaited?: VideoFiles;
+	/** The files of the videos the deck file itself names and does not have, by their names in that file; they may be
+	 *  others than in the deck of this copy. */
+	readonly lacks?: VideoFiles;
+	/** Nothing in it is unsaved: it is only kept for videos the deck file does not have and nobody could read when it
+	 *  was saved. Nobody is asked about it. */
+	readonly saved?: boolean;
 }
 
 /** What the tab needs: look for, keep and drop the copy of one deck. */
@@ -24,9 +32,9 @@ export interface CopyStore {
 	write(copy: WorkingCopy, tab?: object, keep?: KeepVideos): Promise<void>;
 	/** With `tab`: only what is its own. */
 	clear(path: string, tab?: object): Promise<void>;
-	/** The content of the video that the deck of `copy` calls `name`. "same": it is `known`. Null when it was not kept
-	 *  or is not whole. */
-	video?(copy: WorkingCopy, name: string, known?: Blob): Promise<ArrayBuffer | "same" | null>;
+	/** The video that the deck of `copy` calls `name`, looked for among the `known` ones too. Throws when it is there and
+	 *  cannot be read now. */
+	video?(copy: Pick<WorkingCopy, "videos" | "awaited">, name: string, known: KnownVideos): Promise<FoundVideo>;
 	/** Moves the copy read() looks at out of its place without reading it, so that no later write or clear reaches it;
 	 *  read() then finds an earlier one if there is any. Where it is now, or null when there is no deck file to keep.
 	 *  Throws when it cannot be moved. */

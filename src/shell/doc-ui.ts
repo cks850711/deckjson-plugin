@@ -30,6 +30,17 @@ function tellWindowClosed(kit: ShellKit, name: string, { left, twin, why }: Clos
 	kit.noticeInMain(left === "all" ? kept : left === "older" ? s.closedOlder(name, reason) : s.closedLost(name, reason));
 }
 
+/** What is told about the videos of a deck (V01). */
+function videoNotices(kit: ShellKit): Pick<DocUi, "videoNotKept" | "videosMissing" | "videosUnread" | "videosDamaged"> {
+	const strings = () => dialogStringsFor(kit.lang());
+	return {
+		videoNotKept: (reason) => kit.notice(strings().videoNotKept(reason)),
+		videosMissing: (count, names) => kit.notice(strings().videosMissing(count, names)),
+		videosUnread: (names, saved) => kit.notice(strings().videosUnread(names, saved)),
+		videosDamaged: (names) => kit.notice(strings().videosDamaged(names)),
+	};
+}
+
 /** `path()` is read at each call: the tab can show another deck later. `where()` says whose window and lifetime. */
 export function docUi(kit: ShellKit, path: () => string | null, where: () => Where): DocUi {
 	const strings = () => dialogStringsFor(kit.lang());
@@ -39,8 +50,7 @@ export function docUi(kit: ShellKit, path: () => string | null, where: () => Whe
 			kit.notice(over ? s.deckTooLarge(baseName(path()), over) : s.deckSaveFailed(baseName(path()), reason, fileUnsafe));
 		},
 		copyFailed: (reason) => kit.notice(strings().copyFailed(reason)),
-		videoNotKept: (reason) => kit.notice(strings().videoNotKept(reason)),
-		videosMissing: (count) => kit.notice(strings().videosMissing(count)),
+		...videoNotices(kit),
 		copyElsewhere: () => kit.notice(strings().copyFailed(strings().copyInOtherTab)),
 		copyUnreadable: (kept) => tellUnreadable(kit, where, baseName(path()), kept),
 		windowClosed: (info) => tellWindowClosed(kit, baseName(path()), info),
