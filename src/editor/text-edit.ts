@@ -58,7 +58,7 @@ export interface TextEdit {
 /** After a commit with Enter, some engines send compositionend before the keydown, which then no
  *  longer says isComposing; an Enter this soon after compositionend only confirms the choice. A
  *  person cannot type a character and press Enter within it. */
-const COMPOSE_ENTER_MS = 60;
+export const COMPOSE_ENTER_MS = 60;
 
 /** A box or shape that can hold text, with the box-level text settings the property panel changes. */
 export type Editable = PageElement & { paras?: Paragraph[] | null; valign?: string; inset?: number; nowrap?: true; vert?: string; lineSpacing?: number };

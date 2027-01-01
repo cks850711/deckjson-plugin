@@ -518,6 +518,27 @@
 .deckjson-editor .dje-sorting .dje-section-held .dje-page-item {
   cursor: grabbing;
 }
+/* Its name is being typed (G03): the field takes the place of the name, and the bar keeps its height. */
+.deckjson-editor .dje-sorting .dje-section-bar.dje-renaming {
+  padding: 0;
+  background: none;
+  cursor: default;
+}
+.deckjson-editor .dje-sorting .dje-section-bar input.dje-section-name {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  padding: 0 9px;
+  font: inherit;
+  color: var(--dje-fg);
+  background: var(--dje-panel);
+  border: 1px solid var(--interactive-accent, var(--dje-accent));
+  border-radius: 0 3px 3px 0;
+  outline: none;
+  box-shadow: none;
+  user-select: text;
+}
 .deckjson-editor .dje-sorting .dje-section-bar:first-child {
   margin-top: 0;
 }

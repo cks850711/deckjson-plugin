@@ -8,7 +8,7 @@ Draft of the next version.
 - The bar under the canvas names every note in a few words, not only the first one. Point at one to read all of it, or click it to go to the spot or open the details.
 - Drag a PNG or JPEG from Obsidian's file list onto a slide. It goes where you let go, as when you drag it from Finder.
 - Click a slide in the slide list, then press the up or down arrow to go to the previous or next slide; the list scrolls along. After a click on the slide the arrows move the selected element, as before.
-- “Slide sorter”, under the slide list, shows all slides at once as larger thumbnails. Drag a slide to change the order; double-click one or press Enter to open it, press Esc to go back. To move several slides together, select them with Cmd/Ctrl+click or Shift+click and drag one of them. Drag a section's bar to move the whole section, or click it to select its slides.
+- “Slide sorter”, under the slide list, shows all slides at once as larger thumbnails. Drag a slide to change the order; double-click one or press Enter to open it, press Esc to go back. To move several slides together, select them with Cmd/Ctrl+click or Shift+click and drag one of them. Drag a section's bar to move the whole section, or click it to select its slides. Right-click a slide to hide it in the slide show or show it again (all selected slides at once), or to start a new section there and type its name; right-click a section's bar to rename, hide or remove the section.
 - In the shape editor, points can be dragged out of the dashed frame, for example to pull one tip of a star higher. When you press OK the shape grows to fit, and the points you didn't drag stay where they are on the slide.
 - With several elements selected, the right panel can set the opacity of all of them at once, and has “Duplicate” and “Delete” buttons. A duplicated group is now a new group of its own, also with Cmd/Ctrl+D; before, the copies joined the original group.
 - “Edit chart” can make scatter charts. Type or paste the points in the Data tab: X in the first column and one column of Y for each series, or an X and a Y column for each series when their X values differ. Set the shape, size and color of the points, join them with straight or smoothed lines, and set the range of both axes. An editable PowerPoint chart shows the same shapes, sizes, colors and lines as the slide.
@@ -46,7 +46,7 @@ Draft of the next version.
 - 畫布下方那一行用短句列出每一則提醒，不再只露出第一則。滑鼠停上去看全文，按一下就跳到那一處或展開說明。
 - 可以從 Obsidian 的檔案列表把 PNG、JPEG 圖片拖進投影片，放在放開的位置，和從 Finder 拖一樣。
 - 點了縮圖後按上下鍵，換到上一頁、下一頁，清單跟著捲動。點了投影片後，上下鍵仍是移動選取的元素。
-- 縮圖欄下方的「光桌」把全部頁面用大縮圖攤開。拖曳就能改順序，雙擊或按 Enter 打開那一頁，按 Esc 離開。要一次搬好幾頁，按住 Cmd/Ctrl 或 Shift 點選，再拖其中一頁。拖章節列可以把整章搬到別的章節前後，點一下章節列會選取整章的頁。
+- 縮圖欄下方的「光桌」把全部頁面用大縮圖攤開。拖曳就能改順序，雙擊或按 Enter 打開那一頁，按 Esc 離開。要一次搬好幾頁，按住 Cmd/Ctrl 或 Shift 點選，再拖其中一頁。拖章節列可以把整章搬到別的章節前後，點一下章節列會選取整章的頁。在頁面上按右鍵，可以設成不放映或恢復（選了多頁時一次套用到全部），或從這頁開始新章節並直接打名稱；在章節列上按右鍵，可以重新命名、整章不放映或取消章節。
 - 在圖形編輯器裡，點可以拖到虛線框外面，例如把星星的一角拉高。按「確定」後形狀跟著變大，沒拖的點在投影片上的位置不變。
 - 選多個元素時，右欄可以一次調整全部的不透明度，也有「複製一份」和「刪除」按鈕。複製群組會得到另一個新群組，按 Cmd/Ctrl+D 也一樣；以前複製品會混進原本的群組。
 - 「編輯圖表」可以做散布圖。在「資料」分頁輸入或貼上各點：第一欄是 X，其他欄是各系列的 Y；各系列的 X 不同時，每個系列各有 X、Y 兩欄。可以改點的形狀、大小、顏色，用直線或平滑線連起來，也可以設兩條軸的範圍。匯出成可編輯的 PowerPoint 圖表後，形狀、大小、顏色和連線都和投影片一樣。

@@ -2,7 +2,7 @@
  * toolbar with larger thumbnails, so a page looks the same in both and is drawn once. The slide stays where it is
  * underneath, with its zoom and scroll position. A press marks a page, a double-click or Enter opens it, the arrows go
  * from page to page, Escape goes back; dragging changes the order (K95, page-drag.ts and sorter-drag.ts), of several
- * pages too when they are picked (G01, sorter-pick.ts), and of a whole section by its bar (G02, sorter-section.ts).
+ * pages too when they are picked (G01, sorter-pick.ts), and of a whole section by its bar (G02, sorter-section.ts). The right button has a menu (G03, sorter-menu.ts).
  *
  * The slide, the bar under it and the property panel are covered, and nothing may change a page nobody can see. So
  * the way in puts everything down that was under way there; while it is open nothing is selected, those parts take
@@ -31,6 +31,7 @@ import { isElement, isNode } from "./realm";
 import { snapshotOpen } from "./snapshot";
 import { gridPages } from "./sorter-drag";
 import { clearPicked, keyHeld, pickAllKey } from "./sorter-pick";
+import { endRename, inRename, renameKey } from "./sorter-rename";
 import { sorterOpen, syncSorterButton, thumbWidth } from "./sorter-state";
 import { templatesOpen } from "./templates";
 import { commitTextEdit } from "./text-edit";
@@ -67,6 +68,7 @@ function show(ed: EditorInstance): void {
  *  those back that have something typed that is not in the deck; `redraw`: the slide has to be drawn again. */
 export function endWork(ed: EditorInstance): { held: (() => void)[]; redraw: boolean } {
 	endPageDrag(ed);
+	endRename(ed);
 	const redraw = ed.editing !== null || ed.masterEdit || ed.drag !== null || cropId(ed) !== null;
 	commitTextEdit(ed, false); // and what is typed in a field
 	endCrop(ed, false);
@@ -100,6 +102,8 @@ export function closeSorter(ed: EditorInstance): boolean {
 	const st = ed.pagesState.sorter;
 	if (!st.open) return false;
 	endPageDrag(ed);
+	endRename(ed);
+	closeMenu(ed);
 	st.open = false;
 	st.dragged = false;
 	clearPicked(ed);
@@ -131,6 +135,7 @@ const isArrow = (key: string): key is ArrowKey => /^Arrow(Left|Right|Up|Down)$/.
  *  open, help is over it, or it is undo or redo. */
 export function sorterKey(ed: EditorInstance, e: KeyboardEvent, field: boolean): boolean | null {
 	if (!sorterOpen(ed) || helpOpen(ed)) return null;
+	if (renameKey(ed, e)) return true;
 	const mod = e.metaKey || e.ctrlKey;
 	if (mod && e.key.toLowerCase() === "z") return null;
 	if (!field && pickAllKey(ed, e)) {
@@ -159,7 +164,7 @@ function guard(ed: EditorInstance): void {
 	}
 	for (const type of ["cut", "paste"] as const) {
 		ed.listen(ed.root, type, (e) => {
-			if (!sorterOpen(ed)) return;
+			if (!sorterOpen(ed) || inRename(ed, e.target)) return;
 			e.preventDefault();
 			e.stopImmediatePropagation();
 		}, true);

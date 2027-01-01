@@ -18,7 +18,9 @@ import { attachPageFocus, dropReveal, focusPages, revealPage, showPage } from ".
 import { dropThumb, newThumbQueue, scheduleThumbs, sizeThumb, stopThumbs, type ThumbNode, type ThumbQueue } from "./page-thumbs";
 import { isElement } from "./realm";
 import { attachSorter } from "./sorter";
+import { attachSorterMenu } from "./sorter-menu";
 import { pickClick, showPicked } from "./sorter-pick";
+import { attachRename, dropRename, renamedBar } from "./sorter-rename";
 import { barTitle, sectionClick } from "./sorter-section";
 import { newSorterState, sorterOpen, thumbWidth, type SorterState } from "./sorter-state";
 
@@ -93,6 +95,17 @@ function sectionBar(ed: EditorInstance, name: string, index: number): HTMLElemen
 	return bar;
 }
 
+/** Puts `children` in the list, and moves none that stands right already: a node that is moved between a press and its
+ *  release gets no click, and loses the focus (the field for the name of a section, G03). */
+function place(list: HTMLElement, children: readonly Element[]): void {
+	const wanted = new Set(children);
+	for (const c of Array.from(list.children)) if (!wanted.has(c)) c.remove();
+	children.forEach((c, i) => {
+		const now = list.children[i] ?? null;
+		if (now !== c) list.insertBefore(c, now);
+	});
+}
+
 /** Redraws the list from the deck. Cheap when nothing changed: rows are reused, and a thumbnail is
  *  only redrawn when its page's content changed. */
 export function drawPages(ed: EditorInstance): void {
@@ -107,10 +120,16 @@ export function drawPages(ed: EditorInstance): void {
 		dropThumb(row.thumb);
 		st.nodes.delete(id);
 	}
-	const children: Node[] = [];
+	dropRename(ed);
+	const children: Element[] = [];
 	const bars = new Map<string, HTMLElement>();
 	for (const r of pageRows(ed.deck.pages)) {
 		if (r.kind === "section") {
+			const open = renamedBar(ed, ed.deck.pages[r.index]?.id);
+			if (open) {
+				children.push(open);
+				continue;
+			}
 			const bar = sectionBar(ed, r.name, r.index);
 			bar.title = barTitle(ed, r.name, r.index);
 			bars.set(`${String(r.index)}|${r.name}`, bar);
@@ -130,7 +149,7 @@ export function drawPages(ed: EditorInstance): void {
 	st.bars = bars;
 	/* A drag in progress keeps its drop line in the list: a slide that has only now been drawn must not take it away. */
 	const now = Array.from(ed.layout.pages.children).filter((c) => c !== st.drag?.line);
-	if (now.length !== children.length || children.some((c, i) => c !== now[i])) ed.layout.pages.replaceChildren(...children);
+	if (now.length !== children.length || children.some((c, i) => c !== now[i])) place(ed.layout.pages, children);
 	showPicked(ed);
 	ed.layout.pages.classList.toggle("dje-master-on", ed.masterEdit);
 	if (st.reveal) revealPage(ed);
@@ -176,6 +195,8 @@ export function attachPages(ed: EditorInstance): void {
 	attachPageDrag(ed);
 	attachPageFocus(ed);
 	attachSorter(ed, () => drawPages(ed));
+	attachRename(ed);
+	attachSorterMenu(ed);
 }
 
 /** Stops everything the list started: a drag, and drawing thumbnails. */

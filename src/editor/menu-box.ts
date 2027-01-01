@@ -10,8 +10,10 @@
 import { menuPlace, type Place } from "../core/model/layers";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
+import { focusPages } from "./page-keys";
 import { frameOf } from "./panel-drag";
 import { isElement, isNode } from "./realm";
+import { sorterOpen } from "./sorter-state";
 
 export interface MenuCommand {
 	role: string;
@@ -32,16 +34,21 @@ interface OpenMenu {
 
 const menus = new WeakMap<EditorInstance, OpenMenu>();
 
-const subject = (ed: EditorInstance): string => JSON.stringify([ed.pageId, ed.masterEdit, ed.selIds]);
+/** In the slide sorter also what its menu says of the pages (G03). */
+const subject = (ed: EditorInstance): string =>
+	JSON.stringify([ed.pageId, ed.masterEdit, ed.selIds, ...(sorterOpen(ed) ? [[...ed.pagesState.sorter.picked], ed.deck.pages.map((p) => [p.id, p.skip, p.section])] : [])]);
 
-/** Closes the menu; false when none is open. The editor gets the focus back if the menu had it. */
+/** Closes the menu; false when none is open. The editor, or the list of the slide sorter, gets the focus back if the
+ *  menu had it. */
 export function closeMenu(ed: EditorInstance): boolean {
 	const m = menus.get(ed);
 	if (!m) return false;
 	const had = m.node.contains(ed.viewDoc.activeElement);
 	menus.delete(ed); // first: taking the node out can send the focusout that closes it
 	m.node.remove();
-	if (had && !ed.isDestroyed()) ed.focusEditor();
+	if (!had || ed.isDestroyed()) return true;
+	if (sorterOpen(ed)) focusPages(ed);
+	else ed.focusEditor();
 	return true;
 }
 
@@ -149,5 +156,8 @@ export function attachMenuClosing(ed: EditorInstance): void {
 	};
 	ed.listen(ed.root, "pointerdown", outside, true);
 	ed.listen(ed.root, "wheel", outside, { capture: true, passive: true });
-	ed.listen(ed.layout.scroll, "scroll", () => void closeMenu(ed));
+	/* The slide under the slide sorter may scroll when another page is marked: the menu is not for it then. */
+	ed.listen(ed.layout.scroll, "scroll", () => {
+		if (!sorterOpen(ed)) closeMenu(ed);
+	});
 }

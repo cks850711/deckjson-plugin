@@ -5,11 +5,13 @@ import type { EditorInstance } from "./instance";
 import { endRowDrag } from "./layers-drag";
 import { endPageDrag } from "./page-drag";
 import { endSliderDrag } from "./props-range";
+import { endRename } from "./sorter-rename";
 import { leaveTyped } from "./typed-field";
 
 export function beforeStep(ed: EditorInstance): void {
 	endPageDrag(ed);
 	endRowDrag(ed);
 	endSliderDrag(ed);
+	endRename(ed);
 	leaveTyped(ed);
 }

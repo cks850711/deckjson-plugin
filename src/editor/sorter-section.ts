@@ -9,15 +9,17 @@ import type { EditorInstance } from "./instance";
 import type { PageDrag } from "./page-drag";
 import { isElement } from "./realm";
 import { addPicked, clearPicked, keyHeld } from "./sorter-pick";
+import { inRename } from "./sorter-rename";
 import { sorterOpen } from "./sorter-state";
 
 const BAR = '[data-role="section-bar"]';
 
 const firstOf = (bar: Element): string | undefined => (bar.nextElementSibling as HTMLElement | null)?.dataset.pageId;
 
-/** The first page of the section whose bar is at `target`; undefined when it is no bar, or the sorter is not open. */
+/** The first page of the section whose bar is at `target`; undefined when it is no bar, the field for its name, or the
+ *  sorter is not open. */
 export function barPage(ed: EditorInstance, target: EventTarget | null): string | undefined {
-	const bar = sorterOpen(ed) && isElement(target) ? target.closest(BAR) : null;
+	const bar = sorterOpen(ed) && isElement(target) && !inRename(ed, target) ? target.closest(BAR) : null;
 	return bar ? firstOf(bar) : undefined;
 }
 
@@ -27,8 +29,9 @@ export function barTitle(ed: EditorInstance, name: string, index: number): strin
 	return sorterOpen(ed) ? `${starts}\n${ed.t("拖曳可搬動整章，點一下選取整章的頁")}` : starts;
 }
 
-/** A click in the sorter; false when it was not on a bar. With a key held the pages are added to those picked. */
+/** A click in the sorter; false when it was not on a bar. In the field for its name it does nothing else. With a key held the pages are added to those picked. */
 export function sectionClick(ed: EditorInstance, e: MouseEvent): boolean {
+	if (inRename(ed, e.target)) return true;
 	const first = barPage(ed, e.target);
 	if (first === undefined) return false;
 	if (e.ctrlKey && onMac(ed)) return true; // the right mouse button

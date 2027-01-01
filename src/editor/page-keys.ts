@@ -44,11 +44,11 @@ function revealLater(ed: EditorInstance): void {
 	}, DOUBLE_CLICK_MS);
 }
 
-/** Scrolls the list just as far as it takes to see the open page's row, and nothing outside the list. */
-export function revealPage(ed: EditorInstance): void {
+/** Scrolls the list just as far as it takes to see the row of page `id`, the open one, and nothing outside the list. */
+export function revealPage(ed: EditorInstance, id = ed.pageId): void {
 	dropReveal(ed);
 	const list = ed.layout.pages;
-	const row = ed.pagesState.nodes.get(ed.pageId)?.item;
+	const row = ed.pagesState.nodes.get(id)?.item;
 	if (!row?.isConnected) return;
 	const seen = list.getBoundingClientRect();
 	const r = row.getBoundingClientRect();

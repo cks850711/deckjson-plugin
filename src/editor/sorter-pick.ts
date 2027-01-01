@@ -16,7 +16,7 @@ const addKey = (ed: EditorInstance, e: MouseEvent | KeyboardEvent): boolean => (
 export const keyHeld = (e: MouseEvent): boolean => e.shiftKey || e.metaKey || e.ctrlKey || e.altKey;
 
 /** The picked pages in the order of the deck, or the marked page when there are none. */
-function chosen(ed: EditorInstance): string[] {
+export function chosen(ed: EditorInstance): string[] {
 	const { picked } = ed.pagesState.sorter;
 	return picked.size ? ed.deck.pages.map((p) => p.id).filter((id) => picked.has(id)) : [ed.pageId];
 }
