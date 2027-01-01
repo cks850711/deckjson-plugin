@@ -28,8 +28,9 @@ export interface CopyStore {
 	/** The last copy of `path` that was finished. Throws when there is one that cannot be read. From then on that copy
 	 *  is the tab's. */
 	read(path: string, tab?: object): Promise<WorkingCopy | null>;
-	/** `keep`: the videos of its deck. One that cannot be kept is told there; the copy is written all the same. */
-	write(copy: WorkingCopy, tab?: object, keep?: KeepVideos): Promise<void>;
+	/** `keep`: the videos of its deck. One that cannot be kept is told there; the copy is written all the same. `apart`: not
+	 *  at its path, where something is that is not to be touched. */
+	write(copy: WorkingCopy, tab?: object, keep?: KeepVideos, apart?: boolean): Promise<void>;
 	/** With `tab`: only what is its own. */
 	clear(path: string, tab?: object): Promise<void>;
 	/** The video that the deck of `copy` calls `name`, looked for among the `known` ones too. Throws when it is there and
@@ -43,6 +44,8 @@ export interface CopyStore {
 	location?(path: string, tab?: object): string;
 	/** Whether the last copy the tab wrote or read is still there as its own. */
 	holds?(tab: object): boolean;
+	/** The path the tab's copy is under: another one than its deck's when that was taken. */
+	place?(tab: object): string | undefined;
 	/** The tab is done with its deck: its copy is anyone's who opens the deck. */
 	release?(tab: object): Promise<void>;
 }

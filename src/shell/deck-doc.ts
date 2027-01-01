@@ -27,6 +27,7 @@ import { hashBytes } from "./hash";
 import { why, writeDeck } from "./deck-write";
 import { DocVideos } from "./doc-videos";
 import { TabCopy } from "./tab-copy";
+import { OutsideChange } from "./outside-change";
 import { Later, Turns } from "./turns";
 
 export { COPY_MS, LOOK_MS } from "./doc-types";
@@ -37,12 +38,12 @@ export class DeckDoc {
 	private baseline: unknown = null;
 	private diskHash = "";
 	private dirty = false;
-	/** The question about a change outside is open: further notices of the same change wait for its answer. */
-	private asking = false;
 	/** A copy found at open is waiting for the person's answer: it must neither be rewritten nor removed. */
 	private holding = false;
 	/** The slot holds a copy that is not this tab's (one that cannot be read, or another tab's): nothing writes over it or removes it. */
 	private blocked = false;
+	/** What holds it is the tab's own copy that cannot be read and could not be moved. */
+	private stuck = false;
 	/** Another tab has this deck and keeps its working copy; the person is told at the first change. */
 	private elsewhere = false;
 	private copyFailedShown = false;
@@ -54,6 +55,7 @@ export class DeckDoc {
 	private readonly turns = new Turns();
 	private readonly videos: DocVideos;
 	private readonly copy: TabCopy;
+	private readonly outside: OutsideChange;
 	/** Bumped when the tab loads another file or goes away: answers that arrive for an older one are dropped. */
 	private turn = 0;
 
@@ -61,7 +63,11 @@ export class DeckDoc {
 		this.lookLater = new Later(d.timers, LOOK_MS);
 		this.copyLater = new Later(d.timers, COPY_MS);
 		this.videos = new DocVideos(d);
-		this.copy = new TabCopy(d, this);
+		this.copy = new TabCopy(d, this, this.videos);
+		const ready = () => this.baseline !== null && !this.holding;
+		const setHash = (hash: string) => (this.diskHash = hash);
+		const settleOwed = async () => void (this.videos.owes() && (await this.settle()));
+		this.outside = new OutsideChange(d, this.turns, { turn: () => this.turn, ready, diskHash: () => this.diskHash, setHash, hasChanges: () => this.hasChanges(), settle: () => this.settle(), settleOwed });
 	}
 
 	get isDirty(): boolean {
@@ -88,46 +94,67 @@ export class DeckDoc {
 		this.stopTimers();
 		this.holding = false;
 		this.blocked = this.elsewhere = elsewhere;
+		this.stuck = false;
 		this.copy.forget();
 		this.diskHash = hashBytes(bytes);
 		this.baseline = cloneJson(this.read() ?? null);
-		this.videos.begin(bytes);
-		if (elsewhere) this.videos.check(this.baseline); // otherwise offer() looks for them in the copy first
+		this.videos.begin(bytes, this.baseline);
+		if (elsewhere) this.tellVideos(); // otherwise offer() looks for them in the copy first
 		this.setDirty(false);
 	}
 
 	/** Looks for a working copy of this deck and asks whether to put it back, unless it is only there for videos. Null
 	 *  when there is none or the person said no (then it is removed); otherwise the deck to be mounted and handed to
-	 *  `restored()`. While it waits, the copy is left alone. */
-	async offer(): Promise<Restore | null> {
+	 *  `restored()`. While the question is open the copy is left alone. `leaving`: the editor is to be replaced, so nobody
+	 *  may type into it any more. ⚠ Without that answer the deck in the editor stays the one that was loaded: what is
+	 *  found of its videos goes into the store, never into the deck. */
+	async offer(leaving?: () => void): Promise<Restore | null> {
 		const path = this.d.path();
 		const mine = this.turn;
-		if (path === null) return null;
+		const loaded = this.baseline;
+		if (path === null) return this.release(mine);
 		this.holding = true;
+		let left = false;
 		try {
 			const found = await lastReadable(this.d, this, () => mine === this.turn, (e) => this.setCopyAside(mine, e));
-			if (!found) return this.release(mine);
+			if (!found || mine !== this.turn) return this.release(mine);
 			const { copy, deck } = found;
 			this.copy.known = true;
-			const restore = !copy.saved && (await this.d.ui.askRestore({ savedAt: copy.savedAt, stale: copy.baseHash !== this.diskHash }));
-			const renamed = mine === this.turn && (await this.videos.take(copy, this.baseline, restore ? deck : undefined));
+			if (!copy.saved && (await this.d.ui.askRestore({ savedAt: copy.savedAt, stale: copy.baseHash !== this.diskHash }))) {
+				if (mine !== this.turn) return null;
+				left = true;
+				leaving?.();
+				await this.videos.fetch(copy, deck, loaded);
+				return mine === this.turn ? { deck, baseHash: copy.baseHash } : null;
+			}
 			if (mine !== this.turn) return null;
-			if (restore) return { deck, baseHash: copy.baseHash };
-			if (renamed) return { deck: renamed, baseHash: this.diskHash };
-			if (copy.saved) this.copy.from = this.baseline;
-			await this.clearCopy(false, path);
-			return this.release(mine);
+			await this.videos.adopt(copy, deck, this.baseline);
+			if (mine !== this.turn) return null;
+			if (copy.saved) this.copy.from = loaded;
+			/* From here on the copy can be written again: what it says about videos is known. Finding them can take long. */
+			this.holding = false;
+			this.look();
+			await this.videos.gather();
+			await this.turns.queue(async () => void (mine === this.turn && (await this.settleCopy(path)))); // it may have been edited meanwhile
 		} catch (e) {
 			console.error("[deckjson] cannot look at the working copy", e);
-			return this.release(mine);
+			if (left) await this.setCopyAside(mine, e); // the file is shown again, and must not ask about this one for ever
 		}
+		return this.release(mine);
 	}
 
 	private release(mine: number): null {
 		if (mine !== this.turn) return null;
 		this.holding = false;
-		this.videos.check(this.baseline);
+		this.tellVideos();
+		this.look();
 		return null;
+	}
+
+	/** Nobody knows more about the videos of the file now. */
+	private tellVideos(): void {
+		this.videos.release();
+		this.videos.check(this.baseline);
 	}
 
 	/** The copy cannot be read: moves it out of the way and says where it is. "none": there is nothing to move. "stays":
@@ -138,7 +165,7 @@ export class DeckDoc {
 		if (mine !== this.turn || path === null) return "stays";
 		const kept = await keepAside(this.d.copies, path, this);
 		if (!kept) return "none";
-		if (mine === this.turn) this.blocked = !kept.moved;
+		if (mine === this.turn) this.blocked = this.stuck = !kept.moved;
 		this.d.ui.copyUnreadable(kept);
 		return kept.moved ? "moved" : "stays";
 	}
@@ -154,6 +181,7 @@ export class DeckDoc {
 	restored(r: Restore): void {
 		this.diskHash = r.baseHash;
 		this.holding = false;
+		this.videos.release();
 		this.videos.check(r.deck);
 		this.look();
 	}
@@ -195,7 +223,7 @@ export class DeckDoc {
 		if (edited) this.scheduleCopy();
 		else {
 			this.copyLater.cancel();
-			if (this.copy.known && this.copy.from !== this.baseline) void this.turns.queue(() => this.clearCopy());
+			if (this.copy.unsettled(this.baseline)) void this.turns.queue(() => this.settle());
 		}
 		return this.dirty;
 	}
@@ -220,7 +248,7 @@ export class DeckDoc {
 		}
 		try {
 			const deck = ed.currentDeck();
-			if (sameJson(deck, this.baseline)) return await this.clearCopy();
+			if (sameJson(deck, this.baseline)) return await this.settle();
 			await this.copy.write(first, deck, this.diskHash, this.videos.keep(deck));
 			this.copyFailedShown = false;
 		} catch (e) {
@@ -232,19 +260,16 @@ export class DeckDoc {
 		}
 	}
 
-	/** Removes the working copy, or, while it may be the last place of a video, leaves it there for that alone. */
-	private async clearCopy(leave = this.holding, given: string | null = null): Promise<void> {
+	/** The deck is in the file, or its edits are given up: the working copy goes, or stays for its videos (tab-copy.ts). */
+	private async settle(given = this.d.path()): Promise<void> {
 		const mine = this.turn;
-		if ((this.d.path() ?? given) === null || leave) return;
+		if (given === null || this.holding) return;
+		const slot = !this.blocked ? "own" : this.stuck ? "stuck" : "other";
 		try {
-			const keep = await this.videos.owed(this.baseline);
-			const path = this.d.path() ?? given; // the deck may have been renamed meanwhile (F12)
-			if (path === null || mine !== this.turn) return;
-			if (!keep) await this.copy.clear(path);
-			else if (this.copy.from !== this.baseline && !this.blocked) await this.copy.write(path, this.baseline as object, this.diskHash, keep, true);
-			if (keep) this.setDirty(this.hasChanges()); // a video may have turned up
+			await this.copy.settle(given, () => (mine === this.turn ? { deck: this.baseline, baseHash: this.diskHash, slot } : null));
+			if (this.videos.owes()) this.setDirty(this.hasChanges()); // a video may have turned up
 		} catch (e) {
-			console.error("[deckjson] cannot remove the working copy", e);
+			console.error("[deckjson] cannot bring the working copy up to date with the file", e);
 		}
 	}
 
@@ -272,6 +297,8 @@ export class DeckDoc {
 		this.copyLater.cancel();
 		this.videos.check(deck);
 		const left = this.videos.left(deck);
+		/* Before the file has names without videos, a copy says which ones they are. */
+		if (Array.from(left.values()).some(Boolean) && !this.blocked && !sameJson(deck, this.copy.current)) await this.keepCopy();
 		const written = await writeDeck({ ...this.d, turns: this.turns, knownHash: this.diskHash }, deck);
 		if (typeof written === "string") {
 			this.scheduleCopy();
@@ -279,8 +306,12 @@ export class DeckDoc {
 		}
 		this.diskHash = written.hash;
 		this.baseline = cloneJson(deck);
-		this.videos.wrote(deck, left);
+		this.videos.wrote(left);
 		this.setDirty(false);
+		if (this.videos.owes() && !this.holding) {
+			await this.settle();
+			this.videos.tell(deck, left, this.copy.keptFor(this.baseline));
+		}
 		this.look();
 		return "saved";
 	}
@@ -293,45 +324,9 @@ export class DeckDoc {
 		return now === undefined || !sameJson(now, this.baseline) || this.videos.due(now);
 	}
 
-	/** The vault says the file was modified. What the tab should do: nothing when the file is what the tab last read or
-	 *  wrote (its own save also makes the vault say so); show the file again when there is nothing unsaved; otherwise
-	 *  ask whether to load the file or keep the tab's version. Keeping counts as having seen that version of the file:
-	 *  saving then replaces it without a second question, and the same change is not asked about twice. */
-	async externalChange(): Promise<DiskChange> {
-		const mine = this.turn;
-		if (this.asking) return "ignore";
-		const seen = await this.turns.queue(async () => {
-			if (this.baseline === null || this.holding || mine !== this.turn) return null;
-			let hash: string;
-			try {
-				hash = hashBytes(await this.d.file.read());
-			} catch {
-				return null;
-			}
-			if (hash === this.diskHash) return null;
-			const unfinished = this.d.enterTyped?.() ?? false; // text in a field that was not left is unsaved too
-			return { hash, clean: !unfinished && !this.hasChanges() };
-		});
-		if (!seen || mine !== this.turn) return "ignore";
-		if (seen.clean) return "reload";
-		/* Asked outside the queue: a question nobody answers must not hold up saving or closing the tab. */
-		this.asking = true;
-		let keep: boolean;
-		try {
-			keep = (await this.d.ui.askExternal()) === "keep";
-		} finally {
-			this.asking = false;
-		}
-		if (mine !== this.turn) return "ignore";
-		return this.turns.queue(async () => {
-			if (mine !== this.turn) return "ignore";
-			if (keep) {
-				this.diskHash = seen.hash;
-				return "keep";
-			}
-			await this.clearCopy(this.blocked);
-			return "reload";
-		});
+	/** The vault says the file was modified: what the tab should do (outside-change.ts). */
+	externalChange(): Promise<DiskChange> {
+		return this.outside.look();
 	}
 
 	/** The tab is to be closed or to show another file. True when that may go ahead: nothing is unsaved, or the person
@@ -356,7 +351,7 @@ export class DeckDoc {
 			if (now) this.baseline = cloneJson(now);
 			this.videos.waive();
 			this.setDirty(false);
-			await this.clearCopy(this.blocked);
+			await this.settle();
 		});
 	}
 
@@ -367,18 +362,18 @@ export class DeckDoc {
 	};
 
 	/** Writes the working copy if the editor is not at the saved state, removes it if it is. */
-	private async settleCopy(): Promise<void> {
+	private async settleCopy(path = this.d.path()): Promise<void> {
 		if (this.baseline === null || this.holding) return;
 		const now = this.read();
 		if (!now) return;
 		if (!sameJson(now, this.baseline)) await this.keepCopy();
-		else if (this.copy.known) await this.clearCopy();
+		else if (this.copy.unsettled(this.baseline)) await this.settle(path);
 	}
 
 	/** The app is quitting: brings the working copy up to date now, without waiting for a question, and the tab goes on.
 	 *  Null when there is nothing to write or to wait for, so that quitting is not held up. */
 	flush(): Promise<void> | null {
-		const state = { now: this.baseline === null || this.holding ? null : this.read(), baseline: this.baseline, copied: this.copy.current, onDisk: this.copy.known, blocked: this.blocked };
+		const state = { now: this.baseline === null || this.holding ? null : this.read(), baseline: this.baseline, copied: this.copy.current, onDisk: this.copy.unsettled(this.baseline), blocked: this.blocked };
 		if (!this.turns.busy && !copyBehind(state)) return null;
 		this.copyLater.cancel();
 		return this.turns.unheld(() => this.settleCopy());

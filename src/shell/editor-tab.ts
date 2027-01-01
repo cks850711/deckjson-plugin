@@ -154,7 +154,7 @@ export class EditorTab {
 		this.unmount();
 		try {
 			const bytes = await this.host.readFile();
-			const deck = await deckFromBytes(bytes, {}, this.docs?.media);
+			const deck = await deckFromBytes(bytes, {}, this.docs?.media?.forTab());
 			if (mine !== this.turn || !(await this.mountDeck(deck, mine))) return;
 			if (this.doc) {
 				const second = (this.second ??= this.host.hasTwin?.() ?? false);
@@ -201,10 +201,11 @@ export class EditorTab {
 	}
 
 	/** Asks about an unsaved copy of this deck; when it is to be put back, the editor is mounted again on the copy's
-	 *  deck, on the first page that was changed (F13). */
+	 *  deck, on the first page that was changed (F13). That answer is the only thing that replaces the editor here. */
 	private async offerRestore(mine: number): Promise<void> {
 		const doc = this.doc;
-		const r = await doc?.offer();
+		const r = await doc?.offer(() => void (this.stale(mine) || this.unmount()));
+		if (doc && !r && !this.ed && !this.stale(mine)) return this.open(); // the copy could not be taken up
 		/* Disabling the plugin closes the question, which counts as "restore": the copy stays for the next time. */
 		if (!doc || !r || this.stale(mine)) return;
 		try {

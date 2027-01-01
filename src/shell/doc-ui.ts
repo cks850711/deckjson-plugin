@@ -31,12 +31,13 @@ function tellWindowClosed(kit: ShellKit, name: string, { left, twin, why }: Clos
 }
 
 /** What is told about the videos of a deck (V01). */
-function videoNotices(kit: ShellKit): Pick<DocUi, "videoNotKept" | "videosMissing" | "videosUnread" | "videosDamaged"> {
+function videoNotices(kit: ShellKit): Pick<DocUi, "videoNotKept" | "videosMissing" | "videosUnread" | "videosUnkept" | "videosDamaged"> {
 	const strings = () => dialogStringsFor(kit.lang());
 	return {
 		videoNotKept: (reason) => kit.notice(strings().videoNotKept(reason)),
 		videosMissing: (count, names) => kit.notice(strings().videosMissing(count, names)),
 		videosUnread: (names, saved) => kit.notice(strings().videosUnread(names, saved)),
+		videosUnkept: (names, apart) => kit.notice(strings().videosUnkept(names, apart)),
 		videosDamaged: (names) => kit.notice(strings().videosDamaged(names)),
 	};
 }

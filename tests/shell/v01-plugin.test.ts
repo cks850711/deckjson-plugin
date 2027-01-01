@@ -23,11 +23,11 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-async function load(hurt: (folder: CopyFolder) => void = () => undefined) {
+async function load(hurt: (folder: CopyFolder) => void | Promise<void> = () => undefined) {
 	const folder = new CopyFolder();
 	const copy = { path: PATH, savedAt: Date.now(), baseHash: "h", bytes: asBuffer(await fileOf(deckOf([video("v", V1), text("t")]), {})) };
 	await new FolderCopyStore(folder, DIR).write(copy, undefined, { videos: [{ name: V1, blob: new Blob([A as BlobPart]) }], failed: () => undefined });
-	hurt(folder);
+	await hurt(folder);
 	const made = new Map<string, ArrayBuffer>();
 	const app = {
 		vault: {
@@ -75,6 +75,32 @@ describe("V01 a working copy whose deck is gone", () => {
 		expect(folder.files.has(at)).toBe(true);
 		const markers = [...folder.files].filter(([k]) => k.endsWith(".json")).map(([, v]) => JSON.parse(v as string) as unknown);
 		expect(markers).toMatchObject([{ path: PATH, saved: true, lacks: { [V1]: at.split("/").pop() } }]);
+	});
+
+	it("V01 the new file gets a path another deck's copy is kept for: that copy is not written over, and this one stays", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const other = { path: "Notes/gone (1).deck", savedAt: Date.now() + 1000, baseHash: "other", bytes: asBuffer(await fileOf(deckOf([text("t", "other")]), {})) };
+		const { folder, made } = await load(async (f) => {
+			for (const k of [...f.files.keys()].filter((name) => name.endsWith(".mp4"))) f.files.set(k, asBuffer(A.slice(0, 10)));
+			await new FolderCopyStore(f, DIR).write(other);
+		});
+		made.set(PATH, new ArrayBuffer(0)); // the deck is back while the question is open
+		FakeModal.made[0]?.button(s.leftoverRecover).click();
+		await until(() => made.has(other.path) && FakeNotice.made.length > 0);
+		const store = new FolderCopyStore(folder, DIR);
+		expect(await store.read(other.path)).toMatchObject({ baseHash: "other" });
+		expect(await store.read(PATH)).toMatchObject({ baseHash: "h" });
+	});
+
+	it("V01 a copy that is only there for a video says so, and not that changes would be lost", async () => {
+		const path = "Notes/only.deck";
+		await load(async (f) => {
+			f.files.clear();
+			const copy = { path, savedAt: 1, baseHash: "h", bytes: asBuffer(await fileOf(deckOf([video("v", V1)]), {})), saved: true };
+			await new FolderCopyStore(f, DIR).write(copy, undefined, { videos: [{ name: V1, blob: new Blob([A as BlobPart]) }], failed: () => undefined });
+		});
+		const said = FakeModal.made[0]?.contentEl.textContent ?? "";
+		for (const line of s.leftoverVideosBody(path, new Date(1).toLocaleString("zh-TW"))) expect(said).toContain(line);
 	});
 
 	it("V01 stays when the video cannot be read just now, and that is told", async () => {

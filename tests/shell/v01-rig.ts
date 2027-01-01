@@ -17,6 +17,10 @@ export class Saying extends Say {
 	videosUnread(names: readonly string[], saved: boolean): void {
 		this.unread.push([names, saved]);
 	}
+	unkept: [readonly string[], boolean][] = [];
+	videosUnkept(names: readonly string[], apart: boolean): void {
+		this.unkept.push([names, apart]);
+	}
 	videosDamaged(names: readonly string[]): void {
 		this.damaged.push(names);
 	}
@@ -58,19 +62,24 @@ export class Plugin {
 		return file;
 	}
 
-	/** Opens the deck at `path` in a tab, as EditorTab does, and puts back its working copy if there is one. */
-	async open(path: string) {
+	/** Opens the deck at `path` in a tab, as EditorTab does, and puts back its working copy if there is one. `second`:
+	 *  another tab has the deck. `meanwhile`: what happens in the tab while the copy and its videos are looked for. */
+	async open(path: string, second = false, meanwhile?: (tab: { editor: { deck: Rec }; doc: DeckDoc; file: MemFile; timers: ManualTimers }) => Promise<void>) {
 		const file = this.files.get(path);
 		if (!file) throw new Error(`no ${path}`);
 		const editor = { deck: {} as Rec, currentDeck(): Rec { return structuredClone(this.deck); } };
 		const ui = new Saying();
 		const timers = new ManualTimers();
-		const deps: DocDeps = { editor: () => editor as never, file, copies: this.copies, media: this.media, path: () => path, timers, ui, marker: () => undefined, now: () => this.now };
+		let away = false; // the editor is taken out while the videos of a copy are looked for
+		const deps: DocDeps = { editor: () => (away ? null : (editor as never)), file, copies: this.copies, media: this.media, path: () => path, timers, ui, marker: () => undefined, now: () => this.now };
 		const doc = new DeckDoc(deps);
 		const bytes = await file.read();
-		editor.deck = (await deckFromBytes(bytes, {}, this.media)) as Rec;
-		doc.begin(bytes);
-		const restored = await doc.offer();
+		editor.deck = (await deckFromBytes(bytes, {}, this.media.forTab())) as Rec;
+		doc.begin(bytes, second);
+		const offered = second ? Promise.resolve(null) : doc.offer(() => void (away = true));
+		await meanwhile?.({ editor, doc, file, timers });
+		const restored = await offered;
+		away = false;
 		if (restored) {
 			editor.deck = restored.deck as Rec;
 			doc.restored(restored);

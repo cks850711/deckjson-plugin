@@ -26,6 +26,9 @@ export interface DialogStrings {
 	videosMissing(count: number, names?: readonly string[]): string;
 	/** They are beside the working copy and cannot be read now. `saved`: the deck was saved without them. */
 	videosUnread(names: readonly string[], saved: boolean): string;
+	/** The deck was saved without them, and no copy is there that has a later save put them in. `apart`: there is one the
+	 *  next start asks about. */
+	videosUnkept(names: readonly string[], apart: boolean): string;
 	/** The deck file has them, damaged. */
 	videosDamaged(names: readonly string[]): string;
 	/** The reason given to copyFailed() by a second tab of one deck, which leaves the copy to the first. */
@@ -62,6 +65,8 @@ export interface DialogStrings {
 	leaveDiscard: string;
 	/** Paragraphs of the start-up question about a working copy whose file is gone (`when`: a local date and time). */
 	leftoverMissingBody(path: string, when: string): string[];
+	/** The same for a copy without unsaved changes, kept because videos could not be read when the deck was saved (V01). */
+	leftoverVideosBody(path: string, when: string): string[];
 	/** The same for a copy whose deck has not been opened for a long time. */
 	leftoverStaleBody(path: string, when: string): string[];
 	/** The file is gone and the kept deck is too large to be made into a file that opens. */
@@ -136,6 +141,7 @@ const EN: DialogStrings = {
 	videoNotKept: (why) => `The working copy has your text and pictures, but not the content of a video: ${why}\nSave soon, so that the video is in the deck file.`,
 	videosMissing: (count, names = []) => `The content of ${String(count)} video(s) in this deck was not found${listed(names, ": ", ", ")}. The cover and the file name are still there, and you can edit and save the deck as usual, but the file will not have the video itself.`,
 	videosUnread: (names, saved) => `${saved ? "The deck was saved, but without the content of these videos, which cannot be read right now" : "The content of these videos cannot be read right now"}${listed(names, ": ", ", ")}.\nNothing was deleted: it is still in the plugin's recovery folder. ${saved ? "Save again later" : "Save the deck when they can be read again"}, and the videos are put into the file.`,
+	videosUnkept: (names, apart) => `The deck was saved, but without the content of these videos, which cannot be read right now${listed(names, ": ", ", ")}.\n${apart ? "Nothing was deleted: a copy with them was kept apart. The next time Obsidian starts you are asked about it, and “Save as a new file” gets them back." : "Keeping a copy for them failed too. Leave this deck open and save again later; once it is closed, the videos may be lost."}`,
 	videosDamaged: (names) => `These videos are damaged in the deck file and cannot be read${listed(names, ": ", ", ")}.\nYou can edit the deck as usual, but saving removes their content from the file. To keep the damaged file, make a copy of it first.`,
 	copyInOtherTab: "this deck is also open in another tab, and the working copy belongs to that tab",
 	copyUnreadable:(name) => `The unsaved copy left for “${name}” cannot be read and was skipped.`,
@@ -176,6 +182,12 @@ const EN: DialogStrings = {
 		`“${path}” no longer exists, but unsaved changes to it were kept (${when}).`,
 		"Save them as a new file, or delete the copy?",
 		"“Delete the copy” deletes that copy, and the changes cannot be got back.",
+	],
+	leftoverVideosBody: (path, when) => [
+		`A copy was kept for “${path}” (${when}), and there is no deck file there now.`,
+		"It has no unsaved changes. It was kept because some videos could not be read when the deck was saved, so the file did not get them.",
+		"Save the whole deck with its videos as a new file, or delete the copy?",
+		"“Delete the copy” deletes that copy, and these videos may not be got back.",
 	],
 	leftoverStaleBody: (path, when) => [
 		`“${path}” has unsaved changes that were kept ${when} and the deck has not been opened since.`,
@@ -229,6 +241,7 @@ const ZH: DialogStrings = {
 	videoNotKept: (why) => `工作副本留了文字與圖片，但影片內容沒有備份到：${why}\n請早點存檔，讓影片留在簡報檔裡。`,
 	videosMissing: (count, names = []) => `這份簡報有 ${String(count)} 支影片找不到內容${listed(names, "：", "、")}。封面與檔名還在，簡報可以照常編輯和存檔，但檔案裡不會有影片本身。`,
 	videosUnread: (names, saved) => `${saved ? "簡報已存檔，但這幾支影片現在讀不出來，沒有存進檔案" : "這幾支影片現在讀不出來"}${listed(names, "：", "、")}。\n影片沒有刪除，還留在外掛的 recovery 資料夾。${saved ? "晚點再存一次檔" : "等讀得出來時存檔"}，影片就會補進檔案。`,
+	videosUnkept: (names, apart) => `簡報已存檔，但這幾支影片現在讀不出來，沒有存進檔案${listed(names, "：", "、")}。\n${apart ? "影片沒有刪除，另外留了一份。下次啟動 Obsidian 時會問你怎麼處理，選「另存成新檔」就能取回。" : "替它們留的副本也沒寫成。先不要關掉這份簡報，晚點再存一次檔；關掉之後，影片可能找不回來。"}`,
 	videosDamaged: (names) => `簡報檔裡的這幾支影片壞了，讀不出來${listed(names, "：", "、")}。\n簡報可以照常編輯，但存檔後，這幾支影片會從檔案裡移除。想保留壞掉的檔案，請先複製一份。`,
 	copyInOtherTab: "這份簡報也開在另一個分頁，工作副本歸那個分頁",
 	copyUnreadable:(name) => `「${name}」上次留下的未存副本讀不出來，已略過。`,
@@ -269,6 +282,12 @@ const ZH: DialogStrings = {
 		`「${path}」已經不存在，但留著它沒存檔的改動（留在 ${when}）。`,
 		"要把改動另存成新檔，還是刪掉這份副本？",
 		"選「刪掉副本」會刪掉這份副本，這些改動就找不回來了。",
+	],
+	leftoverVideosBody: (path, when) => [
+		`外掛替「${path}」留了一份副本（留在 ${when}），但那裡現在沒有簡報檔。`,
+		"副本裡沒有未存的改動。留著它，是因為存檔時有影片讀不出來，沒有存進檔案。",
+		"要把整份簡報連同影片另存成新檔，還是刪掉這份副本？",
+		"選「刪掉副本」會刪掉這份副本，這些影片可能就找不回來了。",
 	],
 	leftoverStaleBody: (path, when) => [
 		`「${path}」有沒存檔的改動（留在 ${when}），之後這份簡報一直沒再打開過。`,

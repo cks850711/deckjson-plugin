@@ -50,6 +50,9 @@ export interface DocUi {
 	videosMissing?(count: number, names?: readonly string[]): void;
 	/** The content of these videos is beside the working copy and cannot be read now. `saved`: the deck was saved without it. */
 	videosUnread?(names: readonly string[], saved: boolean): void;
+	/** The deck was saved without these videos, which cannot be read now, and a later save may not put them in: what there
+	 *  is of them is kept apart (the next start asks about it), or that failed too. */
+	videosUnkept?(names: readonly string[], apart: boolean): void;
 	/** The deck file has these videos, and what it has is damaged: saving leaves them out. */
 	videosDamaged?(names: readonly string[]): void;
 	/** This tab holds a change that no working copy keeps: the copy of this deck is another tab's. */

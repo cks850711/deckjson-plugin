@@ -22,6 +22,8 @@ export interface LeftoverInfo {
 	missing: boolean;
 	/** The file is gone and the kept deck is over what opening a file may unpack: a new file made of it would not open. */
 	tooBig?: boolean;
+	/** The copy has nothing unsaved: it is only there for videos the deck file did not get (V01). */
+	videosOnly?: boolean;
 }
 
 export type LeftoverAnswer = "open" | "recover" | "discard" | "later";
@@ -102,7 +104,7 @@ async function one(d: LeftoverDeps, item: LeftoverInfo): Promise<void> {
 		d.ui.unreadable(item.path, d.location?.(item.path));
 		return;
 	}
-	const answer = await d.ui.ask({ ...item, tooBig });
+	const answer = await d.ui.ask({ ...item, tooBig, ...(copy.saved ? { videosOnly: true } : {}) });
 	if (answer === "discard") await clearAsked(d, copy);
 	else if (answer === "open") await d.openDeck(item.path);
 	else if (answer === "recover" && !tooBig) {

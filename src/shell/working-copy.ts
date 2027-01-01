@@ -89,17 +89,20 @@ export class FolderCopyStore implements CopyStore {
 		});
 	}
 
-	write(copy: WorkingCopy, tab?: object, keep?: KeepVideos): Promise<void> {
+	write(copy: WorkingCopy, tab?: object, keep?: KeepVideos, apart = false): Promise<void> {
 		this.claims.meet(tab);
 		return this.turn(async () => {
 			if (!tab) return this.putAll(copy, keep);
 			const before = this.claims.get(tab);
 			const claim = this.claims.as(tab, copy.path);
-			if (!claim.has && (await this.taken(claim.place))) claim.place = await this.freePath(copy.path);
-			await this.putAll({ ...copy, path: claim.place }, keep, before?.has ? before.place : claim.place);
+			/* One that is only there for videos makes room: the next start asks about it, and edits belong to their deck. */
+			if (!apart && !claim.has && (await this.hasSaved(claim.place))) await this.makeRoom(claim.place);
+			if (apart ? claim.place === copy.path : !claim.has && (await this.taken(claim.place))) claim.place = await this.freePath(copy.path);
+			const earlier = before?.has && before.place !== claim.place && !apart ? before.place : null;
+			await this.putAll({ ...copy, path: claim.place }, keep, earlier ?? claim.place);
 			this.claims.set(tab, claim, true);
 			/* What it had under the name before is an earlier state of the same edits. */
-			if (before?.has && before.place !== claim.place) await this.drop(before.place).catch((e: unknown) => console.error("[deckjson] cannot remove an earlier working copy", e));
+			if (earlier !== null) await this.drop(earlier).catch((e: unknown) => console.error("[deckjson] cannot remove an earlier working copy", e));
 		});
 	}
 
@@ -144,6 +147,10 @@ export class FolderCopyStore implements CopyStore {
 			claim.has = claim.fresh = false;
 			return at;
 		});
+	}
+
+	place(tab: object): string | undefined {
+		return this.claims.get(tab)?.place;
 	}
 
 	holds(tab: object): boolean {
@@ -227,6 +234,10 @@ export class FolderCopyStore implements CopyStore {
 	/** Whether `path` has a copy. A deck file alone is what a write that failed left behind, and may be written over. */
 	private async taken(path: string): Promise<boolean> {
 		return (await this.places(path)).some((place) => place.marker !== null || place.foreign);
+	}
+
+	private async hasSaved(path: string): Promise<boolean> {
+		return last(await this.places(path))?.marker.saved === true;
 	}
 
 	/** "name (1).deck" or the next number that has no file, no copy and no tab. The vault is ahead of the store: a path

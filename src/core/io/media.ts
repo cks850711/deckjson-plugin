@@ -12,8 +12,9 @@ import { ASSET_DIR } from "./asset";
 import type { MediaStore } from "./media-store";
 import { readCapped, type Budget } from "./zip-read";
 
-/** `reserve` and `opened` may be missing where nothing is saved afterwards. */
-export type MediaSink = Pick<MediaStore, "put"> & Partial<Pick<MediaStore, "reserve" | "opened">>;
+/** `reserve` and `opened` may be missing where nothing is saved afterwards. `hold` is what a tab has instead of `reserve`:
+ *  a name for every video the file lacks (MediaStore.forTab()). */
+export type MediaSink = Pick<MediaStore, "put"> & Partial<Pick<MediaStore, "reserve" | "opened">> & { hold?(name: string, damaged: boolean): Promise<string> };
 export type MediaSource = Pick<MediaStore, "get">;
 
 /** The video elements that name their content, on the pages and the master. */
@@ -58,10 +59,12 @@ export async function takeMedia(deck: unknown, zip: JSZip, data: object & { byte
 			names.set(name, await to.put(name, bytes));
 			continue;
 		}
-		/* A name is enough to find the video in the store when it can only mean that one. It does not when the file has a
-		   damaged one of its own, or when it is numbered, which says nothing outside this file. */
-		const unsure = entry || mediaNameParts(name)?.numbered;
-		const at = (unsure && (await to.reserve?.(name))) || name;
+		/* In a tab it gets a name of its own before anyone sees the deck: what it stands for can turn out later, and then only
+		   the content is filled in, because the deck must not change under the person's hands. Elsewhere the name is enough to
+		   find the video in the store when it can only mean that one: not when the file has a damaged one of its own, or when
+		   it is numbered, which says nothing outside this file. */
+		const unsure = entry !== null || mediaNameParts(name)?.numbered;
+		const at = (await (to.hold ? to.hold(name, entry !== null) : unsure && to.reserve?.(name))) || name;
 		missing.set(name, at);
 		if (entry) damaged.push(at);
 	}

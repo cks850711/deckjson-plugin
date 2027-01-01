@@ -8,10 +8,10 @@ import type { LeftoverUi } from "./leftovers";
 export function leftoverUi(kit: ShellKit, doc: () => Document): LeftoverUi {
 	const strings = () => dialogStringsFor(kit.lang());
 	return {
-		async ask({ path, savedAt, missing, tooBig }) {
+		async ask({ path, savedAt, missing, tooBig, videosOnly }) {
 			const s = strings();
 			const when = new Date(savedAt).toLocaleString(kit.lang());
-			const gone = () => (tooBig ? s.leftoverTooBigBody(path, when) : s.leftoverMissingBody(path, when));
+			const gone = () => (tooBig ? s.leftoverTooBigBody(path, when) : videosOnly ? s.leftoverVideosBody(path, when) : s.leftoverMissingBody(path, when));
 			const main = missing ? { key: "recover" as const, label: s.leftoverRecover, cta: true } : { key: "open" as const, label: s.leftoverOpen, cta: true };
 			/* Closing the question without choosing, or the plugin unloading, is "later": the copy stays. */
 			const answer = await kit.dialogs.ask<"open" | "recover" | "discard" | "later">({ doc: doc() }, {

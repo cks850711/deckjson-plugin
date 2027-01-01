@@ -9,6 +9,7 @@
  * memory is cheaper than a lost video; Blobs are also what the browser may move to the disk. */
 import { mediaNameParts } from "../model/media-name";
 import { sameBytes } from "./asset";
+import type { MediaSink } from "./media";
 
 async function holds(blob: Blob, bytes: Uint8Array): Promise<boolean> {
 	return blob.size === bytes.length && sameBytes(new Uint8Array(await blob.arrayBuffer()), bytes);
@@ -37,12 +38,17 @@ export class MediaStore {
 	/** Names of videos whose content is not at hand: nobody else's content may come under them. With each, what its
 	 *  content is known by, or "". */
 	private readonly reserved = new Map<string, string>();
+	/** A reserved name -> the one whose content it has, for a video that is known by its name alone. */
+	private readonly stands = new Map<string, string>();
+	/** Such names whose own name was free: the first video that comes under it is theirs. */
+	private readonly open = new Set<string>();
 	private readonly files = new WeakMap<object, FileVideos>();
 	/** One at a time: two decks opened together may bring different videos under one name. */
 	private chain: Promise<unknown> = Promise.resolve();
 
 	get(name: string): Blob | undefined {
-		return this.kept.get(name);
+		const other = this.stands.get(name);
+		return this.kept.get(name) ?? (other === undefined ? undefined : this.get(other));
 	}
 
 	/** The videos of this length, with their names. */
@@ -56,6 +62,7 @@ export class MediaStore {
 		return this.turn(async () => {
 			const at = await this.vacant(name, (there) => holds(there, bytes));
 			if (!this.kept.has(at)) this.set(at, new Blob([bytes as BlobPart], { type: mediaNameParts(at)?.mime ?? "" }));
+			if (this.open.delete(name)) this.stands.set(name, at);
 			return at;
 		});
 	}
@@ -80,12 +87,37 @@ export class MediaStore {
 
 	/** Says what the content of a reserved name is known by, when that turns out later. */
 	expect(reserved: string, content: string): void {
-		if (this.reserved.get(reserved) === "") this.reserved.set(reserved, content);
+		if (this.reserved.get(reserved) !== "") return;
+		this.reserved.set(reserved, content);
+		this.stands.delete(reserved);
+		this.open.delete(reserved);
 	}
 
 	/** The name that is reserved for this content. */
 	awaiting(content: string): string | undefined {
 		return content ? Array.from(this.reserved).find(([, known]) => known === content)?.[0] : undefined;
+	}
+
+	/** Where a deck that is opened in a tab puts its videos. */
+	forTab(): MediaSink {
+		return { put: (name, bytes) => this.put(name, bytes), hold: (name, damaged) => this.nameFor(name, damaged), opened: (data, videos) => this.opened(data, videos) };
+	}
+
+	/** The name a deck gets for a video its file calls `name` and does not have. It is the deck's own from the start, so
+	 *  that it need not change when a working copy says later which video it is (expect()). Until then it is whatever has
+	 *  that name here, now or later; but not when the name cannot mean one video only: a `damaged` video's, or a numbered
+	 *  one, which says nothing outside its file. */
+	private async nameFor(name: string, damaged: boolean): Promise<string> {
+		const at = await this.reserve(name);
+		if (damaged || mediaNameParts(name)?.numbered) return at;
+		if (at === name) this.open.add(at);
+		else this.stands.set(at, name);
+		return at;
+	}
+
+	/** No working copy says anything about the videos a file lacks: the names that were free are free again. */
+	release(file: FileVideos | undefined): void {
+		for (const here of file?.missing.values() ?? []) if (this.open.delete(here)) this.reserved.delete(here);
 	}
 
 	/** What the content a name is reserved for is known by. */
