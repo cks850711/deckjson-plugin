@@ -16,7 +16,7 @@ const WORDS: Readonly<Record<LossCode, string>> = {
 	pointColor: "單一長條或資料點自己的顏色",
 	lineItemColor: "線和資料點各自的顏色",
 	gradient: "漸層填色",
-	colorForm: "半透明的顏色，以及用名稱寫的顏色",
+	colorForm: "半透明的顏色，以及特殊寫法的顏色",
 	palette: "整張圖的配色",
 	barRadius: "長條、扇形的圓角",
 	barWidth: "用像素指定的長條寬度",
