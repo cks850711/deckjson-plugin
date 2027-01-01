@@ -19,6 +19,7 @@ import { dropThumb, newThumbQueue, scheduleThumbs, sizeThumb, stopThumbs, type T
 import { isElement } from "./realm";
 import { attachSorter } from "./sorter";
 import { pickClick, showPicked } from "./sorter-pick";
+import { barTitle, sectionClick } from "./sorter-section";
 import { newSorterState, sorterOpen, thumbWidth, type SorterState } from "./sorter-state";
 
 export { selectedNow } from "./page-keys";
@@ -87,8 +88,7 @@ function sectionBar(ed: EditorInstance, name: string, index: number): HTMLElemen
 	const key = `${String(index)}|${name}`;
 	const known = ed.pagesState.bars.get(key);
 	if (known) return known;
-	const title = ed.t("章節「{0}」從第 {1} 頁開始（匯出為 PowerPoint 章節）", name, index + 1);
-	const bar = h(ed.doc, "div", { cls: "dje-section-bar", role: "section-bar", text: `▸ ${name}`, attrs: { title } });
+	const bar = h(ed.doc, "div", { cls: "dje-section-bar", role: "section-bar", text: `▸ ${name}` });
 	ed.pagesState.bars.set(key, bar);
 	return bar;
 }
@@ -112,6 +112,7 @@ export function drawPages(ed: EditorInstance): void {
 	for (const r of pageRows(ed.deck.pages)) {
 		if (r.kind === "section") {
 			const bar = sectionBar(ed, r.name, r.index);
+			bar.title = barTitle(ed, r.name, r.index);
 			bars.set(`${String(r.index)}|${r.name}`, bar);
 			children.push(bar);
 			continue;
@@ -160,7 +161,7 @@ export function attachPages(ed: EditorInstance): void {
 		const was = ed.pageId;
 		/* The sorter marks a page or picks several, and has no buttons on the pages. */
 		if (sorterOpen(ed)) {
-			if (!ed.pagesState.sorter.dragged && !pickClick(ed, e, page?.id) && page) showPage(ed, page.id);
+			if (!ed.pagesState.sorter.dragged && !sectionClick(ed, e) && !pickClick(ed, e, page?.id) && page) showPage(ed, page.id);
 			return;
 		}
 		if (c.role === "add-page") addNewPage(ed);

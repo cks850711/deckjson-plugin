@@ -23,13 +23,13 @@ export interface GridDrop {
 
 export type ArrowKey = "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown";
 
-const LINE = 4;
+export const LINE = 4;
 /** From a page to the line beside it when there is no page on the other side: half the space between two pages. */
-const BESIDE = 10;
+export const BESIDE = 10;
 /** From the bar of the first section to the line above it. */
-const ABOVE = 6;
+export const ABOVE = 6;
 /** How much of a row has to be seen for a page to land in it. */
-const SEEN = 12;
+export const SEEN = 12;
 
 const middle = (b: Box): number => (b.left + b.right) / 2;
 

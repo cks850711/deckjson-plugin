@@ -2,7 +2,7 @@
  * toolbar with larger thumbnails, so a page looks the same in both and is drawn once. The slide stays where it is
  * underneath, with its zoom and scroll position. A press marks a page, a double-click or Enter opens it, the arrows go
  * from page to page, Escape goes back; dragging changes the order (K95, page-drag.ts and sorter-drag.ts), of several
- * pages too when they are picked (G01, sorter-pick.ts).
+ * pages too when they are picked (G01, sorter-pick.ts), and of a whole section by its bar (G02, sorter-section.ts).
  *
  * The slide, the bar under it and the property panel are covered, and nothing may change a page nobody can see. So
  * the way in puts everything down that was under way there; while it is open nothing is selected, those parts take

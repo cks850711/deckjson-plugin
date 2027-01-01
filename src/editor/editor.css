@@ -503,6 +503,21 @@
   padding: 5px 10px;
   font-size: 13px;
 }
+/* A handle for the whole section (G02). During the drag the list has the pointer, whatever is under it. */
+.deckjson-editor .dje-sorting .dje-section-bar {
+  cursor: grab;
+}
+.deckjson-editor .dje-sorting .dje-section-bar:hover {
+  background: color-mix(in srgb, var(--interactive-accent, var(--dje-accent)) 25%, var(--dje-line));
+}
+.deckjson-editor .dje-sorting .dje-section-bar.dje-dragging {
+  opacity: 0.45;
+}
+.deckjson-editor .dje-sorting .dje-pages.dje-section-held,
+.deckjson-editor .dje-sorting .dje-section-held .dje-section-bar,
+.deckjson-editor .dje-sorting .dje-section-held .dje-page-item {
+  cursor: grabbing;
+}
 .deckjson-editor .dje-sorting .dje-section-bar:first-child {
   margin-top: 0;
 }
@@ -576,6 +591,24 @@
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
   pointer-events: none;
   z-index: 4;
+}
+/* A section (G02): a long name is cut short, the number of its pages is not. */
+.deckjson-editor .dje-drag-count:has(.dje-drag-name) {
+  display: flex;
+}
+.deckjson-editor .dje-drag-name {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.deckjson-editor .dje-drag-pages {
+  flex: none;
+  white-space: pre;
+}
+/* No place for it is in sight. */
+.deckjson-editor .dje-drag-count.dje-nowhere {
+  color: #fff;
+  background: #6b6b6b;
 }
 /* Shape gallery: a panel under the toolbar, scrolling inside itself. */
 /* Inside the area under the toolbar, so it never covers the buttons, however many rows they take. */

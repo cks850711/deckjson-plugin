@@ -59,6 +59,14 @@ export function clearPicked(ed: EditorInstance): boolean {
 	return true;
 }
 
+/** Picks `ids`, the pages of a section, with `keep` besides those that are picked. Shift+click then counts from the
+ *  first of them. */
+export function addPicked(ed: EditorInstance, ids: readonly string[], keep: boolean): void {
+	setPicked(ed, keep ? [...chosen(ed), ...ids] : ids);
+	ed.pagesState.sorter.anchor = ids[0] ?? null;
+	showPicked(ed);
+}
+
 /** A click in the sorter, on page `id` or beside the pages. True when that was all of it: otherwise the page is to be
  *  marked. */
 export function pickClick(ed: EditorInstance, e: MouseEvent, id: string | undefined): boolean {

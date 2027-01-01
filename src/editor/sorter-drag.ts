@@ -5,9 +5,11 @@
  * page) is not offered, nor one in a row that is out of sight (core/model/page-grid.ts). */
 import { gridDrop, type GridPage } from "../core/model/page-grid";
 import { slotAmongOthers } from "../core/model/pages";
+import { sectionDrop } from "../core/model/sections";
 import { h } from "./dom";
 import type { EditorInstance } from "./instance";
 import type { PageDrag } from "./page-drag";
+import { sectionLabel } from "./sorter-section";
 import { DOUBLE_CLICK_MS, sorterOpen } from "./sorter-state";
 
 /** How far the pointer must travel before a press becomes a drag. */
@@ -55,12 +57,12 @@ export function watchGrid(ed: EditorInstance, moved: () => void): ResizeObserver
 	return watch;
 }
 
-/** Says beside the pointer how many pages are dragged, when they are several. Not inside the list: it would make the
+/** Says beside the pointer which section is dragged, or how many pages, when they are several. Not inside the list: it would make the
  *  list longer at its end, and be cut off at its side. */
 function placeCount(ed: EditorInstance, drag: PageDrag): void {
 	const host = ed.layout.pages.parentElement;
-	if (drag.ids.length < 2 || !host) return;
-	const label = (drag.count ??= h(ed.doc, "div", { cls: "dje-drag-count", role: "page-drag-count", text: ed.t("{0} 頁", drag.ids.length) }));
+	if ((drag.ids.length < 2 && !drag.section) || !host) return;
+	const label = (drag.count ??= h(ed.doc, "div", { cls: "dje-drag-count", role: "page-drag-count" }, drag.section ? sectionLabel(ed, drag) : [ed.doc.createTextNode(ed.t("{0} 頁", drag.ids.length))]));
 	if (label.parentElement !== host) host.appendChild(label);
 	const box = host.getBoundingClientRect();
 	const at = (pointer: number, size: number, room: number): number => Math.max(COUNT_EDGE_PX, pointer + COUNT_OFF_PX + size + COUNT_EDGE_PX > room ? Math.min(pointer, room) - COUNT_OFF_PX - size : pointer + COUNT_OFF_PX);
@@ -72,9 +74,10 @@ function placeCount(ed: EditorInstance, drag: PageDrag): void {
 export function aimInGrid(ed: EditorInstance, drag: PageDrag, line: HTMLElement): void {
 	const list = ed.layout.pages;
 	const seen = list.getBoundingClientRect();
-	const at = gridDrop(gridPages(ed), drag.x, drag.y, seen);
+	const at = drag.section ? sectionDrop(gridPages(ed), drag.y, seen) : gridDrop(gridPages(ed), drag.x, drag.y, seen);
 	placeCount(ed, drag);
 	line.hidden = !at;
+	drag.count?.classList.toggle("dje-nowhere", !at);
 	drag.slot = at && slotAmongOthers(ed.deck.pages, drag.ids, at.before);
 	if (!at) return; // no row in sight: the pages stay where they are
 	line.classList.add("dje-drop-in-grid");

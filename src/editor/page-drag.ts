@@ -14,6 +14,7 @@ import { watchPress } from "./press-watch";
 import { isElement } from "./realm";
 import { aimInGrid, farEnough, sorterPressed, watchGrid } from "./sorter-drag";
 import { dragged, keyHeld } from "./sorter-pick";
+import { barPage, dimSection, draggedSection } from "./sorter-section";
 import { sorterOpen } from "./sorter-state";
 import { drop, later, type Timer } from "./timers";
 
@@ -26,6 +27,8 @@ export interface PageDrag {
 	/** The page that was pressed, and once the drag has started all that go with it, in order (G01). */
 	id: string;
 	ids: readonly string[];
+	/** The bar of the section that starts on page `id` was pressed: all its pages go (G02). */
+	section: boolean;
 	pointerId: number;
 	/** Where the pointer was pressed, and where it is now. */
 	x0: number;
@@ -36,7 +39,7 @@ export interface PageDrag {
 	/** Where the row would land: the number of other pages before it. Null: nowhere. */
 	slot: number | null;
 	line: HTMLElement | null;
-	/** How many pages are dragged, beside the pointer; null for one. */
+	/** What is dragged, beside the pointer: a section, or how many pages; null for one page. */
 	count: HTMLElement | null;
 	/** The next step of the list scrolling by itself; null while it stands still. */
 	step: Timer | null;
@@ -126,6 +129,7 @@ function scrollOn(ed: EditorInstance, drag: PageDrag): void {
 /** Shows the rows `ids`, and no others, as being dragged. */
 function dim(ed: EditorInstance, ids: readonly string[]): void {
 	for (const [id, { item }] of ed.pagesState.nodes) item.classList.toggle("dje-dragging", ids.includes(id));
+	dimSection(ed, ids.length ? ed.pagesState.drag : null);
 }
 
 /** Ends the drag in progress without moving anything. */
@@ -154,7 +158,7 @@ function dragMove(ed: EditorInstance, e: PointerEvent): void {
 	if (!drag.started) {
 		if (!farEnough(ed, drag, keyHeld(e))) return;
 		drag.started = true;
-		drag.ids = dragged(ed, drag.id);
+		drag.ids = drag.section ? draggedSection(ed, drag.id) : dragged(ed, drag.id);
 		dim(ed, drag.ids);
 		try {
 			ed.layout.pages.setPointerCapture(e.pointerId);
@@ -198,10 +202,11 @@ export function attachPageDrag(ed: EditorInstance): void {
 		ed.pagesState.sorter.dragged = false;
 		const target = isElement(e.target) ? e.target : null;
 		if (target?.closest(".dje-page-btn")) return;
-		const id = target?.closest<HTMLElement>('[data-role="page-item"]')?.dataset.pageId;
+		const first = barPage(ed, target);
+		const id = first ?? target?.closest<HTMLElement>('[data-role="page-item"]')?.dataset.pageId;
 		if (id === undefined) return;
 		sorterPressed(ed, id, e.timeStamp);
-		ed.pagesState.drag = { id, ids: [id], pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, started: false, slot: null, line: null, count: null, step: null, watch: null };
+		ed.pagesState.drag = { id, ids: [id], section: first !== undefined, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, started: false, slot: null, line: null, count: null, step: null, watch: null };
 	});
 	ed.listen(list, "pointermove", (e) => {
 		dragMove(ed, e);
