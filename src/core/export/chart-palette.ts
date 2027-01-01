@@ -20,6 +20,10 @@ interface Dealt {
 	readonly at: number;
 }
 
+/** The color of a palette for a native chart. Only hex is taken from there: a name or rgb() in a palette is still on the
+ *  list of what is lost, as "palette", unlike one a series sets itself. */
+const dealtHex = (c: unknown, hex: Hex): string | null => (typeof c === "string" && /^\s*#?[0-9a-f]+\s*$/i.test(c) ? hex(c) : null);
+
 /** Gives out the colors of a palette, the same one for the same name. An empty name is none. */
 class Dealer {
 	next = 0;
@@ -68,7 +72,7 @@ export function seriesColors(op: Rec, ss: readonly Rec[], hex: Hex): string[] {
 	const { dealt, before } = dealSeries(op, ss);
 	return ss.map((s, i) => {
 		const given = dealt[i];
-		const auto = hex(given?.color) ?? fallback(given?.at ?? before[i] ?? 0);
+		const auto = dealtHex(given?.color, hex) ?? fallback(given?.at ?? before[i] ?? 0);
 		const line = s.type === "line" ? hex(rec(s.lineStyle).color) : null;
 		const item = hex(rec(s.itemStyle).color);
 		if (!s.areaStyle) return item ?? line ?? auto;
@@ -99,12 +103,12 @@ function dealSlices(op: Rec, s: Rec, data: readonly unknown[]): Slice[] {
 
 /** The color of each slice of a pie. */
 export const sliceColors = (op: Rec, s: Rec, data: readonly unknown[], hex: Hex): string[] =>
-	dealSlices(op, s, data).map(({ own, dealt }, i) => hex(own ? own.color : dealt?.color) ?? fallback(dealt?.at ?? i));
+	dealSlices(op, s, data).map(({ own, dealt }, i) => (own ? hex(own.color) : dealtHex(dealt?.color, hex)) ?? fallback(dealt?.at ?? i));
 
 /** Whether a color of a palette is seen that the native chart cannot have. */
 export function paletteLost(op: Rec, ss: readonly Rec[], hex: Hex): boolean {
 	const [s0] = ss;
-	const lost = (d: Dealt | null | undefined): boolean => !!d && (!hex(d.color) || !!op.colorLayer);
+	const lost = (d: Dealt | null | undefined): boolean => !!d && (!dealtHex(d.color, hex) || !!op.colorLayer);
 	if (s0?.type === "pie") return dealSlices(op, s0, Array.isArray(s0.data) ? (s0.data as unknown[]) : []).some((x) => lost(x.dealt));
 	const { dealt } = dealSeries(op, ss);
 	return ss.some((s, i) => {

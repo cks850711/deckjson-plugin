@@ -10,6 +10,7 @@ import { legendOf } from "./chart-layout";
 import { manyColored, paletteLost } from "./chart-palette";
 import { pieTextLost } from "./chart-pie";
 import { pointLost } from "./chart-points";
+import { titleSide } from "./chart-title";
 import { barsTurned, isPlaced } from "./chart-turned";
 
 export type LossCode =
@@ -128,8 +129,8 @@ function beyondAxis(op: Rec, ss: readonly Rec[]): boolean {
 
 function frame(op: Rec, hex: Hex, lost: Report): void {
 	const title = Array.isArray(op.title) ? {} : rec(op.title);
-	// PowerPoint centers the title; on the canvas it stands at the left unless the option says otherwise
-	if (title.text && !["center", "middle", "50%"].includes(String(title.left))) lost("titlePosition");
+	// PowerPoint centers a title the option gives no place; on the canvas that one stands at the left
+	if (title.text && !["center", "middle", "50%"].includes(String(title.left)) && !titleSide(title)) lost("titlePosition");
 	if (title.subtext) lost("subtitle");
 	const lg = legendOf(op);
 	if (lg.show !== false && lg.orient !== "vertical" && ((given(lg.left) && lg.left !== "center") || given(lg.right)) && !given(lg.top) && !given(lg.bottom)) lost("legendPosition");

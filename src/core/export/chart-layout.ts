@@ -15,6 +15,7 @@ import { axisName, labelRoom, NEAR, takeNames, type AxisName, type AxisSide, typ
 import { pieLabelTexts, sliceLabel, slicePlace } from "./chart-pie";
 import { pieRoom } from "./chart-pie-room";
 import { clamp, INSET_X, INSET_Y, LINE, linesOf, meetsAcross, middle, MOST, px, widthOf, type Box, type Free } from "./chart-text-room";
+import { titleCorner, titleRoomLeft, TITLE_WIDE } from "./chart-title";
 import type { TurnedAxes } from "./chart-turned";
 import type { Opts } from "./runs";
 
@@ -40,6 +41,8 @@ export interface ChartLayout {
 	readonly legend: Place | null;
 	/** Names of the category (or x) and the value axis, in the order of the part. */
 	readonly names: readonly [NamePlace | null, NamePlace | null];
+	/** The corner of the title, when the option puts it at a side. */
+	readonly title?: { readonly x: number; readonly y: number };
 }
 
 /** What the layout reads: the chart element's size and option, and what nativeMap() made of it. */
@@ -83,17 +86,18 @@ export function legendSide(lg: Rec): Side {
 	return top === "bottom" || down || (given(bottom) && !given(top)) ? "b" : "t";
 }
 
-/** The title is placed by PowerPoint: centered at the top, wrapped when it is long. */
-function takeTitle(f: Free, o: Opts): void {
+/** The title is at the top, wrapped when it is long: in the middle, where PowerPoint puts it, or at the side the option
+ *  sets (chart-title.ts). */
+function takeTitle(f: Free, o: Opts, option: unknown): void {
 	if (!o.showTitle) return;
 	const size = px(o.titleFontSize);
 	const s = text(o.title);
-	const most = f.W * 0.8;
+	const most = f.W * TITLE_WIDE;
 	const wide = widthOf(s, size);
 	const lines = Math.max(linesOf(s), Math.ceil(wide / most));
 	const h = Math.min(f.H * MOST.title, Math.max(7, f.H * 0.02) + lines * size * LINE + 2 * INSET_Y);
 	const w = Math.min(f.W, Math.min(wide, most) + 2 * INSET_X);
-	f.top.push({ x: (f.W - w) / 2, y: 0, w, h });
+	f.top.push({ x: titleRoomLeft(option, wide, f.W) ?? (f.W - w) / 2, y: 0, w, h });
 	f.t = h;
 }
 
@@ -244,6 +248,12 @@ function clearOfLabels(p: { x: number; y: number }, n: AxisName, inner: Box, roo
 
 /** Where everything stands in a native chart. */
 export function chartLayout(input: LayoutInput): ChartLayout {
+	const at = input.opts.showTitle ? titleCorner(input.option, px(input.opts.titleFontSize), input.w) : null;
+	const parts = partsOf(input);
+	return at ? { ...parts, title: { x: at.x / input.w, y: at.y / input.h } } : parts;
+}
+
+function partsOf(input: LayoutInput): ChartLayout {
 	const { w: W, h: H, opts, type } = input;
 	const g = input.area ?? gridArea(input);
 	const op = rec(input.option);
@@ -262,7 +272,7 @@ export function chartLayout(input: LayoutInput): ChartLayout {
 		? []
 		: [axisName(f, catAx, 0, flat, sides[0], px(opts.catAxisTitleFontSize)), axisName(f, valAx, 1, !flat, sides[1], px(opts.valAxisTitleFontSize))].filter((n) => n !== null);
 	if (type !== "pie" && !radar && !opts.showLegend && !names.length) return { plot: g, outer: false, legend: null, names: [null, null] };
-	takeTitle(f, opts);
+	takeTitle(f, opts, input.option);
 	const box = takeLegend(f, input);
 	const share = (b: Box): Place => ({ x: b.x / W, y: b.y / H, w: b.w / W, h: b.h / H });
 	const legend = box && share(box);
@@ -299,7 +309,8 @@ const manual = (p: { x: number; y: number; w?: number; h?: number }): string =>
 /** The chart part with the boxes the export library has no option for; the plot area's own it writes itself. */
 export function patchChartLayout(xml: string, layout: ChartLayout): string {
 	let out = layout.outer ? xml.replace(/(<c:layoutTarget val=")inner/, "$1outer") : xml;
-	const lg = layout.legend;
+	const { legend: lg, title } = layout;
+	if (title) out = out.replace(/(<c:chart>\s*<c:title>(?:(?!<\/c:title>)[\s\S])*?)<c:layout\/>/, (_m, head: string) => head + manual(title));
 	if (lg) out = out.replace(/(<c:legend><c:legendPos val="\w+"\/>)/, (head) => head + manual(lg));
 	let i = 0;
 	return out.replace(/<c:(catAx|valAx)>[\s\S]*?<\/c:\1>/g, (ax) => {

@@ -5,6 +5,7 @@
  * language packs. */
 import { seriesList } from "../model/chart";
 import { isNativeXy, looksWritten } from "../model/chart-xy";
+import { solidHex } from "../model/css-color";
 import { axisStep, dataNumber, degrees, fontPoints, lineWidth, PT_PER_PX, settingNumber, TEXT_PT, TITLE_PT } from "../model/option-number";
 import { isObj, own, str, type Rec } from "../model/util";
 import { valueAxisExtras, type AxisExtras, type ChartExtras } from "./chart-axes";
@@ -25,6 +26,7 @@ import { areaLine, linePoints } from "./chart-points";
 import { scatterRows } from "./chart-scatter";
 import { scatterLooks } from "./chart-scatter-look";
 import { canvasStep, type AxisEnds, type Plotted } from "./chart-steps";
+import { titleSide } from "./chart-title";
 import { barsTurned, lineMoved, orientation, turnedAxes, type TurnedAxes } from "./chart-turned";
 import { blanksAs, isBlank } from "./chart-values";
 import type { LineSeriesStyle } from "./chart-xml";
@@ -58,13 +60,8 @@ const USUAL_SIZE: ChartSize = { w: 480, h: 320 };
 
 const rec = (v: unknown): Rec => (isObj(v) ? v : {});
 
-/** ECharts accepts "#f00"; srgbClr takes six digits only. */
-export function nvHex(c: unknown): string | null {
-	if (typeof c !== "string") return null;
-	const h = c.replace("#", "").trim().toUpperCase();
-	if (/^[0-9A-F]{3}$/.test(h)) return `${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}`;
-	return /^[0-9A-F]{6}$/.test(h) ? h : null;
-}
+/** srgbClr takes six digits only; the canvas takes any form of a CSS color. */
+export const nvHex = (c: unknown): string | null => (typeof c === "string" ? solidHex(c) : null);
 
 const nvNum = (v: unknown): unknown => (isObj(v) ? (Array.isArray(v) ? (v as unknown[])[1] : v.value) : v);
 /** A value of the chart: null where the canvas draws nothing. */
@@ -104,7 +101,7 @@ function titleOpts(op: Rec): Opts {
 	return {
 		showTitle: true,
 		title: str(ti.text),
-		titleAlign: own(TITLE_ALIGN, ti.left) || "center",
+		titleAlign: own(TITLE_ALIGN, ti.left) || (titleSide(ti) ? "left" : "center"),
 		...(nvHex(ts.color) ? { titleColor: nvHex(ts.color) } : {}),
 		titleFontSize: fontPoints(ts.fontSize) ?? TITLE_PT,
 	};
