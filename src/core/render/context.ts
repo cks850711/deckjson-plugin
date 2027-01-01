@@ -2,7 +2,7 @@
  * through here: the document and window of the host (never the page-wide globals), the id
  * namespace, the labels for the UI language, the clock, the equation renderer, and the lists of
  * work that must finish before the slide counts as drawn. */
-import type { Deck } from "../model/types";
+import type { Deck, Link } from "../model/types";
 import type { RenderLabels } from "./labels";
 
 export const SVG_NS = "http://www.w3.org/2000/svg";
@@ -54,6 +54,8 @@ export interface RenderContext {
 	readonly problems: RenderProblem[];
 	/** Chart instances created by this call; disposed when the host is drawn again. */
 	readonly charts: { dispose(): void }[];
+	/** Told of every node that carries a link (RenderOptions.onLink). */
+	readonly onLink?: ((node: HTMLElement, link: Link) => void) | undefined;
 	/** Returns a new id, unique in the document, for an SVG definition (gradient, marker). */
 	readonly defId: (kind: string) => string;
 }

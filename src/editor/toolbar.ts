@@ -10,6 +10,7 @@ import { toggleLayers } from "./layers";
 import { openHelp } from "./help/panel";
 import { openJsonView } from "./json-view";
 import { openSnapshot } from "./snapshot";
+import { holdTyped, present } from "./present";
 import { openVideo } from "./video";
 import type { EditorInstance } from "./instance";
 
@@ -26,11 +27,16 @@ export function buildToolbar(ed: EditorInstance): void {
 		["layers-toggle", "圖層", () => toggleLayers(ed)],
 		["json-open", "JSON", () => openJsonView(ed)],
 		["snap-open", "快照", () => openSnapshot(ed), "快照匯出 PNG／JPG"],
+		["present-open", "放映", () => void present(ed), "放映：從這一頁開始全螢幕放映。方向鍵、空白鍵或點一下換頁，Esc 離開"],
 		["help-open", "說明", () => openHelp(ed), "使用說明"],
 	];
 	for (const [role, label, run, tip] of buttons) {
 		const text = ed.t(label);
 		const b = h(ed.doc, "button", { cls: "dje-tb", role, text, attrs: { title: tip ? ed.t(tip) : text, type: "button" } });
+		if (role === "present-open") {
+			b.prepend(h(ed.doc, "span", { cls: "dje-sign dje-present-sign", text: "\u25B6\uFE0E", attrs: { "aria-hidden": "true" } }));
+			holdTyped(ed, b);
+		}
 		ed.listen(b, "click", run);
 		ed.layout.toolbar.appendChild(b);
 	}

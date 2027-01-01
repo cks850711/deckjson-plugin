@@ -41,7 +41,10 @@ export function runSpan(ctx: RenderContext, r: Run, defSizePt: number): HTMLSpan
 	const sp = el(ctx, "span");
 	sp.textContent = str(r.text);
 	styleRun(sp, r, defSizePt);
-	if (r.link) sp.title = ctx.labels.hyperlink(linkLabel(ctx, r.link));
+	if (r.link) {
+		sp.title = ctx.labels.hyperlink(linkLabel(ctx, r.link));
+		ctx.onLink?.(sp, r.link);
+	}
 	return sp;
 }
 

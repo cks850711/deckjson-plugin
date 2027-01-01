@@ -15,6 +15,7 @@ import { releaseStyles } from "./release-styles";
 import { SettingsStore } from "./settings";
 import { createSettingsTabClass } from "./settings-tab";
 import { saveVaultOf } from "./vault-port";
+import { keyHolder, registerPresentCommand } from "./present-host";
 import { FolderCopyStore } from "./working-copy";
 
 const DECK_EXT = "deck";
@@ -38,7 +39,13 @@ export default class DeckJsonPlugin extends Plugin {
 		});
 		const SettingsTab = createSettingsTabClass({ PluginSettingTab, Setting, AbstractInputSuggest, getLanguage });
 		this.addSettingTab(new SettingsTab(this.app, this, settings));
-		const kit = createKit({ Modal, Notice, app: this.app, getLanguage, vault: saveVaultOf(this.app), draggedImage: draggedImages(this.app, () => Platform.isMacOS), mainDoc: () => this.app.workspace.rootSplit.doc });
+		const kit = createKit({
+			Modal, Notice, app: this.app, getLanguage, vault: saveVaultOf(this.app),
+			draggedImage: draggedImages(this.app, () => Platform.isMacOS),
+			mainDoc: () => this.app.workspace.rootSplit.doc,
+			holdKeys: keyHolder(this.app, Scope),
+			openLink: (url) => void window.open(url),
+		});
 		this.register(() => kit.dispose());
 		/* Unsaved edits are kept in the plugin's own folder, next to data.json (W05). */
 		const recoveryDir = `${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/recovery`;
@@ -56,6 +63,7 @@ export default class DeckJsonPlugin extends Plugin {
 		this.app.workspace.onLayoutReady(() => tabs.sweep());
 		registerDeckView(this, { FileView, Scope, getLanguage, settings, kit, docs: { copies, timers }, tabs, claimsExtension: true });
 		registerExportCommand(this, { FileView, kit }, VIEW_TYPE_DECK);
+		registerPresentCommand(this, { FileView, kit }, VIEW_TYPE_DECK);
 		registerNewDeck(this, { kit, settings, win: window });
 		startLeftovers(this, kit, recoveryDir, copies);
 		claimDeckFiles(this, {

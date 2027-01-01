@@ -1,6 +1,6 @@
 /* The services the editor is mounted with (W04; `saveGrid` and `rememberProfile` were connected in W03).
  * The editor never touches Obsidian, a file or a dialog itself: what only the shell can do is asked
- * through these nine. They are made once per deck tab and read the tab's window and file when they
+ * through these eleven. They are made once per deck tab and read the tab's window and file when they
  * are called, not when the tab was opened, because a tab can be moved into a pop-out window and can
  * show another file later.
  *
@@ -11,6 +11,7 @@
  *    file went, or why not, and does not throw: the editor does not catch it in every place that calls it.
  *  - draggedImage: a picture dragged from the file list (dragged-image.ts, K90).
  *  - inPopout: whether the tab is in a pop-out window now (T13).
+ *  - holdKeys, openLink: for the slide show (present-host.ts, P01).
  *
  * `dispose()` is for when the tab goes away or shows another file: what is still waiting (a dialog, an
  * open file window) is answered as cancelled. */
@@ -27,6 +28,8 @@ export interface TabContext {
 	doc(): Document;
 	/** The vault path of the deck the tab shows; null when it shows none. */
 	deckPath(): string | null;
+	/** Called before the editor asks something: a slide show would cover the question. */
+	asking?(): void;
 }
 
 export function reasonOf(problem: SaveProblemInfo, lang: string, configDir: string): string {
@@ -40,13 +43,16 @@ export function reasonOf(problem: SaveProblemInfo, lang: string, configDir: stri
 
 function shellServices(kit: ShellKit, store: SettingsStore | undefined, ctx: TabContext, signal: () => AbortSignal): EditorServices {
 	const where = () => ({ doc: ctx.doc(), signal: signal() });
-	const { draggedImage, mainDoc } = kit;
+	const asked = () => (ctx.asking?.(), where());
+	const { draggedImage, mainDoc, holdKeys, openLink } = kit;
 	return {
 		...(draggedImage ? { draggedImage: (e: DragEvent) => draggedImage(e, ctx.doc()) } : {}),
 		...(mainDoc ? { inPopout: () => ctx.doc() !== mainDoc() } : {}),
+		...(holdKeys ? { holdKeys } : {}),
+		...(openLink ? { openLink } : {}),
 		notify: (message) => kit.notice(message),
-		confirm: (message) => kit.dialogs.confirm(where(), message),
-		prompt: (message, def) => kit.dialogs.prompt(where(), message, def),
+		confirm: (message) => kit.dialogs.confirm(asked(), message),
+		prompt: (message, def) => kit.dialogs.prompt(asked(), message, def),
 		pickFile: (accept) => pickFile(where(), accept, (file) => kit.notice(dialogStringsFor(kit.lang()).notAccepted(file.name, accept))),
 		async saveFile(name, blob) {
 			const s = dialogStringsFor(kit.lang());

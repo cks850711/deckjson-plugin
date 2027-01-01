@@ -69,6 +69,8 @@ export interface DialogStrings {
 	copyKeptOnRename(path: string, at: string): string;
 	/** Name of the command and the header button that export the deck as a PowerPoint file (F07). */
 	exportCommand: string;
+	/** Name of the command that starts the slide show (P01). */
+	presentCommand: string;
 	/** Name of the command and the folder menu item that make a new deck (F10). */
 	newDeckCommand: string;
 	newDeckFailed(why: string): string;
@@ -176,6 +178,7 @@ const EN: DialogStrings = {
 	leftoverUnreadable: (path, at) => `The unsaved copy kept for “${path}” cannot be read and was skipped.${at ? ` It was not deleted: “${at}”.` : ""}`,
 	copyKeptOnRename: (path, at) => `An unsaved copy kept under the name “${path}” is damaged and was set aside while renaming. It was not deleted: “${at}”.`,
 	exportCommand: "Export to PowerPoint",
+	presentCommand: "Start slide show",
 	newDeckCommand: "New deck",
 	newDeckFailed: (why) => `Could not make a new deck: ${why}`,
 	newDeckNotOpened: (path, why) => `Made “${path}”, but could not open it: ${why}`,
@@ -264,6 +267,7 @@ const ZH: DialogStrings = {
 	leftoverUnreadable: (path, at) => `「${path}」留下的未存副本讀不出來，已略過。${at ? `副本沒有刪除：「${at}」。` : ""}`,
 	copyKeptOnRename: (path, at) => `以「${path}」這個名稱留下的一份未存副本已損壞，改名時移到別處保留。副本沒有刪除：「${at}」。`,
 	exportCommand: "匯出為 PowerPoint",
+	presentCommand: "放映",
 	newDeckCommand: "新增簡報",
 	newDeckFailed: (why) => `無法新增簡報：${why}`,
 	newDeckNotOpened: (path, why) => `已新增「${path}」，但打不開：${why}`,

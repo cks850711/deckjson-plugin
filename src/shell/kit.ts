@@ -4,6 +4,7 @@
 import type { App, Modal, Notice } from "obsidian";
 import { Dialogs } from "./dialogs";
 import type { AskDragged } from "./dragged-image";
+import type { HoldKeys } from "./present-host";
 import type { SaveVault } from "./save-file";
 
 export interface KitApi {
@@ -14,6 +15,8 @@ export interface KitApi {
 	readonly vault: SaveVault;
 	readonly draggedImage?: AskDragged;
 	readonly mainDoc?: () => Document;
+	readonly holdKeys?: HoldKeys;
+	readonly openLink?: (url: string) => void;
 }
 
 export interface ShellKit {
@@ -29,6 +32,9 @@ export interface ShellKit {
 	readonly draggedImage?: AskDragged | undefined;
 	/** The document of the main window (T13). */
 	readonly mainDoc?: (() => Document) | undefined;
+	/** What the slide show needs (P01): every key while it is on, and the way out for a web address. */
+	readonly holdKeys?: HoldKeys | undefined;
+	readonly openLink?: ((url: string) => void) | undefined;
 	/** The plugin is unloading: open dialogs are closed. */
 	dispose(): void;
 	/** True from then on: what a closed dialog's answer would go on to do is not done. */
@@ -63,6 +69,8 @@ export function createKit(api: KitApi): ShellKit {
 		vault: api.vault,
 		draggedImage: api.draggedImage,
 		mainDoc: api.mainDoc,
+		holdKeys: api.holdKeys,
+		openLink: api.openLink,
 		dispose: () => {
 			disposed = true;
 			dialogs.closeAll();

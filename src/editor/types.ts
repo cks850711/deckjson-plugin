@@ -27,6 +27,12 @@ export interface EditorServices {
 	/** Hands a file the editor made (a snapshot picture, a zip of them, K40) to the shell, which decides where
 	 *  it goes (Obsidian writes it into the vault). The editor never starts a browser download itself. */
 	saveFile?(name: string, data: Blob): Promise<void> | void;
+	/** Hands every key of the program to `use` before the program's own shortcuts see it, until the function that is
+	 *  returned is called (the slide show, P01). `use` says whether the key was used. Without it the show gets the keys
+	 *  that reach its own element. */
+	holdKeys?(use: (e: KeyboardEvent) => boolean): () => void;
+	/** Opens a web, mail or telephone address that was pressed in the slide show (P01) outside the editor. */
+	openLink?(url: string): void;
 	/** Writes the deck into its file, as the save shortcut does (K47). With it the toolbar has a save button,
 	 *  greyed until setUnsaved() says there is something to save. */
 	save?(): void;

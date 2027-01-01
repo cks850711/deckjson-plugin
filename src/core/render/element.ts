@@ -71,6 +71,9 @@ export function renderEl(ctx: RenderContext, e: DeckElement, layer: "el" | "mel"
 	if (e.shadow) box.style.filter = shadowCss(e.shadow);
 	if (e.locked) box.classList.add("locked");
 	content(ctx, box, e);
-	if (e.link) box.title = (box.title ? `${box.title}\n` : "") + ctx.labels.hyperlink(linkLabel(ctx, e.link)) + (e.link.tooltip ? ctx.labels.tooltip(e.link.tooltip) : "");
+	if (e.link) {
+		box.title = (box.title ? `${box.title}\n` : "") + ctx.labels.hyperlink(linkLabel(ctx, e.link)) + (e.link.tooltip ? ctx.labels.tooltip(e.link.tooltip) : "");
+		ctx.onLink?.(box, e.link);
+	}
 	return box;
 }

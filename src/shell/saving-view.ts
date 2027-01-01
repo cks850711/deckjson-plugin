@@ -2,6 +2,7 @@
  * title mark for unsaved edits, and what the tab's DeckDoc needs from the vault (the file, the working copies, the
  * dialogs, the timers). Without `api.docs` and `api.kit` it registers nothing and the tab only reads. */
 import type { FileView, TFile } from "obsidian";
+import { endPresent } from "../editor/index";
 import type { Timers } from "./deck-doc";
 import { docUi } from "./doc-ui";
 import { addExportButton, runExport } from "./export-run";
@@ -33,6 +34,7 @@ interface DocsView {
 	file(): TFile | null;
 	doc(): Document;
 	mark(dirty: boolean): void;
+	endShow(): void;
 }
 
 function docsOf(api: SavingApi, view: DocsView, signal: () => AbortSignal): TabDocs | undefined {
@@ -48,7 +50,10 @@ function docsOf(api: SavingApi, view: DocsView, signal: () => AbortSignal): TabD
 		file: { read: () => view.app.vault.readBinary(fileOrThrow()), write: (bytes) => view.app.vault.modifyBinary(fileOrThrow(), bytes) },
 		copies: docs.copies,
 		timers: docs.timers,
-		ui: docUi(kit, path, () => ({ doc: view.doc(), signal: signal() })),
+		ui: docUi(kit, path, () => {
+			view.endShow(); // it would cover the question
+			return { doc: view.doc(), signal: signal() };
+		}),
 		path,
 		marker: (dirty) => view.mark(dirty),
 	};
@@ -93,7 +98,11 @@ export function savingView(api: SavingApi, viewType: string) {
 
 		/** What the tab needs to save and keep working copies; `signal` ends the tab's questions when it goes away. */
 		protected docsFor(signal: () => AbortSignal): TabDocs | undefined {
-			return docsOf(api, { app: this.app, file: () => this.file, doc: () => this.contentEl.ownerDocument, mark: (dirty) => this.mark(dirty) }, signal);
+			return docsOf(api, { app: this.app, file: () => this.file, doc: () => this.contentEl.ownerDocument, mark: (dirty) => this.mark(dirty), endShow: () => this.endShow() }, signal);
+		}
+
+		protected endShow(): void {
+			if (this.tab?.editor) endPresent(this.tab.editor);
 		}
 
 		private mark(dirty: boolean): void {
