@@ -33,7 +33,7 @@ Draft of the next version.
 - A file dragged from Obsidian's file list onto text being edited no longer puts its `obsidian://` address into the text. A picture is inserted, and what you typed is kept.
 - While you edit text, a picture dragged from Finder, or from the file list to a deck in its own window, can be dropped beside the text box. It goes in, and what you typed is kept. Before, nothing happened.
 - Right after you drag the opacity, scale or yellow-handle slider in the right panel, Cmd/Ctrl+Z undoes it. Before, you had to click somewhere else first.
-- A list of web addresses that pretends to be a video file (an HLS playlist named `.mp4`, for example) is no longer opened when you insert it or re-grab its cover, so no other website is contacted. It gets a drawn cover, like any video that can't be decoded.
+- A file that looks like a video but only says where on the web to find one (an HLS playlist named `.mp4`, or a QuickTime reference movie) is no longer opened when you insert it or re-grab its cover, so no other website is contacted. It gets a drawn cover, like any video that can't be decoded.
 
 ---
 
@@ -72,4 +72,4 @@ Draft of the next version.
 - 從 Obsidian 的檔案列表把檔案拖到正在編輯的文字上，文字裡不會再多出 `obsidian://` 網址。圖片會照常插入，打到一半的字會留著。
 - 改字時從 Finder 拖圖片過來，或從檔案列表拖到獨立視窗，放在文字框外面也會插入，打到一半的字會留著。以前放了沒有反應。
 - 在右欄拖完不透明、縮放或黃點的滑桿，馬上按 Cmd/Ctrl+Z 就能復原，不必先點別的地方。
-- 假裝成影片的播放清單檔（例如副檔名寫成 `.mp4` 的 HLS 清單），插入或重抓封面時不再被打開，所以不會連到別的網站。它和解不開的影片一樣，用畫出來的封面。
+- 看起來是影片、裡面其實只寫著影片在哪個網址的檔（例如副檔名寫成 `.mp4` 的 HLS 清單、QuickTime 的參照影片），插入或重抓封面時不再被打開，所以不會連到別的網站。它和解不開的影片一樣，用畫出來的封面。
