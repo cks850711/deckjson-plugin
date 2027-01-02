@@ -31,7 +31,8 @@ A deck has one tab only: opening it again goes to the tab it is already in.
   pictures (with cropping), charts, equations (LaTeX), and video placeholders.
 - **Layout:** drag, resize and rotate with snapping, align and distribute, group, layer panel,
   format painter, colour swatches, view zoom and grid.
-- **Slides:** page panel with background, transitions (fade, push, wipe, morph), sections, a
+- **Slides:** a slide sorter to see and reorder all slides at once (also several together, or a whole
+  section), page panel with background, transitions (fade, push, wipe, morph), sections, a
   master slide you can edit, a template library, merging other decks, and a JSON panel for the
   current slide.
 - **Help:** the editor has its own help panel (English or Chinese, following Obsidian's language)
@@ -53,6 +54,14 @@ The editor's toolbar starts with Undo, Redo and Save buttons that do the same as
 
 In any other tab, and while an Obsidian dialog, menu or the command palette is open, Obsidian's own
 keys behave exactly as they do without the plugin.
+
+### Slide show
+
+The **Slide show** button on the editor's toolbar, or the command **Start slide show**, shows the slides full
+screen, starting with the current one. The arrow keys, Space or a click change the slide; Esc goes back to the
+editor. Slides hidden in the slide show are skipped. Transitions play, with morph as a fade. Videos show only
+their cover. A click on a link goes to its slide or opens its web, email or phone address; links to files and
+to other programs are not opened, and a line on the screen says why.
 
 ### Slides in notes
 
@@ -117,15 +126,16 @@ A `.deck` file from someone else is treated as data, never as code:
 - **Links** in slides are kept as written, the way PowerPoint keeps them (web addresses, `mailto`,
   `tel`, jumps to another slide, paths to files, any other protocol), with one exception: addresses
   starting with `javascript:`, `vbscript:` or `data:` are removed when a deck is opened or pasted,
-  refused in the link field, and so they are also missing from an exported file. The plugin never
-  opens a link itself.
+  refused in the link field, and so they are also missing from an exported file. The plugin
+  opens a link only when you click it in the slide show, and then only a web, email or phone address.
 - Pictures, chart images and map definitions in a deck are never loaded from the network.
 - A deck that unpacks to more than 64 MiB of JSON or 256 MiB in total is refused.
 
 ## Disclosures
 
 - **Network use:** none. The plugin does not contact any server and has no telemetry, accounts,
-  payment or ads. A link on a slide is never fetched by the plugin.
+  payment or ads. A link on a slide is never fetched by the plugin; clicking a web link
+  in the slide show opens it in your browser.
 - **Files outside the vault:** only the ones you choose. Commands such as inserting a picture or
   importing a map open the system's file window, and the plugin reads that one file. It never
   looks at other places.
@@ -232,7 +242,7 @@ GPL-3.0-or-later. See [LICENSE](LICENSE).
 - **物件：** 文字框（含格式）、圖形（含可編輯路徑與鋼筆）、表格（從 Excel、PowerPoint、Word 或網頁
   貼上仍是可編輯的表格）、圖片（可裁切）、圖表、方程式（LaTeX）、影片佔位。
 - **版面：** 吸附對齊的拖曳、縮放、旋轉，對齊與均分、群組、圖層面板、格式刷、色票、檢視縮放與格線。
-- **頁面：** 頁面面板（背景、轉場：淡出、推入、擦去、Morph）、章節、可編輯的母版、範本庫、合併其他簡報、
+- **頁面：** 光桌（一次看全部頁面並改順序，也能一起搬好幾頁或整章）、頁面面板（背景、轉場：淡出、推入、擦去、Morph）、章節、可編輯的母版、範本庫、合併其他簡報、
   本頁 JSON 面板。
 - **說明：** 編輯器自帶說明面板，中英文各一套，依 Obsidian 的語言顯示。
 
@@ -241,6 +251,12 @@ Mod+Z／Mod+Shift+Z 復原與重做、Delete 或 Backspace 刪除、Mod+D 複製
 10 px）、Esc 取消選取或結束改字、Enter 結束裁切。其他分頁、或 Obsidian 的對話框、選單、指令面板開著時，
 Obsidian 的按鍵照常。
 編輯器工具列最左邊的復原、重做、存檔按鈕和這些按鍵做同一件事。
+
+### 放映
+
+按編輯器工具列的「放映」，或執行指令「放映」，從目前這一頁開始全螢幕放映。方向鍵、空白鍵或點一下換頁，Esc 回到
+編輯器。設成不放映的頁會跳過；轉場會播放，Morph 用淡出代替；影片只顯示封面。點連結會跳到那一頁，或打開網頁、
+電子郵件、電話的位址；連到檔案或其他程式的連結不會打開，畫面上會說明原因。
 
 ### 筆記裡的投影片
 
@@ -289,13 +305,13 @@ Obsidian 的按鍵照常。
 - 簡報裡的內容不會被執行；文字當文字畫，內嵌的 HTML 與圖表選項會先清理。
 - **超連結**照 PowerPoint 的做法原樣保留（網址、`mailto`、`tel`、跳頁、檔案路徑、其他協定），只有一種例外：
   以 `javascript:`、`vbscript:`、`data:` 開頭的位址會在打開或貼上時移除、在連結欄打入時被拒絕，所以匯出的
-  檔案裡也不會有。外掛自己不會打開任何連結。
+  檔案裡也不會有。外掛只有在放映時你點了連結才會打開它，而且只限網頁、電子郵件、電話。
 - 簡報裡的圖片、圖表圖片與地圖定義不會從網路載入。
 - 解壓後 `deck.json` 超過 64 MiB、或整份超過 256 MiB 的簡報會被拒絕。
 
 ## 揭露
 
-- **網路：** 完全不連網，沒有遙測、帳號、付費或廣告。投影片上的連結外掛不會自己去抓。
+- **網路：** 完全不連網，沒有遙測、帳號、付費或廣告。投影片上的連結外掛不會自己去抓；放映時點網頁連結，會用你的瀏覽器打開。
 - **vault 以外的檔案：** 只有你自己選的。插入圖片、匯入地圖等會開系統的選檔視窗，外掛只讀那一個檔，不會
   去看其他地方。
 - **會寫的檔：** 你新增或存檔的 `.deck`、匯出的 `.pptx` 與快照（在 vault 內、上面設定的資料夾），以及外掛資料夾
