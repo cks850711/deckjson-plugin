@@ -19,6 +19,10 @@ const SEARCHED = 64 * 1024 * 1024;
 /** A file in pieces of one second has two boxes for each, so this is well over an hour of them. */
 const BOXES = 10_000;
 
+/** A track has one or two entries in its list of files. Lists that lie in each other are read again and again, so without
+ *  an end to it a small file could keep the program busy for hours. */
+const ENTRIES = 10_000;
+
 /** Read at once, so that a row of small boxes does not take one read each. */
 const WINDOW = 4096;
 
@@ -51,11 +55,13 @@ function boxReader(blob: Blob): (at: number) => Promise<Box> {
 }
 
 /** Whether the list of files at `at` (the content of a `dref`, up to `end`) names any but the file it stands in: the last
- *  bit of an entry says "this one". A list that cannot be read counts as one that does. */
-function namesFile(b: Uint8Array, at: number, end: number): boolean {
+ *  bit of an entry says "this one". A list that cannot be read counts as one that does, and so does one that goes on when
+ *  the entries that are `left` for all lists of the file are used up. */
+function namesFile(b: Uint8Array, at: number, end: number, left: { entries: number }): boolean {
 	const count = u32(b, at + 4);
 	let p = at + 8;
 	for (let n = 0; n < count || p + 12 <= end; n++) {
+		if (left.entries-- <= 0) return true;
 		const size = u32(b, p);
 		if (size < 12 || p + size > end || !((b[p + 11] ?? 0) & 1)) return true;
 		p += size;
@@ -66,6 +72,7 @@ function namesFile(b: Uint8Array, at: number, end: number): boolean {
 /** Whether `b` has, at any depth, a box that sends the player elsewhere. Four bytes that only look like its name (in a
  *  table of numbers, say) are told apart by the size before them. */
 function sendsElsewhere(b: Uint8Array): boolean {
+	const left = { entries: ENTRIES };
 	for (let i = 4; i + 4 <= b.length; i++) {
 		/* r, c or d, after a size that is not above SEARCHED. */
 		if ((b[i] !== 0x72 && b[i] !== 0x63 && b[i] !== 0x64) || (b[i - 4] ?? 0) >= 4) continue;
@@ -74,7 +81,7 @@ function sendsElsewhere(b: Uint8Array): boolean {
 		if (name !== "dref") continue;
 		const long = u32(b, i - 4) === 1;
 		const size = u32(b, long ? i + 8 : i - 4);
-		if (namesFile(b, long ? i + 12 : i + 4, size ? Math.min(i - 4 + size, b.length) : b.length)) return true;
+		if (namesFile(b, long ? i + 12 : i + 4, size ? Math.min(i - 4 + size, b.length) : b.length, left)) return true;
 	}
 	return false;
 }
