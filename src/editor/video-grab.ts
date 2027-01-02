@@ -7,6 +7,7 @@
  * put on the page; only the one frame goes into the deck, the file itself is not read into memory.
  * What counts as a good frame, and where it is taken, are the rules in core/model/video.ts. */
 import { coverSize, GRAB_MAX_W, GRAB_QUALITY, GRAB_TIMEOUT_MS, grabSize, grabTime, hasLitPixels, videoMeta } from "../core/model/video";
+import { checkVideo, setVideo } from "../core/io/play-video";
 import type { VideoSource } from "../core/model/types";
 import type { EditorInstance } from "./instance";
 
@@ -46,23 +47,28 @@ export function drawFallbackCover(ed: EditorInstance, w: number, h: number, labe
 }
 
 /** The record of `file` and a frame of it. Null when the browser cannot open the file (or takes
- *  longer than GRAB_TIMEOUT_MS); a file that opens but gives no picture has a record and no cover. */
-export function grabVideoFrame(ed: EditorInstance, file: File): Promise<Grabbed | null> {
+ *  longer than GRAB_TIMEOUT_MS), and for a list of addresses, which the browser is not given at all (play-video.ts);
+ *  a file that opens but gives no picture has a record and no cover. */
+export async function grabVideoFrame(ed: EditorInstance, file: File): Promise<Grabbed | null> {
+	/* The window the grab starts in, to the end: the tab may be moved to another one meanwhile. */
+	const { win, doc } = ed;
+	return (await checkVideo(file)) ? grabFrom(ed, win, doc, file) : null;
+}
+
+function grabFrom(ed: EditorInstance, win: EditorInstance["win"], doc: Document, file: File): Promise<Grabbed | null> {
 	return new Promise((resolve) => {
-		/* The window the grab starts in, to the end: the tab may be moved to another one meanwhile. */
-		const win = ed.win;
-		const url = win.URL.createObjectURL(file);
-		const v = ed.doc.createElement("video");
+		const v = doc.createElement("video");
 		v.preload = "metadata";
 		v.muted = true;
 		v.playsInline = true;
 		let done = false;
+		let url: string | null = null;
 		const timer = win.setTimeout(() => finish(null), GRAB_TIMEOUT_MS);
 		function finish(out: Grabbed | null): void {
 			if (done) return;
 			done = true;
 			win.clearTimeout(timer);
-			win.URL.revokeObjectURL(url);
+			if (url !== null) win.URL.revokeObjectURL(url);
 			v.removeAttribute("src");
 			resolve(out);
 		}
@@ -87,6 +93,7 @@ export function grabVideoFrame(ed: EditorInstance, file: File): Promise<Grabbed 
 			};
 			v.currentTime = grabTime(meta.durationSec, v.duration);
 		};
-		v.src = url;
+		url = setVideo(win, v, file, file.name);
+		if (url === null) finish(null);
 	});
 }

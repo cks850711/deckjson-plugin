@@ -4,6 +4,12 @@
 
 const MIME: Readonly<Record<string, string>> = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
 
+/** The type of a video file by the ending of its name; "" for an ending a deck cannot hold. */
+export function videoType(file: string): string {
+	const ext = file.slice(file.lastIndexOf(".") + 1).toLowerCase();
+	return Object.keys(MIME).includes(ext) ? (MIME[ext] ?? "") : "";
+}
+
 const NAME = /^([0-9a-f]{16})(-\d{1,6})?\.(mp4|m4v|mov|webm)$/;
 
 export const isMediaName = (v: unknown): v is string => typeof v === "string" && NAME.test(v);
