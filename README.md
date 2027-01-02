@@ -1,5 +1,7 @@
 # DeckJSON
 
+<img src="docs/images/new-year-2027.png" alt="Happy New Year 2027. May the good things line up for you this year." width="220" align="right">
+
 Open and edit `.deck` slide files inside Obsidian, show their slides in your notes, and export them
 as PowerPoint files. Everything runs on your computer; the plugin makes no network requests.
 
